@@ -10,12 +10,13 @@
 use omniplay_core::artwork::{self, ArtworkCandidate, ArtworkStore, GameArtwork};
 use omniplay_core::backends::{self, BackendConnector, Compat, NileLogin};
 use omniplay_core::config::{AppConfig, GameOptions, GameOptionsStore};
-use omniplay_core::emulators::{self, RomEntry};
+use omniplay_core::emulators::{self, EmulatorInfo, RomEntry, System};
 use omniplay_core::gaming_mode::{self, GamingModeHandle, SystemStatus};
 use omniplay_core::manual::{ManualEntry, ManualStore};
 use omniplay_core::metadata::ProtonDbRating;
 use omniplay_core::model::{Game, LaunchKind, Library, Store};
 use omniplay_core::playtime::PlaytimeStore;
+use omniplay_core::recomp::{self, RecompEntry, RecompProject, RecompStore};
 use omniplay_core::stores::StoreStatus;
 use omniplay_core::streaming;
 use omniplay_core::updates::{Channel, Decision};
@@ -1296,6 +1297,114 @@ async fn scan_emulators() -> Result<Vec<RomEntry>, String> {
     .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn detect_emulators() -> Vec<EmulatorInfo> {
+    emulators::detect_emulators()
+}
+
+#[tauri::command]
+fn launch_rom(path: String, system: System) -> Result<String, String> {
+    let emus = emulators::detect_emulators();
+    let rom = RomEntry {
+        title: emulators::rom_title(Path::new(&path)),
+        system,
+        path,
+        cover: None,
+        save_states: 0,
+    };
+    let (program, args) = emulators::build_rom_launch_command(&rom, &emus).ok_or_else(|| {
+        format!(
+            "No installed emulator found for {} on PATH. Install an emulator (e.g. {}) first.",
+            system.label(),
+            system.suggested_core().unwrap_or("RetroArch")
+        )
+    })?;
+    std::process::Command::new(&program)
+        .args(&args)
+        .spawn()
+        .map_err(|e| format!("Could not start {program}: {e}"))?;
+    Ok(format!("Launching {} ({})…", rom.title, system.label()))
+}
+
+#[tauri::command]
+fn list_recomp() -> Vec<RecompEntry> {
+    RecompStore::default_store().load().unwrap_or_default()
+}
+
+#[tauri::command]
+fn recomp_catalog() -> Vec<RecompProject> {
+    recomp::KNOWN_RECOMP_PROJECTS.to_vec()
+}
+
+#[tauri::command]
+fn add_recomp(title: String, platform: String, executable: String) -> Result<String, String> {
+    let exec_path = PathBuf::from(executable.trim());
+    if !exec_path.exists() {
+        return Err(format!("No executable found at {}", exec_path.display()));
+    }
+    let known = recomp::identify_recomp(&exec_path);
+    let final_title = if title.trim().is_empty() {
+        known.map(|k| k.name.to_string()).unwrap_or_else(|| {
+            exec_path
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| "Recomp Game".into())
+        })
+    } else {
+        title.trim().to_string()
+    };
+    let final_platform = if platform.trim().is_empty() {
+        known
+            .map(|k| k.platform.to_string())
+            .unwrap_or_else(|| "Recomp".to_string())
+    } else {
+        platform.trim().to_string()
+    };
+    let id = known
+        .map(|k| k.id.to_string())
+        .unwrap_or_else(|| final_title.to_lowercase().replace(' ', "-"));
+    RecompStore::default_store()
+        .add(RecompEntry {
+            id,
+            title: final_title.clone(),
+            platform: final_platform,
+            executable: exec_path,
+            arguments: vec![],
+            cover: None,
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(format!("{final_title} added to Recomp Launcher & Library."))
+}
+
+#[tauri::command]
+fn remove_recomp(id: String) -> Result<String, String> {
+    RecompStore::default_store()
+        .remove(&id)
+        .map_err(|e| e.to_string())?;
+    Ok("Removed from Recomp Launcher.".into())
+}
+
+#[tauri::command]
+async fn scan_recomp_folder(folder: String) -> Result<String, String> {
+    let found = tauri::async_runtime::spawn_blocking(move || {
+        recomp::scan_recomp_folder(Path::new(&folder))
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let store = RecompStore::default_store();
+    let mut count = 0usize;
+    for entry in found {
+        if store.add(entry).is_ok() {
+            count += 1;
+        }
+    }
+    if count == 0 {
+        Ok("No known recomp executables found in that folder — you can still add any build with Browse…".into())
+    } else {
+        Ok(format!("Found and added {count} recompilation(s)!"))
+    }
+}
+
 #[derive(Serialize)]
 struct StorageGameItem {
     id: String,
@@ -1738,6 +1847,13 @@ fn main() {
             gaming_mode_status,
             gaming_mode_toggle,
             scan_emulators,
+            detect_emulators,
+            launch_rom,
+            list_recomp,
+            recomp_catalog,
+            add_recomp,
+            remove_recomp,
+            scan_recomp_folder,
             storage_report,
             clean_orphan_prefixes,
             backup_saves,

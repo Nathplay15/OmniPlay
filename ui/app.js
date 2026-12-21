@@ -248,7 +248,8 @@ const ADVANCED_FEATURES = [
     ["Instant resume", "suspend", "logic", "Honest per platform: suspend on Linux handhelds, relaunch-only on Windows/macOS."],
     ["Guides & maps overlay", "guides", "logic", "Your bookmarks and guide files, ordered for the overlay."],
     ["Spectator mode", "spectator", "logic", "Watch-only guests, promotable to co-op input."],
-    ["Emulators & ROM scanner", "emulators", "working", "Pick ROM folders and scan consoles automatically in Console Hub → Emulators.", "tools"],
+    ["Emulators & Switch 1", "emulators", "working", "Switch 1 (Ryujinx, Eden, Citron, Sudachi, Suyu, Torzu, Yuzu) + multi-console ROM scanner & direct launch.", "tools"],
+    ["Recomp Launcher", "recomp", "working", "Integrated launcher for static recompilations (Zelda64Recomp, UnleashedRecomp, Ship of Harkinian, OpenGOAL, SM64…).", "tools"],
     ["Controller remapping & glyphs", "controllers", "working", "Auto Xbox/PlayStation/Nintendo glyphs, UI sounds, deadzone, remapping & rumble.", "settings"],
     ["Graphics recommendations", "graphics", "logic", "Recommended settings per game and machine."],
   ]],
@@ -2301,6 +2302,7 @@ document.querySelectorAll(".hub-tabs button").forEach((btn) => {
     switchHubTab(btn.dataset.hub);
     if (btn.dataset.hub === "storage") refreshStorageReport();
     if (btn.dataset.hub === "emulators") refreshEmulators();
+    if (btn.dataset.hub === "recomp") refreshRecomp();
   });
 });
 
@@ -2324,31 +2326,184 @@ function renderRomFolders() {
 }
 
 async function refreshEmulators() {
+  const emuBox = document.getElementById("emu-detected");
   const box = document.getElementById("roms-results");
   if (!invoke) {
-    box.innerHTML = `<span class="setting-hint">Add a ROM folder in the installed app to scan SNES, PS1, PS2, GBA, GameCube, Switch &amp; more.</span>`;
+    emuBox.innerHTML = [
+      ["Ryujinx (Switch 1)", "Switch"],
+      ["Eden (Switch 1)", "Switch"],
+      ["Dolphin (GameCube / Wii)", "GC / Wii"],
+      ["PCSX2 (PS2)", "PS2"],
+      ["RPCS3 (PS3)", "PS3"],
+      ["RetroArch", "Multi"],
+    ]
+      .map(
+        ([name, sys]) => `<div class="rom-card"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(sys)}</span></div>`
+      )
+      .join("");
+    box.innerHTML = `<span class="setting-hint">Add a ROM folder in the installed app to scan Switch (.nsp/.xci), SNES, PS1, PS2, GBA, GameCube &amp; more.</span>`;
     return;
   }
   try {
+    const emus = await invoke("detect_emulators");
+    const installed = emus.filter((e) => e.installed);
+    const shown = installed.length ? installed : emus.slice(0, 12);
+    emuBox.innerHTML = shown
+      .map(
+        (e) => `
+      <div class="rom-card">
+        <strong>${escapeHtml(e.name)}</strong>
+        <span>${e.installed ? "✅ Detected" : "Not installed"}</span>
+      </div>`
+      )
+      .join("");
+  } catch { /* ignore */ }
+  try {
     const roms = await invoke("scan_emulators");
     if (!roms.length) {
-      box.innerHTML = `<span class="setting-hint">No ROMs found yet. Add one of your ROM folders above.</span>`;
+      box.innerHTML = `<span class="setting-hint">No ROMs found yet. Add one of your ROM folders above (supports Switch .nsp/.xci &amp; per-console subfolders).</span>`;
       return;
     }
     box.innerHTML = roms
       .slice(0, 60)
       .map(
-        (r) => `
+        (r, i) => `
       <div class="rom-card">
         <strong>${escapeHtml(r.title)}</strong>
         <span>${escapeHtml(String(r.system).toUpperCase())}</span>
+        <button type="button" class="play-button rom-play" data-rom-idx="${i}">▶ Play</button>
       </div>`
       )
       .join("");
+    box.querySelectorAll(".rom-play").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const rom = roms[Number(btn.dataset.romIdx)];
+        try {
+          toast(await invoke("launch_rom", { path: rom.path, system: rom.system }));
+        } catch (e) {
+          toast(String(e));
+        }
+      });
+    });
   } catch (e) {
     box.innerHTML = `<span class="setting-hint">${escapeHtml(String(e))}</span>`;
   }
 }
+
+async function refreshRecomp() {
+  const installedBox = document.getElementById("recomp-installed");
+  const catBox = document.getElementById("recomp-catalog");
+  if (!invoke) {
+    installedBox.innerHTML = `<span class="setting-hint">Add or scan your static recompilations in the installed app.</span>`;
+    catBox.innerHTML = [
+      ["Majora's Mask: Recompiled", "N64 Recomp"],
+      ["Star Fox 64: Recompiled", "N64 Recomp"],
+      ["Mario Kart 64: Recompiled", "N64 Recomp"],
+      ["Sonic Unleashed: Recompiled", "Xbox 360 Recomp"],
+      ["Ship of Harkinian", "N64 Native"],
+      ["OpenGOAL (Jak & Daxter)", "PS2 Recomp"],
+    ]
+      .map(([n, p]) => `<div class="rom-card"><strong>${escapeHtml(n)}</strong><span>${escapeHtml(p)}</span></div>`)
+      .join("");
+    return;
+  }
+  try {
+    const items = await invoke("list_recomp");
+    installedBox.innerHTML = items.length
+      ? items
+          .map(
+            (r) => `
+        <div class="dl-item">
+          <div class="dl-item-head">
+            <div>
+              <div class="dl-item-title">${escapeHtml(r.title)}</div>
+              <div class="dl-item-sub">${escapeHtml(r.platform)} · ${escapeHtml(r.executable)}</div>
+            </div>
+            <div class="inline-actions">
+              <button type="button" class="btn-primary recomp-play" data-recomp-id="${escapeHtml(r.id)}">▶ Play</button>
+              <button type="button" class="btn-ghost recomp-rm" data-recomp-id="${escapeHtml(r.id)}">Remove</button>
+            </div>
+          </div>
+        </div>`
+          )
+          .join("")
+      : `<span class="setting-hint">No recompilations added yet. Click "Scan a folder for recomps…" or Browse for an executable above.</span>`;
+    installedBox.querySelectorAll(".recomp-play").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          toast(await invoke("launch_game", { id: `manual:recomp:${btn.dataset.recompId}` }));
+        } catch (e) {
+          toast(String(e));
+        }
+      });
+    });
+    installedBox.querySelectorAll(".recomp-rm").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          toast(await invoke("remove_recomp", { id: btn.dataset.recompId }));
+          await refreshRecomp();
+          await loadLibrary(false);
+        } catch (e) {
+          toast(String(e));
+        }
+      });
+    });
+  } catch { /* ignore */ }
+  try {
+    const catalog = await invoke("recomp_catalog");
+    catBox.innerHTML = catalog
+      .map(
+        (p) => `
+      <div class="rom-card">
+        <strong>${escapeHtml(p.name)}</strong>
+        <span>${escapeHtml(p.platform)}</span>
+      </div>`
+      )
+      .join("");
+  } catch { /* ignore */ }
+}
+
+document.getElementById("recomp-browse").addEventListener("click", async () => {
+  if (!invoke) return;
+  try {
+    const picked = await invoke("pick_executable");
+    if (!picked) return;
+    document.getElementById("recomp-exec").value = picked.path;
+    const t = document.getElementById("recomp-title");
+    if (!t.value.trim()) t.value = picked.suggested_title;
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("recomp-add").addEventListener("click", async () => {
+  if (!invoke) return;
+  const title = document.getElementById("recomp-title").value.trim();
+  const platform = document.getElementById("recomp-platform").value;
+  const executable = document.getElementById("recomp-exec").value.trim();
+  try {
+    toast(await invoke("add_recomp", { title, platform, executable }));
+    document.getElementById("recomp-title").value = "";
+    document.getElementById("recomp-exec").value = "";
+    await refreshRecomp();
+    await loadLibrary(false);
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("recomp-scan-btn").addEventListener("click", async () => {
+  if (!invoke) return;
+  try {
+    const folder = await invoke("pick_folder", { title: "Choose folder containing Recomp builds" });
+    if (!folder) return;
+    toast(await invoke("scan_recomp_folder", { folder }));
+    await refreshRecomp();
+    await loadLibrary(false);
+  } catch (e) {
+    toast(String(e));
+  }
+});
 
 document.getElementById("rom-folder-add").addEventListener("click", async () => {
   const input = document.getElementById("rom-folder-input");

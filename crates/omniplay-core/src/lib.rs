@@ -39,6 +39,7 @@ pub mod playtime;
 pub mod profiles;
 pub mod proton;
 pub mod proton_health;
+pub mod recomp;
 pub mod savesync;
 pub mod servers;
 pub mod shuffle;
@@ -137,6 +138,10 @@ pub fn scan_all_with_refresh(refresh: bool) -> (Library, Vec<(Store, String)>) {
             }
             Err(e) => errors.push((Store::Steam, e.to_string())),
         }
+    }
+
+    if let Ok(recomps) = recomp::RecompStore::default_store().load() {
+        library.merge(recomps.into_iter().map(|r| r.to_game()));
     }
 
     // Merge local playtime / last_played from PlaytimeStore and saved artwork overrides.

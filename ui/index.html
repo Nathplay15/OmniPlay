@@ -354,7 +354,8 @@
     <button id="tools-close" type="button" class="btn-ghost">Close</button>
   </div>
   <div class="hub-tabs" role="tablist">
-    <button type="button" class="hdr-btn active" data-hub="emulators">Emulators &amp; ROMs</button>
+    <button type="button" class="hdr-btn active" data-hub="emulators">Emulators &amp; Switch 1</button>
+    <button type="button" class="hdr-btn" data-hub="recomp">Recomp Launcher</button>
     <button type="button" class="hdr-btn" data-hub="storage">Storage &amp; Cleanup</button>
     <button type="button" class="hdr-btn" data-hub="savesync">Save Sync</button>
     <button type="button" class="hdr-btn" data-hub="streaming">Streaming &amp; WoL</button>
@@ -362,7 +363,12 @@
 
   <div class="hub-page" data-hub-page="emulators">
     <div class="panel-card">
-      <h3>ROM folders (no ROMs or BIOS are ever shipped)</h3>
+      <h3>Detected emulators (Switch 1 &amp; consoles)</h3>
+      <p class="setting-hint">Switch 1 (Ryujinx, Eden, Citron, Sudachi, Suyu, Torzu, Yuzu), Dolphin, Cemu, PCSX2, RPCS3, DuckStation, PPSSPP, Azahar, melonDS, mGBA, Flycast, Xenia, xemu, Vita3K &amp; RetroArch.</p>
+      <div id="emu-detected" class="roms-grid"></div>
+    </div>
+    <div class="panel-card">
+      <h3>ROM folders (Switch .nsp/.xci + all consoles — no ROMs/BIOS/keys ever shipped)</h3>
       <div class="inline-field">
         <input id="rom-folder-input" type="text" placeholder="/home/you/ROMs or D:\ROMs">
         <button id="rom-folder-browse" type="button" class="btn-ghost">Browse…</button>
@@ -370,6 +376,50 @@
       </div>
       <ul id="rom-folders-list" class="folder-list"></ul>
       <div id="roms-results" class="roms-grid"></div>
+    </div>
+  </div>
+
+  <div class="hub-page" data-hub-page="recomp" hidden>
+    <div class="panel-card">
+      <div class="panel-head">
+        <div>
+          <h3>Integrated Recomp Launcher</h3>
+          <p class="setting-hint">Static recompilations &amp; native ports (Zelda64Recomp, UnleashedRecomp, Ship of Harkinian, OpenGOAL, SM64…). Added games also appear in your main library.</p>
+        </div>
+        <button id="recomp-scan-btn" type="button" class="btn-primary">Scan a folder for recomps…</button>
+      </div>
+      <div class="manual-grid">
+        <div class="field">
+          <label for="recomp-title">Title (auto-detected if blank)</label>
+          <input id="recomp-title" type="text" placeholder="e.g. Majora's Mask: Recompiled">
+        </div>
+        <div class="field">
+          <label for="recomp-platform">Origin platform</label>
+          <select id="recomp-platform">
+            <option value="">Auto-detect</option>
+            <option value="N64 Recomp">N64 Recomp</option>
+            <option value="Xbox 360 Recomp">Xbox 360 Recomp</option>
+            <option value="PS2 Recomp">PS2 Recomp</option>
+            <option value="N64 Native">N64 Native</option>
+            <option value="PC Native Engine">PC Native Engine</option>
+          </select>
+        </div>
+        <div class="field field-wide">
+          <label for="recomp-exec">Recomp executable</label>
+          <div class="inline-field">
+            <input id="recomp-exec" type="text" placeholder="Click Browse… to pick the recomp binary">
+            <button id="recomp-browse" type="button" class="btn-ghost">Browse…</button>
+          </div>
+        </div>
+        <div class="field field-action">
+          <button id="recomp-add" type="button" class="btn-primary">Add recomp</button>
+        </div>
+      </div>
+      <div id="recomp-installed" class="downloads-list"></div>
+    </div>
+    <div class="panel-card">
+      <h3>Supported open-source Recomp projects</h3>
+      <div id="recomp-catalog" class="roms-grid"></div>
     </div>
   </div>
 

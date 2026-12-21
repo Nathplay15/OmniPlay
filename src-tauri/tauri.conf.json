@@ -56,7 +56,7 @@
   },
   "identifier": "com.nathplay15.omniplay",
   "productName": "OmniPlay",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY3MzJBRTU2Njg5QTVFQTQKUldTa1hwcG9WcTR5OTNDL3hGYzZKSHV1cE5KUWladWpHRFFxVWhyK2tKOHNOOW9TVkJyMFBVZGoK",

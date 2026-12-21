@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- **Integrated Recomp Launcher**: scan folders or browse for static recompilation & native port executables (**Zelda64Recomp**, **StarFox64Recomp**, **MarioKart64Recomp**, **Goemon64Recomp**, **UnleashedRecomp**, **Ship of Harkinian**, **2Ship2Harkinian**, **OpenGOAL**, **SM64**, **Perfect Dark PC**, **OpenMW**, **DevilutionX**) with automatic identification and unified Big Screen library integration.
+- **Switch 1 & multi-console emulators**: full **Nintendo Switch (Switch 1)** ROM scanning (`.nsp`, `.xci`, `.nro`, `.nca`) and auto-detection for **Ryujinx**, **Eden**, **Citron**, **Sudachi**, **Suyu**, **Torzu**, and **Yuzu**, alongside **Dolphin**, **Cemu**, **PCSX2**, **RPCS3**, **DuckStation**, **PPSSPP**, **Azahar/Citra**, **melonDS**, **mGBA**, **Flycast**, **Xenia**, **xemu**, **Vita3K**, and **RetroArch** — with direct 1-click ROM launching.
+
 ## 0.4.0
 
 Console-grade upgrade: real store logos & artwork search, native file/folder pickers, reversible Gaming Mode, real session playtime tracking, and the Console Hub:
