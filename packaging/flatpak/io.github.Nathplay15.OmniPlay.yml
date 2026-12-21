@@ -19,11 +19,16 @@
 # docs/flatpak.md and is the same one Heroic/Lutris make.
 app-id: io.github.Nathplay15.OmniPlay
 runtime: org.gnome.Platform
-runtime-version: '47'
+# GNOME 49 is based on freedesktop-sdk 25.08, whose rust-stable
+# extension ships a current rustc. The previous GNOME 47 pin
+# (freedesktop 24.08) shipped rustc 1.89, below the 1.92 our
+# locked dependencies now require, so the bundle build failed.
+# Keep this at the newest stable GNOME runtime when bumping.
+# No Node extension: the frontend is static files, cargo only.
+runtime-version: '49'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
-  - org.freedesktop.Sdk.Extension.node20
 command: omniplay
 finish-args:
   - --share=ipc
@@ -40,7 +45,7 @@ build-options:
   # submission will vendor dependencies and drop this.
   build-args:
     - --share=network
-  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node20/bin
+  append-path: /usr/lib/sdk/rust-stable/bin
   env:
     CARGO_HOME: /run/build/omniplay/cargo
 modules:

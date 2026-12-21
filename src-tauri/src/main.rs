@@ -18,6 +18,37 @@ use tauri::{Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_updater::UpdaterExt;
 
+/// Whether a file in an extra scan folder counts as a launchable
+/// game. Unix: regular file with any execute bit. Windows has no
+/// execute bit, and executables there are already matched by their
+/// `.exe` extension in the caller, so this only checks it is a
+/// regular file. Must stay behind `#[cfg]`: the cfg macro form
+/// is a runtime check and would still compile the Unix-only
+/// `PermissionsExt` import on Windows, breaking that build.
+#[cfg(unix)]
+fn is_executable_file(path: &std::path::Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path)
+        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
+}
+
+#[cfg(not(unix))]
+fn is_executable_file(path: &std::path::Path) -> bool {
+    // No execute bit on Windows; `.exe` is matched by extension in
+    // the caller, so only regular files qualify here.
+    path.is_file()
+        && path
+            .extension()
+            .map(|e| {
+                e.eq_ignore_ascii_case("exe")
+                    || e.eq_ignore_ascii_case("bat")
+                    || e.eq_ignore_ascii_case("cmd")
+                    || e.eq_ignore_ascii_case("com")
+            })
+            .unwrap_or(false)
+}
+
 #[tauri::command]
 fn scan_library() -> Library {
     let (library, _errors) = scan_all();
@@ -46,14 +77,8 @@ fn scan_report(extra_folders: Option<Vec<String>>) -> ScanReport {
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            let is_exe = path.extension().map(|e| e == "exe").unwrap_or(false)
-                || (cfg!(unix) && {
-                    use std::os::unix::fs::PermissionsExt;
-                    entry
-                        .metadata()
-                        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-                        .unwrap_or(false)
-                });
+            let is_exe =
+                path.extension().map(|e| e == "exe").unwrap_or(false) || is_executable_file(&path);
             if !is_exe {
                 continue;
             }

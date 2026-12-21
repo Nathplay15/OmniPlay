@@ -159,6 +159,17 @@ check(".window-controls" in css and "#settings-nav" in css
 manifest = (ROOT / "packaging/flatpak/io.github.Nathplay15.OmniPlay.yml").read_text()
 check("hicolor/512x512/apps" in manifest, "flatpak icon not installed")
 check("--share=network" in manifest, "flatpak build cannot fetch crates")
+# GNOME 47's rust-stable is rustc 1.89, below the 1.92 our locked
+# dependencies require; the runtime must stay on 49 or newer.
+runtime = re.search(r"runtime-version:\s*'(\d+)'", manifest)
+check(runtime is not None and int(runtime.group(1)) >= 49,
+      "flatpak runtime too old for dependency rustc")
+# cfg!(unix) is runtime-only: Unix-only imports behind it still
+# compile (and fail) on Windows. They must sit behind #[cfg].
+check("cfg!(unix)" not in shell,
+      "cfg!(unix) in shell compiles Unix code on Windows")
+check("#[cfg(unix)]" in shell and "#[cfg(not(unix))]" in shell,
+      "executable check not cfg-guarded per platform")
 
 if failures:
     print("UI QA failures:")
