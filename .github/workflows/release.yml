@@ -29,6 +29,30 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
             librsvg2-dev patchelf libfuse2
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          python3 - "$VERSION" <<'PY' > /tmp/release_notes.md
+          import sys
+          ver = sys.argv[1]
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          marker = f"## {ver}"
+          idx = text.find(marker)
+          if idx == -1:
+              print(f"OmniPlay v{ver} — see CHANGELOG.md for details.")
+          else:
+              nxt = text.find("\n## ", idx + len(marker))
+              body = text[idx:nxt].strip() if nxt != -1 else text[idx:].strip()
+              print(body)
+          print("\n---\n> Auto-updates are cryptographically signed (`latest.json` + `.sig`). OS installers do not use paid Authenticode / Apple Developer ID certificates yet.")
+          PY
+          {
+            echo "body<<EOF_NOTES"
+            cat /tmp/release_notes.md
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
       - name: Build packages
         uses: tauri-apps/tauri-action@v0
         env:
@@ -39,7 +63,7 @@ jobs:
           projectPath: src-tauri
           tagName: v__VERSION__
           releaseName: "OmniPlay v__VERSION__"
-          releaseBody: "See CHANGELOG.md. Unsigned builds: verify the SHA-256 checksums."
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
           includeUpdaterJson: true
