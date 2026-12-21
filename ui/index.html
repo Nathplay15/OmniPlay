@@ -13,7 +13,12 @@
   <button id="guide-stores" type="button" title="Stores">▦<span>Stores</span></button>
   <button id="guide-add" type="button" title="Add a game">＋<span>Add</span></button>
   <button id="guide-updates" type="button" title="Updates">↻<span>Updates</span></button>
-  <button id="guide-advanced" type="button" title="Advanced">⚙<span>Advanced</span></button>
+  <button id="guide-advanced" type="button" title="Advanced">✦<span>Advanced</span></button>
+  <div class="guide-spacer"></div>
+  <button id="guide-settings" type="button" title="Settings">⚙<span>Settings</span></button>
+  <button id="guide-fullscreen" type="button" title="Fullscreen / windowed">⛶<span>Screen</span></button>
+  <button id="guide-minimize" type="button" title="Minimize">—<span>Minimize</span></button>
+  <button id="guide-quit" type="button" title="Quit OmniPlay">⏻<span>Quit</span></button>
 </nav>
 <header>
   <h1>OmniPlay</h1>
@@ -24,8 +29,13 @@
     <button id="add-game-toggle" type="button">Add a game</button>
     <button id="updates-toggle" type="button">Updates</button>
     <button id="mode-toggle" type="button">Advanced</button>
-    <button id="text-size" type="button" aria-label="Text size">A</button>
+    <button id="settings-toggle" type="button">Settings</button>
     <span id="clock" aria-hidden="true"></span>
+    <div class="window-controls" role="group" aria-label="Window">
+      <button id="win-minimize" type="button" title="Minimize" aria-label="Minimize">—</button>
+      <button id="win-fullscreen" type="button" title="Fullscreen / windowed" aria-label="Toggle fullscreen">⛶</button>
+      <button id="win-close" type="button" title="Quit OmniPlay" aria-label="Quit OmniPlay">✕</button>
+    </div>
   </div>
 </header>
 <div id="update-banner" hidden role="status">
@@ -64,6 +74,129 @@
   <p id="autostart-status">On Windows this uses the standard per-user startup entry; turn it off here any time.</p>
 </section>
 <div id="toast" role="alert" hidden></div>
+
+<section id="settings" hidden aria-label="Settings">
+  <div class="settings-head">
+    <h2>Settings</h2>
+    <button id="settings-close-panel" type="button">Close</button>
+  </div>
+  <div class="settings-layout">
+    <nav id="settings-nav" aria-label="Settings categories">
+      <button type="button" data-cat="general" class="active">General</button>
+      <button type="button" data-cat="appearance">Appearance</button>
+      <button type="button" data-cat="library">Library</button>
+      <button type="button" data-cat="downloads">Downloads</button>
+      <button type="button" data-cat="controller">Controller</button>
+      <button type="button" data-cat="proton">Proton</button>
+      <button type="button" data-cat="updates">Updates</button>
+      <button type="button" data-cat="about">About</button>
+    </nav>
+    <div class="settings-pages">
+      <div class="settings-page" data-page="general">
+        <div class="setting-row"><label for="set-language">Language</label>
+          <select id="set-language">
+            <option value="en">English</option><option value="fr">Français</option>
+            <option value="es">Español</option><option value="de">Deutsch</option>
+            <option value="pt">Português</option><option value="it">Italiano</option>
+            <option value="nl">Nederlands</option>
+          </select>
+          <p class="setting-hint">Interface chrome language. Game titles stay as the stores name them.</p></div>
+        <div class="setting-row"><label><input id="set-autostart" type="checkbox"> Start OmniPlay when I sign in</label>
+          <p class="setting-hint">Fullscreen Big Screen at sign-in, like a console.</p></div>
+        <div class="setting-row"><label><input id="set-start-fullscreen" type="checkbox" checked> Start in fullscreen</label></div>
+        <div class="setting-row"><label><input id="set-confirm-quit" type="checkbox" checked> Ask before quitting</label>
+          <p class="setting-hint">Always asked while a download is running.</p></div>
+        <div class="setting-row"><label><input id="set-advanced-default" type="checkbox"> Open in Advanced mode</label></div>
+      </div>
+      <div class="settings-page" data-page="appearance" hidden>
+        <div class="setting-row"><label for="set-theme">Accent theme</label>
+          <select id="set-theme">
+            <option value="violet">Violet portal</option><option value="cyan">Cyan</option>
+            <option value="green">Xbox green</option><option value="amber">Amber</option>
+            <option value="mono">Monochrome</option>
+          </select></div>
+        <div class="setting-row"><label for="set-tile-size">Tile size</label>
+          <select id="set-tile-size">
+            <option value="compact">Compact</option><option value="standard" selected>Standard</option>
+            <option value="large">Large</option>
+          </select></div>
+        <div class="setting-row"><label for="set-text-size">Text size</label>
+          <select id="set-text-size">
+            <option value="0">100%</option><option value="1">125%</option><option value="2">150%</option>
+          </select></div>
+        <div class="setting-row"><label><input id="set-backdrop" type="checkbox" checked> Dynamic backdrop from the focused game</label></div>
+        <div class="setting-row"><label><input id="set-animations" type="checkbox" checked> Animations</label></div>
+        <div class="setting-row"><label><input id="set-show-clock" type="checkbox" checked> Show clock</label></div>
+      </div>
+      <div class="settings-page" data-page="library" hidden>
+        <div class="setting-row"><button id="set-open-stores" type="button">Stores &amp; accounts</button>
+          <button id="set-rescan" type="button">Rescan library</button></div>
+        <div class="setting-row"><label for="set-scan-folder">Extra scan folder</label>
+          <div class="inline-field"><input id="set-scan-folder" type="text" placeholder="/home/you/Games or D:\Games">
+          <button id="set-scan-add" type="button">Add folder</button></div>
+          <p class="setting-hint">Executables in these folders join the library as manual games.</p>
+          <ul id="set-scan-folders" class="folder-list"></ul></div>
+        <div class="setting-row"><label><input id="set-hide-not-installed" type="checkbox"> Hide games that are not installed</label></div>
+      </div>
+      <div class="settings-page" data-page="downloads" hidden>
+        <div class="setting-row"><label for="set-download-dir">Download folder</label>
+          <input id="set-download-dir" type="text" placeholder="Default (store engine folder)"></div>
+        <div class="setting-row"><label for="set-download-limit">Speed limit (MB/s, 0 = unlimited)</label>
+          <input id="set-download-limit" type="number" min="0" max="1000" step="1" value="0">
+          <p class="setting-hint">Applied where the store engine supports a cap; engines without one download at full speed.</p></div>
+        <div class="setting-row"><label for="set-download-parallel">Parallel downloads</label>
+          <select id="set-download-parallel"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+        <div class="setting-row"><label><input id="set-download-pause-play" type="checkbox" checked> Pause downloads while a game runs</label></div>
+      </div>
+      <div class="settings-page" data-page="controller" hidden>
+        <div class="setting-row"><label for="set-deadzone">Left stick deadzone</label>
+          <input id="set-deadzone" type="range" min="0.1" max="0.9" step="0.05" value="0.5">
+          <span id="set-deadzone-value">0.50</span></div>
+        <div class="setting-row"><span class="setting-label">Button mapping</span>
+          <div class="mapping-grid">
+            <label>A <select id="map-a"><option value="play">Play / Install</option><option value="back">Back</option><option value="favorite">Favorite</option><option value="settings">Game settings</option><option value="none">Nothing</option></select></label>
+            <label>B <select id="map-b"><option value="back">Back</option><option value="play">Play / Install</option><option value="favorite">Favorite</option><option value="settings">Game settings</option><option value="none">Nothing</option></select></label>
+            <label>X <select id="map-x"><option value="favorite">Favorite</option><option value="play">Play / Install</option><option value="back">Back</option><option value="settings">Game settings</option><option value="none">Nothing</option></select></label>
+            <label>Y <select id="map-y"><option value="settings">Game settings</option><option value="play">Play / Install</option><option value="back">Back</option><option value="favorite">Favorite</option><option value="none">Nothing</option></select></label>
+          </div></div>
+        <div class="setting-row"><button id="set-vibrate" type="button">Test vibration</button>
+          <span id="set-pad-status" class="setting-hint">No controller detected yet — press any pad button.</span></div>
+      </div>
+      <div class="settings-page" data-page="proton" hidden>
+        <div class="setting-row"><label for="set-proton-default">Default Proton build (Linux)</label>
+          <select id="set-proton-default"><option value="">Automatic (GE-Proton preferred)</option></select>
+          <p class="setting-hint" id="set-proton-status">Detected builds load in the installed app on Linux.</p></div>
+        <div class="setting-row"><label><input id="set-umu" type="checkbox" checked> Prefer umu-launcher when available</label></div>
+      </div>
+      <div class="settings-page" data-page="updates" hidden>
+        <div class="setting-row"><label for="set-update-channel">Update channel</label>
+          <select id="set-update-channel"><option value="stable">Stable</option><option value="prerelease">Prerelease</option></select></div>
+        <div class="setting-row"><label><input id="set-update-auto" type="checkbox" checked> Check automatically at startup</label></div>
+        <div class="setting-row"><button id="set-update-check" type="button">Check for updates now</button>
+          <span id="set-update-status" class="setting-hint"></span></div>
+      </div>
+      <div class="settings-page" data-page="about" hidden>
+        <p class="about-logo" aria-hidden="true"><span class="about-ring"></span></p>
+        <p><strong>OmniPlay</strong> <span id="about-version"></span></p>
+        <p class="setting-hint">One launcher for Steam, Epic, GOG, Amazon, itch.io and manual games.
+        Store engines: Legendary (Epic), gogdl (GOG), Nile (Amazon) — free software, GPL-3.0,
+        downloaded from their official upstream releases and checksum-verified.
+        OmniPlay itself is GPL-3.0. Source: github.com/Nathplay15/OmniPlay</p>
+        <div class="setting-row"><button id="set-reset" type="button">Reset all settings</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+<div id="quit-dialog" hidden role="dialog" aria-modal="true" aria-label="Quit OmniPlay">
+  <div class="dialog-card">
+    <h2>Quit OmniPlay?</h2>
+    <p id="quit-message">Your library and settings are saved.</p>
+    <div class="dialog-actions">
+      <button id="quit-cancel" type="button">Stay</button>
+      <button id="quit-confirm" type="button" class="danger">Quit</button>
+    </div>
+  </div>
+</div>
 <section id="stores" hidden aria-label="Stores and accounts">
   <h2>Stores &amp; accounts</h2>
   <p class="stores-intro">One launcher for everything. Connect once — engines install themselves, games install and launch from here.</p>
@@ -182,7 +315,7 @@
   <span><kbd class="xb xb-b">B</kbd> Back</span>
   <span><kbd class="xb xb-x">X</kbd> Favorite</span>
   <span><kbd class="xb xb-y">Y</kbd> Game settings</span>
-  <span>Navigate with the D-pad, left stick or arrow keys</span>
+  <span>Navigate with the D-pad, left stick or arrow keys</span><span><kbd>Esc</kbd> Back / Quit</span>
 </footer>
 <div id="firstrun" hidden role="dialog" aria-label="Welcome">
   <div class="firstrun-card">

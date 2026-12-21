@@ -136,8 +136,29 @@ let section = "recent"; // recent | favorites | all
 let filter = "all";
 let searchText = "";
 let advanced = localStorage.getItem("omniplay-advanced") === "1";
+if (localStorage.getItem("omniplay-advanced") === null && settings.advancedDefault) advanced = true;
 let focusIndex = 0;
 let focusRow = 0;
+// Launcher settings (Settings screen): persisted, applied
+// immediately on change, read by navigation/render/scan below.
+const SETTINGS_DEFAULTS = {
+  language: "en", startFullscreen: true, confirmQuit: true,
+  advancedDefault: false, theme: "violet", tileSize: "standard",
+  backdrop: true, animations: true, showClock: true,
+  scanFolders: [], hideNotInstalled: false,
+  downloadDir: "", downloadLimit: 0, downloadParallel: 2,
+  downloadPausePlay: true, deadzone: 0.5,
+  mapping: { a: "play", b: "back", x: "favorite", y: "settings" },
+  protonDefault: "", preferUmu: true,
+};
+const settings = { ...SETTINGS_DEFAULTS,
+  ...JSON.parse(localStorage.getItem("omniplay-settings") || "{}") };
+settings.mapping = { ...SETTINGS_DEFAULTS.mapping, ...(settings.mapping || {}) };
+function saveSettings() {
+  localStorage.setItem("omniplay-settings", JSON.stringify(settings));
+}
+let downloadsInProgress = 0; // backend engines + OTA update
+
 const favorites = new Set(JSON.parse(localStorage.getItem("omniplay-favorites") || "[]"));
 const recent = JSON.parse(localStorage.getItem("omniplay-recent") || "[]");
 
@@ -151,7 +172,7 @@ async function loadLibrary() {
   const invoke = window.__TAURI__?.core?.invoke;
   if (invoke) {
     try {
-      const report = await invoke("scan_report");
+      const report = await invoke("scan_report", { extraFolders: settings.scanFolders });
       games = report.games;
       storeStatuses = report.stores;
       scanErrors = report.errors;
@@ -182,7 +203,7 @@ function homeRows() {
   }
   const byId = new Map(games.map((g) => [g.id, g]));
   const continueGames = recent.map((id) => byId.get(id)).filter(Boolean);
-  const recentGames = [...games].sort((a, b) => {
+  const recentGames = [...(settings.hideNotInstalled ? games.filter((g) => g.installed) : games)].sort((a, b) => {
     const rank = (g) => {
       const i = recent.indexOf(g.id);
       return i === -1 ? Number.MAX_SAFE_INTEGER : i;
@@ -190,7 +211,7 @@ function homeRows() {
     return rank(a) - rank(b);
   });
   const favoriteGames = games.filter((g) => favorites.has(g.id) || g.favorite);
-  let allGames = games;
+  let allGames = settings.hideNotInstalled ? games.filter((g) => g.installed) : games;
   if (advanced && filter !== "all") allGames = allGames.filter((g) => g.store === filter);
   const rows = [];
   if (continueGames.length) rows.push({ id: "continue", label: "Continue", items: continueGames.map((game) => ({ game })) });
@@ -299,7 +320,7 @@ function renderHero(game) {
   hero.hidden = false;
   const ambient = document.getElementById("ambient");
   if (ambient) {
-    ambient.style.backgroundImage = game.cover
+    ambient.style.backgroundImage = !settings.backdrop ? "none" : game.cover
       ? `url("${game.cover.replace(/"/g, "%22")}")`
       : "none";
   }
@@ -442,16 +463,26 @@ function toggleFavorite() {
   render();
 }
 
+const PANELS = ["quit-dialog", "settings", "stores", "updates", "game-settings", "advanced"];
+function openPanel() {
+  return PANELS.find((id) => !document.getElementById(id).hidden);
+}
 function back() {
+  const panel = openPanel();
+  if (panel === "quit-dialog") { closeQuitDialog(); return; }
+  if (panel) { document.getElementById(panel).hidden = true; return; }
+  if (!document.getElementById("feature-panel").hidden) {
+    document.getElementById("feature-panel").hidden = true; return;
+  }
   if (searchText) {
     searchText = "";
     document.getElementById("search").value = "";
-  } else {
-    section = "recent";
-    filter = "all";
+    focusIndex = 0; focusRow = 0;
+    render();
+    return;
   }
-  focusIndex = 0;
-  render();
+  // At home with nothing open: B / Esc asks to quit, like a console.
+  requestQuit();
 }
 
 document.getElementById("search").addEventListener("input", (event) => {
@@ -474,9 +505,6 @@ function applyTextScale() {
   document.documentElement.style.setProperty("--text-scale", TEXT_SCALES[textScaleIndex]);
   localStorage.setItem("omniplay-text-scale", String(textScaleIndex));
 }
-document.getElementById("text-size").addEventListener("click", () => {
-  textScaleIndex = (textScaleIndex + 1) % TEXT_SCALES.length;
-  applyTextScale();
 document.getElementById("hero-play").addEventListener("click", playFocused);
 document.getElementById("hero-fav").addEventListener("click", () => { toggleFavorite(); });
 document.getElementById("hero-settings").addEventListener("click", () => openGameSettings());
@@ -497,7 +525,7 @@ function tickClock() {
 }
 tickClock();
 setInterval(tickClock, 30000);
-});
+
 applyTextScale();
 
 // First launch: welcome card, always skippable, shown once.
@@ -519,13 +547,12 @@ document.addEventListener("keydown", (event) => {
   const tag = event.target.tagName;
   const typing = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
   if (typing && event.key !== "Escape") return;
-  if (!document.getElementById("stores").hidden || !document.getElementById("feature-panel").hidden) {
-    if (event.key === "Escape") {
-      document.getElementById("stores").hidden = true;
-      document.getElementById("feature-panel").hidden = true;
-      event.preventDefault();
+  if (openPanel() || !document.getElementById("feature-panel").hidden) {
+    if (event.key === "Escape") { back(); event.preventDefault(); }
+    else if (event.key.startsWith("Arrow")) {
+      movePanelFocus(event.key); event.preventDefault();
     }
-    return; // buttons keep native Tab/Enter focus in panels
+    return; // native Tab/Enter/Space still work in panels
   }
   switch (event.key) {
     case "ArrowLeft": move(-1, 0); break;
@@ -549,23 +576,36 @@ function pollGamepad() {
   if (pad) {
     const pressed = pad.buttons.map((b) => b.pressed);
     const edge = (i) => pressed[i] && !lastPadState[i];
-    if (edge(14)) move(-1, 0);       // D-pad left
-    if (edge(15)) move(1, 0);        // D-pad right
-    if (edge(12)) move(0, -1);       // D-pad up
-    if (edge(13)) move(0, 1);        // D-pad down
-    if (edge(0)) playFocused();      // A
-    if (edge(2)) toggleFavorite();   // X
-    if (edge(3)) openGameSettings(); // Y
-    if (edge(1)) back();             // B
+    const inPanel = Boolean(openPanel());
+    if (edge(14)) inPanel ? movePanelFocus("ArrowLeft") : move(-1, 0);
+    if (edge(15)) inPanel ? movePanelFocus("ArrowRight") : move(1, 0);
+    if (edge(12)) inPanel ? movePanelFocus("ArrowUp") : move(0, -1);
+    if (edge(13)) inPanel ? movePanelFocus("ArrowDown") : move(0, 1);
+    const actions = { play: playFocused, back, favorite: toggleFavorite,
+      settings: openGameSettings, none: () => {} };
+    if (inPanel) {
+      if (edge(0)) document.activeElement?.click?.();
+      if (edge(1)) back();
+    } else {
+      if (edge(0)) actions[settings.mapping.a]?.();
+      if (edge(2)) actions[settings.mapping.x]?.();
+      if (edge(3)) actions[settings.mapping.y]?.();
+      if (edge(1)) actions[settings.mapping.b]?.();
+    }
+    const padStatus = document.getElementById("set-pad-status");
+    if (padStatus && pad.id) padStatus.textContent = `Controller: ${pad.id.slice(0, 60)}`;
     // Left stick with a repeat delay, as the footer promises.
     const now = performance.now();
     if (now - lastStickMove > 220) {
       const x = pad.axes[0] || 0;
       const y = pad.axes[1] || 0;
-      if (x < -0.5) { move(-1, 0); lastStickMove = now; }
-      else if (x > 0.5) { move(1, 0); lastStickMove = now; }
-      else if (y < -0.5) { move(0, -1); lastStickMove = now; }
-      else if (y > 0.5) { move(0, 1); lastStickMove = now; }
+      const dz = settings.deadzone;
+      if (!openPanel()) {
+        if (x < -dz) { move(-1, 0); lastStickMove = now; }
+        else if (x > dz) { move(1, 0); lastStickMove = now; }
+        else if (y < -dz) { move(0, -1); lastStickMove = now; }
+        else if (y > dz) { move(0, 1); lastStickMove = now; }
+      }
     }
     lastPadState = pressed;
   }
@@ -655,6 +695,7 @@ updateInstall.addEventListener("click", async () => {
   const invoke = window.__TAURI__?.core?.invoke;
   if (!invoke) return;
   updateInstall.disabled = true;
+  downloadsInProgress += 1;
   updateProgress.hidden = false;
   updateProgress.value = 0;
   updateStatus.textContent = "Downloading and verifying the update…";
@@ -666,6 +707,8 @@ updateInstall.addEventListener("click", async () => {
     updateStatus.textContent = `Update failed: ${e}`;
     updateInstall.disabled = false;
     updateProgress.hidden = true;
+  } finally {
+    downloadsInProgress = Math.max(0, downloadsInProgress - 1);
   }
 });
 
@@ -900,6 +943,7 @@ async function installAndConnect(store, button) {
     return;
   }
   button.disabled = true;
+  downloadsInProgress += 1;
   button.textContent = `Downloading ${store.backend_tool || "engine"}…`;
   try {
     toast(await invoke("install_backend", { store: store.id }));
@@ -909,6 +953,8 @@ async function installAndConnect(store, button) {
     toast(`Could not install the ${store.label} engine: ${e}`);
     button.disabled = false;
     button.textContent = "Install & connect";
+  } finally {
+    downloadsInProgress = Math.max(0, downloadsInProgress - 1);
   }
 }
 
@@ -975,3 +1021,328 @@ document.getElementById("manual-add").addEventListener("click", async () => {
     status.textContent = `Could not add the game: ${e}`;
   }
 });
+
+
+// --- Window controls + quit --------------------------------------
+// Fullscreen Big Screen must be closable from inside: guide and
+// top bar carry minimize / fullscreen / quit, B/Esc at home asks
+// to quit, and a running download always gets a confirmation.
+async function windowCommand(command) {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) { toast("Window controls run in the installed OmniPlay app."); return null; }
+  try { return await invoke(command); }
+  catch (e) { toast(`Window action failed: ${e}`); return null; }
+}
+function requestQuit() {
+  if (downloadsInProgress > 0) {
+    document.getElementById("quit-message").textContent =
+      "A download is in progress. Quitting now will interrupt it.";
+    openQuitDialog();
+  } else if (settings.confirmQuit) {
+    document.getElementById("quit-message").textContent =
+      "Your library and settings are saved.";
+    openQuitDialog();
+  } else {
+    quitNow();
+  }
+}
+function openQuitDialog() {
+  document.getElementById("quit-dialog").hidden = false;
+  document.getElementById("quit-cancel").focus();
+}
+function closeQuitDialog() {
+  document.getElementById("quit-dialog").hidden = true;
+}
+async function quitNow() {
+  closeQuitDialog();
+  await windowCommand("window_close");
+}
+document.getElementById("quit-cancel").addEventListener("click", closeQuitDialog);
+document.getElementById("quit-confirm").addEventListener("click", quitNow);
+for (const id of ["win-close", "guide-quit"]) {
+  document.getElementById(id).addEventListener("click", requestQuit);
+}
+for (const id of ["win-minimize", "guide-minimize"]) {
+  document.getElementById(id).addEventListener("click", () => windowCommand("window_minimize"));
+}
+async function toggleFullscreen() {
+  const state = await windowCommand("window_toggle_fullscreen");
+  if (state !== null) toast(state ? "Fullscreen." : "Windowed — drag the edges to resize, ⛶ to go back.");
+}
+for (const id of ["win-fullscreen", "guide-fullscreen"]) {
+  document.getElementById(id).addEventListener("click", toggleFullscreen);
+}
+
+// Arrow / D-pad focus movement inside panels (Settings, Stores…):
+// up/down walk the controls, left/right adjust selects, sliders
+// and checkboxes in place.
+function panelControls() {
+  const panelId = openPanel();
+  if (!panelId) return [];
+  return [...document.getElementById(panelId).querySelectorAll(
+    "button:not([disabled]), input:not([disabled]), select:not([disabled]), summary",
+  )].filter((el) => el.offsetParent !== null);
+}
+function movePanelFocus(key) {
+  const controls = panelControls();
+  if (!controls.length) return;
+  const current = controls.indexOf(document.activeElement);
+  const el = controls[current];
+  if ((key === "ArrowLeft" || key === "ArrowRight") && el) {
+    const dir = key === "ArrowRight" ? 1 : -1;
+    if (el.tagName === "SELECT") {
+      el.selectedIndex = Math.min(Math.max(el.selectedIndex + dir, 0), el.options.length - 1);
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
+    if (el.type === "range") {
+      el.value = String(Number(el.value) + dir * Number(el.step || 0.05));
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
+    if (el.type === "checkbox") { el.click(); return; }
+  }
+  const delta = (key === "ArrowDown" || key === "ArrowRight") ? 1 : -1;
+  const next = controls[Math.min(Math.max(current + delta, 0), controls.length - 1)];
+  next?.focus();
+}
+
+// --- Settings screen ---------------------------------------------
+const THEMES = {
+  violet: ["#7c5cff", "#00c2ff"], cyan: ["#00a8e8", "#00e0c0"],
+  green: ["#107c10", "#52b043"], amber: ["#e8930c", "#ffd166"],
+  mono: ["#8b949e", "#e6edf3"],
+};
+const TILE_SIZES = { compact: "150px", standard: "205px", large: "270px" };
+const I18N = {
+  en: { home: "Home", stores: "Stores", add: "Add", addGame: "Add a game", updates: "Updates",
+    advanced: "Advanced", simple: "Simple", settings: "Settings", search: "Search games",
+    screen: "Screen", minimize: "Minimize", quit: "Quit" },
+  fr: { home: "Accueil", stores: "Boutiques", add: "Ajouter", addGame: "Ajouter un jeu", updates: "Mises à jour",
+    advanced: "Avancé", simple: "Simple", settings: "Paramètres", search: "Rechercher un jeu",
+    screen: "Écran", minimize: "Réduire", quit: "Quitter" },
+  es: { home: "Inicio", stores: "Tiendas", add: "Añadir", addGame: "Añadir un juego", updates: "Actualizaciones",
+    advanced: "Avanzado", simple: "Simple", settings: "Ajustes", search: "Buscar juegos",
+    screen: "Pantalla", minimize: "Minimizar", quit: "Salir" },
+  de: { home: "Start", stores: "Shops", add: "Hinzufügen", addGame: "Spiel hinzufügen", updates: "Updates",
+    advanced: "Erweitert", simple: "Einfach", settings: "Einstellungen", search: "Spiele suchen",
+    screen: "Bildschirm", minimize: "Minimieren", quit: "Beenden" },
+  pt: { home: "Início", stores: "Lojas", add: "Adicionar", addGame: "Adicionar um jogo", updates: "Atualizações",
+    advanced: "Avançado", simple: "Simples", settings: "Definições", search: "Pesquisar jogos",
+    screen: "Ecrã", minimize: "Minimizar", quit: "Sair" },
+  it: { home: "Home", stores: "Negozi", add: "Aggiungi", addGame: "Aggiungi un gioco", updates: "Aggiornamenti",
+    advanced: "Avanzate", simple: "Semplice", settings: "Impostazioni", search: "Cerca giochi",
+    screen: "Schermo", minimize: "Riduci", quit: "Esci" },
+  nl: { home: "Home", stores: "Winkels", add: "Toevoegen", addGame: "Game toevoegen", updates: "Updates",
+    advanced: "Geavanceerd", simple: "Eenvoudig", settings: "Instellingen", search: "Games zoeken",
+    screen: "Scherm", minimize: "Minimaliseren", quit: "Afsluiten" },
+};
+function applySettings() {
+  const [accent, accent2] = THEMES[settings.theme] || THEMES.violet;
+  document.documentElement.style.setProperty("--accent", accent);
+  document.documentElement.style.setProperty("--accent-2", accent2);
+  document.documentElement.style.setProperty("--tile-min", TILE_SIZES[settings.tileSize] || TILE_SIZES.standard);
+  document.body.classList.toggle("no-animations", !settings.animations);
+  document.getElementById("clock").style.display = settings.showClock ? "" : "none";
+  document.documentElement.lang = settings.language;
+  const t = I18N[settings.language] || I18N.en;
+  const label = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) { const span = el.querySelector("span"); if (span) span.textContent = text; else el.textContent = text; }
+  };
+  label("guide-home", t.home); label("guide-stores", t.stores);
+  label("guide-add", t.add); label("guide-updates", t.updates);
+  label("guide-advanced", t.advanced); label("guide-settings", t.settings);
+  label("guide-fullscreen", t.screen); label("guide-minimize", t.minimize);
+  label("guide-quit", t.quit);
+  label("stores-toggle", t.stores); label("add-game-toggle", t.addGame);
+  label("updates-toggle", t.updates); label("settings-toggle", t.settings);
+  document.getElementById("mode-toggle").textContent = advanced ? t.simple : t.advanced;
+  document.getElementById("search").placeholder = t.search;
+  if (!settings.backdrop) {
+    document.getElementById("ambient").style.backgroundImage = "none";
+  }
+}
+function bindSetting(id, key, parse = (el) => el.type === "checkbox" ? el.checked : el.value, after) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (el.type === "checkbox") el.checked = Boolean(settings[key]);
+  else el.value = settings[key];
+  el.addEventListener("change", () => {
+    settings[key] = parse(el);
+    saveSettings();
+    applySettings();
+    after?.(settings[key]);
+  });
+}
+function openSettings() {
+  const section = document.getElementById("settings");
+  section.hidden = false;
+  section.scrollIntoView({ block: "start" });
+  document.querySelector("#settings-nav button.active")?.focus();
+  refreshSettingsDynamic();
+}
+document.getElementById("settings-toggle").addEventListener("click", () => {
+  const section = document.getElementById("settings");
+  section.hidden ? openSettings() : (section.hidden = true);
+});
+document.getElementById("guide-settings").addEventListener("click", openSettings);
+document.getElementById("settings-close-panel").addEventListener("click", () => {
+  document.getElementById("settings").hidden = true;
+});
+document.querySelectorAll("#settings-nav button").forEach((button) => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll("#settings-nav button").forEach((b) =>
+      b.classList.toggle("active", b === button));
+    document.querySelectorAll(".settings-page").forEach((page) =>
+      page.hidden = page.dataset.page !== button.dataset.cat);
+  });
+});
+bindSetting("set-language", "language");
+bindSetting("set-start-fullscreen", "startFullscreen", undefined, async (value) => {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (invoke) { try { await invoke("window_set_fullscreen", { fullscreen: value }); } catch (e) { toast(String(e)); } }
+});
+bindSetting("set-confirm-quit", "confirmQuit");
+bindSetting("set-advanced-default", "advancedDefault");
+bindSetting("set-theme", "theme");
+bindSetting("set-tile-size", "tileSize");
+bindSetting("set-backdrop", "backdrop", undefined, () => render());
+bindSetting("set-animations", "animations");
+bindSetting("set-show-clock", "showClock");
+bindSetting("set-hide-not-installed", "hideNotInstalled", undefined, () => render());
+bindSetting("set-download-dir", "downloadDir");
+bindSetting("set-download-limit", "downloadLimit", (el) => Number(el.value) || 0);
+bindSetting("set-download-parallel", "downloadParallel", (el) => Number(el.value) || 1);
+bindSetting("set-download-pause-play", "downloadPausePlay");
+bindSetting("set-proton-default", "protonDefault");
+bindSetting("set-umu", "preferUmu");
+const deadzoneInput = document.getElementById("set-deadzone");
+deadzoneInput.value = settings.deadzone;
+document.getElementById("set-deadzone-value").textContent = Number(settings.deadzone).toFixed(2);
+deadzoneInput.addEventListener("input", () => {
+  settings.deadzone = Number(deadzoneInput.value);
+  document.getElementById("set-deadzone-value").textContent = settings.deadzone.toFixed(2);
+  saveSettings();
+});
+for (const btn of ["a", "b", "x", "y"]) {
+  const select = document.getElementById(`map-${btn}`);
+  select.value = settings.mapping[btn];
+  select.addEventListener("change", () => {
+    settings.mapping[btn] = select.value;
+    saveSettings();
+    toast(`Button ${btn.toUpperCase()} now: ${select.selectedOptions[0].textContent}`);
+  });
+}
+const textSizeSelect = document.getElementById("set-text-size");
+textSizeSelect.value = String(textScaleIndex);
+textSizeSelect.addEventListener("change", () => {
+  textScaleIndex = Number(textSizeSelect.value);
+  applyTextScale();
+});
+// Autostart + update channel/auto mirror the Updates panel controls.
+const setAutostart = document.getElementById("set-autostart");
+setAutostart.addEventListener("change", () => {
+  autostartToggle.checked = setAutostart.checked;
+  autostartToggle.dispatchEvent(new Event("change"));
+});
+const setChannel = document.getElementById("set-update-channel");
+setChannel.value = updateChannel.value;
+setChannel.addEventListener("change", () => {
+  updateChannel.value = setChannel.value;
+  updateChannel.dispatchEvent(new Event("change"));
+});
+const setUpdateAuto = document.getElementById("set-update-auto");
+setUpdateAuto.checked = updateAuto.checked;
+setUpdateAuto.addEventListener("change", () => {
+  updateAuto.checked = setUpdateAuto.checked;
+  updateAuto.dispatchEvent(new Event("change"));
+});
+document.getElementById("set-update-check").addEventListener("click", async () => {
+  document.getElementById("set-update-status").textContent = "Checking…";
+  await checkForUpdates(true);
+  document.getElementById("set-update-status").textContent = updateStatus.textContent;
+});
+document.getElementById("set-open-stores").addEventListener("click", () => {
+  document.getElementById("settings").hidden = true;
+  openStores();
+});
+document.getElementById("set-rescan").addEventListener("click", rescanStores);
+function renderScanFolders() {
+  const list = document.getElementById("set-scan-folders");
+  list.innerHTML = "";
+  settings.scanFolders.forEach((folder, index) => {
+    const item = document.createElement("li");
+    item.innerHTML = `<span>${escapeHtml(folder)}</span>`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.onclick = async () => {
+      settings.scanFolders.splice(index, 1);
+      saveSettings(); renderScanFolders();
+      await loadLibrary(); render();
+    };
+    item.appendChild(remove);
+    list.appendChild(item);
+  });
+}
+document.getElementById("set-scan-add").addEventListener("click", async () => {
+  const input = document.getElementById("set-scan-folder");
+  const folder = input.value.trim();
+  if (!folder) return;
+  if (!settings.scanFolders.includes(folder)) settings.scanFolders.push(folder);
+  saveSettings(); renderScanFolders(); input.value = "";
+  await loadLibrary(); render();
+  toast(`Scanning ${folder} — ${games.length} game(s) in your library.`);
+});
+document.getElementById("set-vibrate").addEventListener("click", () => {
+  const pad = navigator.getGamepads?.().find(Boolean);
+  const actuator = pad?.vibrationActuator;
+  if (actuator?.playEffect) {
+    actuator.playEffect("dual-rumble", { duration: 350, strongMagnitude: 0.8, weakMagnitude: 0.4 });
+    toast("Vibration sent to your controller.");
+  } else {
+    toast("No controller with vibration detected — press a pad button first.");
+  }
+});
+document.getElementById("set-reset").addEventListener("click", () => {
+  localStorage.removeItem("omniplay-settings");
+  Object.assign(settings, structuredClone(SETTINGS_DEFAULTS));
+  saveSettings(); applySettings(); renderScanFolders(); render();
+  toast("Settings reset to defaults. Reopen Settings to see them.");
+});
+async function refreshSettingsDynamic() {
+  setAutostart.checked = autostartToggle.checked;
+  const invoke = window.__TAURI__?.core?.invoke;
+  const versionEl = document.getElementById("about-version");
+  if (invoke) {
+    try { versionEl.textContent = `v${await invoke("app_version")}`; } catch { /* demo */ }
+    try {
+      const builds = await invoke("proton_builds");
+      const select = document.getElementById("set-proton-default");
+      const current = settings.protonDefault;
+      select.innerHTML = '<option value="">Automatic (GE-Proton preferred)</option>';
+      for (const build of builds) {
+        const option = document.createElement("option");
+        option.value = build.name || build;
+        option.textContent = build.name || build;
+        select.appendChild(option);
+      }
+      select.value = current;
+      document.getElementById("set-proton-status").textContent = builds.length
+        ? `${builds.length} Proton build(s) detected.`
+        : "No Proton build detected (Linux + Steam required).";
+    } catch { /* not Linux / demo */ }
+  } else {
+    versionEl.textContent = "(browser demo)";
+  }
+}
+renderScanFolders();
+applySettings();
+// Honor "start in fullscreen" once at boot (window starts
+// fullscreen from tauri.conf; windowed preference opts out).
+if (!settings.startFullscreen) {
+  window.__TAURI__?.core?.invoke?.("window_set_fullscreen", { fullscreen: false })
+    .catch(() => {});
+}

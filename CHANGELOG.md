@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.2.3
+
+A real launcher finish, from the first real installs:
+
+- **New icon and art direction**: a glowing portal ring
+  (violet/magenta/cyan) around a bold play triangle on a
+  deep-night gradient, generated at build time like before,
+  readable down to 16 px. Same palette as the interface.
+- **Window controls**: minimize, fullscreen/windowed and quit
+  in the guide and the top bar. B/Esc closes panels first and
+  asks to quit at home; quitting during a download always
+  asks for confirmation.
+- **Real Settings screen**, gamepad navigable, applied
+  immediately and persisted: General (language, start at
+  sign-in, start fullscreen, confirm quit), Appearance
+  (accent theme, tile size, text size, dynamic backdrop,
+  animations, clock), Library (stores, extra scan folders,
+  hide not-installed), Downloads (folder, speed limit,
+  parallelism, pause while playing), Controller (stick
+  deadzone, A/B/X/Y remapping, vibration test), Proton
+  (default build, umu preference), Updates (channel,
+  auto-check), About (version, engine licenses, reset).
+- **CSS finish**: styled inputs/selects/checkboxes/sliders
+  everywhere, panel animations, designed empty state and
+  quit dialog — no raw HTML surfaces left.
+- **Flatpak bundle in the release**: a real `.flatpak`
+  asset built by CI, icon included.
+- Fixed: hero and guide buttons were wired inside another
+  click handler and only worked after clicking text size.
+
+
 ## 0.2.2
 
 Backend engines are integrated, not a manual chore:

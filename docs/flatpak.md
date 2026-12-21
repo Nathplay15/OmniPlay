@@ -4,6 +4,14 @@ A Flatpak manifest lives in `packaging/flatpak/`
 (`io.github.Nathplay15.OmniPlay.yml`, with desktop file and
 AppStream metainfo).
 
+The release workflow builds a real `.flatpak` bundle asset
+(flatpak-builder in CI, icon included). Install it with:
+
+```sh
+flatpak install --user OmniPlay-0.2.3.flatpak
+flatpak run io.github.Nathplay15.OmniPlay
+```
+
 Build locally:
 
 ```sh
@@ -28,5 +36,5 @@ files and dependencies; it does not confine the games themselves.
 Not submitted yet. Before a Flathub submission: vendor Cargo
 dependencies for offline builds (`cargo vendor` + sources file),
 pin the runtime, add screenshots to the metainfo, and validate
-with `flatpak-builder` + `appstreamcli validate`. The manifest is
-ready for local builds; a CI Flatpak build job is the next step.
+with `flatpak-builder` + `appstreamcli validate`. The manifest builds the release bundle in CI today (crates are
+fetched during the build); vendoring is the Flathub step.

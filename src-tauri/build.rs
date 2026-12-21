@@ -3,8 +3,9 @@
 //! The icon set is generated here (pure Rust, no binary assets in the
 //! repository) so `tauri::generate_context!` and the bundler always find
 //! `icons/icon.png`, the sized PNGs, `icon.ico` and `icon.icns`, on every
-//! platform, from a clean checkout. Design: a white gamepad with a play
-//! triangle on OmniPlay's dark navy / violet Big Screen palette.
+//! platform, from a clean checkout. Design: a glowing portal ring (violet/magenta/cyan) around a
+//! bold play triangle on a deep-night gradient — the same palette
+//! as the Big Screen UI, readable down to 16 px.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -46,14 +47,12 @@ fn generate_icons(dir: &Path) -> std::io::Result<()> {
 // ---------------------------------------------------------------- drawing
 
 type Rgba = [u8; 4];
-const WHITE: Rgba = [245, 247, 255, 255];
-const PANEL: Rgba = [32, 40, 68, 255];
-const VIOLET: Rgba = [124, 92, 255, 255];
 
-/// Render the icon at `size` x `size`, supersampled 2x for smooth edges.
-/// Coordinates below are in a 1024-unit design space.
+/// Render the icon at `size` x `size`, supersampled for smooth
+/// edges (4x at small sizes where every pixel counts).
+/// Coordinates are in a 1024-unit design space.
 fn render(size: u32) -> Vec<u8> {
-    let ss = 2u32;
+    let ss = if size <= 64 { 4 } else { 2 };
     let big = size * ss;
     let mut out = vec![0u8; (size * size * 4) as usize];
     for y in 0..size {
@@ -79,80 +78,109 @@ fn render(size: u32) -> Vec<u8> {
     out
 }
 
-fn in_rounded_rect(u: f32, v: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32) -> bool {
-    if u < x0 || u > x1 || v < y0 || v > y1 {
-        return false;
-    }
-    let cx = u.clamp(x0 + r, x1 - r);
-    let cy = v.clamp(y0 + r, y1 - r);
-    (u - cx).powi(2) + (v - cy).powi(2) <= r * r
+fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+fn mix(c1: [f32; 3], c2: [f32; 3], t: f32) -> [f32; 3] {
+    [
+        lerp(c1[0], c2[0], t),
+        lerp(c1[1], c2[1], t),
+        lerp(c1[2], c2[2], t),
+    ]
+}
+fn to_rgba(c: [f32; 3]) -> Rgba {
+    [c[0] as u8, c[1] as u8, c[2] as u8, 255]
 }
 
-fn in_circle(u: f32, v: f32, cx: f32, cy: f32, r: f32) -> bool {
-    (u - cx).powi(2) + (v - cy).powi(2) <= r * r
+// OmniPlay palette, shared with the UI (ui/style.css --accent etc.).
+const VIOLET: [f32; 3] = [124.0, 92.0, 255.0];
+const CYAN: [f32; 3] = [0.0, 194.0, 255.0];
+const MAGENTA: [f32; 3] = [232.0, 64.0, 190.0];
+
+/// Signed distance to a rounded rectangle (negative inside).
+fn sd_rounded_rect(u: f32, v: f32, cx: f32, cy: f32, hx: f32, hy: f32, r: f32) -> f32 {
+    let dx = (u - cx).abs() - (hx - r);
+    let dy = (v - cy).abs() - (hy - r);
+    let ax = dx.max(0.0);
+    let ay = dy.max(0.0);
+    (ax * ax + ay * ay).sqrt() + dx.max(dy).min(0.0) - r
 }
 
+/// Distance to segment (x0,y0)-(x1,y1).
+fn sd_segment(u: f32, v: f32, x0: f32, y0: f32, x1: f32, y1: f32) -> f32 {
+    let (px, py) = (u - x0, v - y0);
+    let (dx, dy) = (x1 - x0, y1 - y0);
+    let t = ((px * dx + py * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+    let (qx, qy) = (px - dx * t, py - dy * t);
+    (qx * qx + qy * qy).sqrt()
+}
+
+/// Premium mark: a glowing portal ring (violet -> magenta -> cyan)
+/// around a bold play triangle, over a deep-night diagonal gradient
+/// with a soft top-left light. One shape, readable at 16 px: ring +
+/// triangle survive, everything else is atmosphere.
 fn sample(u: f32, v: f32) -> Rgba {
-    if !in_rounded_rect(u, v, 32.0, 32.0, 992.0, 992.0, 220.0) {
+    // Squircle tile.
+    if sd_rounded_rect(u, v, 512.0, 512.0, 480.0, 480.0, 228.0) > 0.0 {
         return [0, 0, 0, 0];
     }
-    // Vertical navy gradient background.
-    let t = v / 1024.0;
-    let mut color: Rgba = [
-        (28.0 + 20.0 * t) as u8,
-        (36.0 + 10.0 * t) as u8,
-        (64.0 + 40.0 * t) as u8,
-        255,
-    ];
-    // Violet border ring.
-    if !in_rounded_rect(u, v, 46.0, 46.0, 978.0, 978.0, 206.0) {
-        color = VIOLET;
+    // Diagonal night gradient + radial glow behind the ring.
+    let diag = ((u + v) / 2048.0).clamp(0.0, 1.0);
+    let mut col = mix([16.0, 14.0, 38.0], [7.0, 10.0, 24.0], diag);
+    let d_center = ((u - 512.0).powi(2) + (v - 512.0).powi(2)).sqrt();
+    let glow = (1.0 - (d_center / 620.0)).clamp(0.0, 1.0).powi(2);
+    col = mix(col, [58.0, 40.0, 120.0], glow * 0.55);
+    // Top-left sheen.
+    let sheen =
+        (1.0 - (((u - 240.0).powi(2) + (v - 180.0).powi(2)).sqrt() / 760.0)).clamp(0.0, 1.0);
+    col = mix(col, [70.0, 80.0, 140.0], sheen * sheen * 0.28);
+
+    // Portal ring: thick annulus, gradient by angle, soft outer glow.
+    let angle = (v - 512.0).atan2(u - 512.0); // -pi..pi
+                                              // Continuous three-stop gradient around the ring (cyan at the
+                                              // top, violet right, magenta bottom), no seam.
+    let t = ((angle + std::f32::consts::FRAC_PI_2) / (2.0 * std::f32::consts::PI)).rem_euclid(1.0);
+    let ring_col = if t < 1.0 / 3.0 {
+        mix(CYAN, VIOLET, t * 3.0)
+    } else if t < 2.0 / 3.0 {
+        mix(VIOLET, MAGENTA, (t - 1.0 / 3.0) * 3.0)
+    } else {
+        mix(MAGENTA, CYAN, (t - 2.0 / 3.0) * 3.0)
+    };
+    let ring_sd = (d_center - 318.0).abs() - 52.0; // ring radius 318, half-thickness 52
+    if ring_sd < 90.0 {
+        let halo = (1.0 - (ring_sd.max(0.0) / 90.0)).powi(2);
+        col = mix(col, ring_col, halo * 0.45);
     }
-    // Gamepad grips and body.
-    if in_circle(u, v, 250.0, 635.0, 150.0)
-        || in_circle(u, v, 774.0, 635.0, 150.0)
-        || in_rounded_rect(u, v, 180.0, 340.0, 844.0, 700.0, 180.0)
-    {
-        color = WHITE;
+    if ring_sd <= 0.0 {
+        // Inner top highlight on the ring for a glassy feel.
+        let hi = ((-(v - 512.0)) / 318.0).clamp(0.0, 1.0);
+        col = mix(ring_col, [255.0, 255.0, 255.0], hi * hi * 0.35);
+        return to_rgba(col);
     }
-    // Inner panel.
-    if in_rounded_rect(u, v, 220.0, 380.0, 804.0, 660.0, 140.0) {
-        color = PANEL;
+
+    // Play triangle, bold and slightly right of center (optical).
+    let tri = sd_segment(u, v, 438.0, 372.0, 438.0, 652.0)
+        .min(sd_segment(u, v, 438.0, 372.0, 668.0, 512.0))
+        .min(sd_segment(u, v, 438.0, 652.0, 668.0, 512.0));
+    let inside_tri = u >= 438.0
+        && v >= 372.0 + (u - 438.0) * (140.0 / 230.0)
+        && v <= 652.0 - (u - 438.0) * (140.0 / 230.0);
+    if inside_tri || tri < 26.0 {
+        let grad = ((v - 372.0) / 280.0).clamp(0.0, 1.0);
+        col = mix([255.0, 255.0, 255.0], [214.0, 224.0, 255.0], grad);
+        return to_rgba(col);
     }
-    // D-pad.
-    if in_rounded_rect(u, v, 322.0, 410.0, 398.0, 630.0, 24.0)
-        || in_rounded_rect(u, v, 250.0, 482.0, 470.0, 558.0, 24.0)
-    {
-        color = WHITE;
-    }
-    // Play triangle.
-    if u >= 482.0 && u <= 545.0 {
-        let half = (u - 482.0) / 63.0 * 35.0;
-        if v >= 465.0 - (35.0 - half) && v <= 465.0 + (35.0 - half) {
-            color = VIOLET;
+    // Two controller dots under the ring: quiet nod to the gamepad,
+    // disappears gracefully at small sizes.
+    for (dx, c) in [(452.0, CYAN), (572.0, MAGENTA)] {
+        let d = ((u - dx).powi(2) + (v - 922.0).powi(2)).sqrt();
+        if d < 20.0 {
+            col = mix(c, [255.0, 255.0, 255.0], 0.25);
+            return to_rgba(col);
         }
     }
-    // Action buttons.
-    for (bx, by, c) in [
-        (664.0, 430.0, [255, 90, 90, 255]),
-        (744.0, 510.0, [255, 200, 60, 255]),
-        (664.0, 590.0, [80, 220, 140, 255]),
-        (584.0, 510.0, [90, 160, 255, 255]),
-    ] {
-        if in_circle(u, v, bx, by, 42.0) {
-            color = c;
-        }
-    }
-    // Analog sticks.
-    for sx in [470.0, 554.0] {
-        if in_circle(u, v, sx, 630.0, 34.0) {
-            color = VIOLET;
-        }
-        if in_circle(u, v, sx, 630.0, 16.0) {
-            color = WHITE;
-        }
-    }
-    color
+    to_rgba(col)
 }
 
 // ---------------------------------------------------------------- encoders

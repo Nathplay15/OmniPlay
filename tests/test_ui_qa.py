@@ -99,12 +99,6 @@ check('tag === "INPUT"' in js, "keyboard shortcuts hijack typing")
 check('lastStickMove' in js, "left stick navigation missing")
 check('edge(3)' in js, "Y button game settings missing")
 
-if failures:
-    print("UI QA failures:")
-    for failure in failures:
-        print(" -", failure)
-    sys.exit(1)
-print("UI QA checks passed.")
 
 # Backend engines install themselves: one-click Install & connect
 # with progress, never "install it by hand" instructions.
@@ -132,3 +126,43 @@ check("Continue" in js and "Favorites" in js and "Stores" in js, "home rows inco
 check("xb-a" in html and "xb-b" in html and "xb-x" in html and "xb-y" in html,
       "Xbox pad footer buttons missing")
 check("scroll-snap" in css, "row scroll snap missing")
+
+# 0.2.3: window controls, quit confirmation, real Settings screen.
+for element in ["win-close", "win-minimize", "win-fullscreen",
+                "guide-quit", "guide-settings", "settings",
+                "settings-nav", "quit-dialog", "quit-confirm"]:
+    check(f'id="{element}"' in html, f"window/settings element {element} missing")
+for command in ["window_close", "window_minimize", "window_toggle_fullscreen"]:
+    check(command in js and command in shell, f"{command} not wired end to end")
+check("downloadsInProgress" in js and "A download is in progress" in js,
+      "quit during download not confirmed")
+check("requestQuit" in js, "quit flow missing")
+for cat in ["general", "appearance", "library", "downloads",
+            "controller", "proton", "updates", "about"]:
+    check(f'data-cat="{cat}"' in html and f'data-page="{cat}"' in html,
+          f"settings category {cat} missing")
+check("omniplay-settings" in js and "applySettings" in js,
+      "settings not persisted/applied")
+check("settings.deadzone" in js and "settings.mapping" in js,
+      "controller settings not used by gamepad polling")
+check("extraFolders" in js, "scan folders not passed to the core")
+check("movePanelFocus" in js, "panels not gamepad navigable")
+# Hero/guide wiring must not hide inside another click handler.
+check(js.index('hero-play")') < js.index("applyTextScale();\n\n// First launch"),
+      "hero wiring still nested")
+# Styled form controls, no raw HTML inputs.
+check('input[type="checkbox"]' in css and "appearance: none" in css,
+      "checkboxes unstyled")
+check(".window-controls" in css and "#settings-nav" in css
+      and ".dialog-card" in css, "0.2.3 chrome unstyled")
+# Flatpak bundle: icon installed, network build for crates.
+manifest = (ROOT / "packaging/flatpak/io.github.Nathplay15.OmniPlay.yml").read_text()
+check("hicolor/512x512/apps" in manifest, "flatpak icon not installed")
+check("--share=network" in manifest, "flatpak build cannot fetch crates")
+
+if failures:
+    print("UI QA failures:")
+    for failure in failures:
+        print(" -", failure)
+    sys.exit(1)
+print("UI QA checks passed.")

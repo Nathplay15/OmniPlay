@@ -14,7 +14,7 @@ use omniplay_core::stores::StoreStatus;
 use omniplay_core::updates::{Channel, Decision};
 use omniplay_core::{backend_install, launch, proton, scan_all, steam, stores, updates};
 use serde::Serialize;
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_updater::UpdaterExt;
 
@@ -36,8 +36,44 @@ struct ScanReport {
 /// Library + store states + scan errors in one call, so the UI can
 /// show exactly what connected and what did not.
 #[tauri::command]
-fn scan_report() -> ScanReport {
-    let (library, errors) = scan_all();
+fn scan_report(extra_folders: Option<Vec<String>>) -> ScanReport {
+    let (mut library, errors) = scan_all();
+    // Extra scan folders from Settings -> Library: executables found
+    // there join the library as manual games (one level deep).
+    for folder in extra_folders.unwrap_or_default() {
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let is_exe = path.extension().map(|e| e == "exe").unwrap_or(false)
+                || (cfg!(unix) && {
+                    use std::os::unix::fs::PermissionsExt;
+                    entry
+                        .metadata()
+                        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+                        .unwrap_or(false)
+                });
+            if !is_exe {
+                continue;
+            }
+            let title = path
+                .file_stem()
+                .map(|t| t.to_string_lossy().to_string())
+                .unwrap_or_default();
+            if title.is_empty() || library.games.iter().any(|g| g.title == title) {
+                continue;
+            }
+            let mut game = omniplay_core::model::Game::new(
+                omniplay_core::model::Store::Manual,
+                &format!("folder:{}", path.display()),
+                &title,
+            );
+            game.installed = true;
+            game.executable = Some(path);
+            library.games.push(game);
+        }
+    }
     ScanReport {
         stores: stores::store_statuses(&library, &errors),
         errors: errors
@@ -404,6 +440,48 @@ fn autostart_set(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
     manager.is_enabled().map_err(|e| e.to_string())
 }
 
+/// Window controls for the Big Screen UI: the launcher is
+/// fullscreen by default, so closing/minimizing must be reachable
+/// from inside (guide + top bar), not only from the OS.
+fn main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, String> {
+    app.get_webview_window("main")
+        .ok_or_else(|| "main window not found".to_string())
+}
+
+#[tauri::command]
+fn window_close(app: tauri::AppHandle) -> Result<(), String> {
+    main_window(&app)?.close().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_minimize(app: tauri::AppHandle) -> Result<(), String> {
+    main_window(&app)?.minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_toggle_fullscreen(app: tauri::AppHandle) -> Result<bool, String> {
+    let window = main_window(&app)?;
+    let next = !window.is_fullscreen().map_err(|e| e.to_string())?;
+    window.set_fullscreen(next).map_err(|e| e.to_string())?;
+    Ok(next)
+}
+
+#[tauri::command]
+fn window_set_fullscreen(app: tauri::AppHandle, fullscreen: bool) -> Result<bool, String> {
+    let window = main_window(&app)?;
+    window
+        .set_fullscreen(fullscreen)
+        .map_err(|e| e.to_string())?;
+    Ok(fullscreen)
+}
+
+#[tauri::command]
+fn window_is_fullscreen(app: tauri::AppHandle) -> Result<bool, String> {
+    main_window(&app)?
+        .is_fullscreen()
+        .map_err(|e| e.to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -426,7 +504,12 @@ fn main() {
             check_update,
             install_update,
             autostart_status,
-            autostart_set
+            autostart_set,
+            window_close,
+            window_minimize,
+            window_toggle_fullscreen,
+            window_set_fullscreen,
+            window_is_fullscreen
         ])
         .run(tauri::generate_context!())
         .expect("error while running OmniPlay");
