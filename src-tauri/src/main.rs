@@ -1662,6 +1662,7 @@ fn launch_moonlight(host: String) -> Result<String, String> {
 fn import_os_shortcuts() -> Result<String, String> {
     let store = ManualStore::new(omniplay_core::config_dir().join("manual.json"));
     let existing = store.load().unwrap_or_default();
+    #[allow(unused_mut)]
     let mut added = 0usize;
 
     #[cfg(target_os = "linux")]
@@ -1721,7 +1722,7 @@ fn import_os_shortcuts() -> Result<String, String> {
         }
     }
 
-    let _ = &existing;
+    let _ = (&store, &existing);
     if added == 0 {
         Ok("No new game shortcuts found to import.".into())
     } else {
