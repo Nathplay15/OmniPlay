@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+Console-grade upgrade: real store logos & artwork search, native file/folder pickers, reversible Gaming Mode, real session playtime tracking, and the Console Hub:
+
+- **Real SVG store logos & artwork search**: crisp brand logos for Steam, Epic Games, GOG, Amazon Prime Gaming, itch.io, EA, Ubisoft, Xbox, Battle.net and Manual everywhere in the UI; 1-click free real cover/hero search (Steam Store + optional SteamGridDB) and custom local image import with persistent art cache.
+- **Native OS file & folder pickers + Drag & Drop**: powered by `tauri-plugin-dialog` — click **Browse…** to pick executables (auto-fills title & launch profile), install folders, extra scan folders, ROM folders, Save Sync folders, or cover images, or drag & drop a game directly onto OmniPlay, plus 1-click OS game shortcut import.
+- **Reversible Gaming Mode & Quick Console (`G` / Guide button)**: switches to High Performance power plan, inhibits sleep/screen lock, optionally pauses user-chosen background apps while playing, and automatically restores everything when your game exits. Includes live battery, power profile, running game, and free disk space telemetry.
+- **Real playtime tracking**: tracks actual session duration when spawned games exit and updates your library live.
+- **Console Hub**: Emulators & ROM scanner (SNES, PS1, PS2, GBA, GameCube, Switch, etc.), Storage breakdown & 1-click orphan Proton prefix cleanup, Universal Save Sync snapshots (NAS / Nextcloud / USB / folder), and PC → Handheld streaming with **Wake-on-LAN** and **Moonlight** launch.
+- **Smart library & controller polish**: automatic multi-store duplicate merging, **Unplayed** tab, **Surprise Me!** random picker, dynamic **Xbox / PlayStation / Nintendo** button glyphs, and subtle toggleable console UI sounds.
+
 ## 0.3.0
 
 Major overhaul of store connections, in-app downloads, persisted options, and the Big Screen interface:

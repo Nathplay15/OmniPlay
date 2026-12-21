@@ -7,13 +7,17 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use omniplay_core::artwork::{self, ArtworkCandidate, ArtworkStore, GameArtwork};
 use omniplay_core::backends::{self, BackendConnector, Compat, NileLogin};
 use omniplay_core::config::{AppConfig, GameOptions, GameOptionsStore};
+use omniplay_core::emulators::{self, RomEntry};
+use omniplay_core::gaming_mode::{self, GamingModeHandle, SystemStatus};
 use omniplay_core::manual::{ManualEntry, ManualStore};
 use omniplay_core::metadata::ProtonDbRating;
 use omniplay_core::model::{Game, LaunchKind, Library, Store};
 use omniplay_core::playtime::PlaytimeStore;
 use omniplay_core::stores::StoreStatus;
+use omniplay_core::streaming;
 use omniplay_core::updates::{Channel, Decision};
 use omniplay_core::{
     backend_install, geproton, launch, metadata, proton, scan_all_with_refresh, steam, stores,
@@ -22,13 +26,15 @@ use omniplay_core::{
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::net::UdpSocket;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_updater::UpdaterExt;
 
 struct AppState {
@@ -37,6 +43,8 @@ struct AppState {
     /// Active download child processes keyed by game id -> child PID.
     downloads: Mutex<HashMap<String, u32>>,
     cancelled: Mutex<HashMap<String, bool>>,
+    gaming_mode: Mutex<GamingModeHandle>,
+    running_game: Mutex<Option<String>>,
 }
 
 impl Default for AppState {
@@ -46,6 +54,8 @@ impl Default for AppState {
             pending_nile: Mutex::new(None),
             downloads: Mutex::new(HashMap::new()),
             cancelled: Mutex::new(HashMap::new()),
+            gaming_mode: Mutex::new(GamingModeHandle::default()),
+            running_game: Mutex::new(None),
         }
     }
 }
@@ -926,8 +936,63 @@ fn build_linux_compat(
     Compat::Wine { prefix }
 }
 
+#[derive(Clone, Serialize)]
+struct GameExitedEvent {
+    id: String,
+    title: String,
+    minutes: u64,
+}
+
+fn watch_game_child(
+    app: tauri::AppHandle,
+    mut child: std::process::Child,
+    game_id: String,
+    title: String,
+    auto_gaming_mode: bool,
+) {
+    let started = Instant::now();
+    std::thread::spawn(move || {
+        let _ = child.wait();
+        let elapsed_secs = started.elapsed().as_secs();
+        let minutes = if elapsed_secs >= 30 {
+            elapsed_secs.div_ceil(60)
+        } else {
+            0
+        };
+        if minutes > 0 {
+            let mut pt = PlaytimeStore::load(omniplay_core::config_dir().join("playtime.json"));
+            pt.record_session(&game_id, minutes, now_unix());
+            let _ = pt.save();
+        }
+        let st = app.state::<AppState>();
+        if let Ok(mut rg) = st.running_game.lock() {
+            *rg = None;
+        }
+        if auto_gaming_mode {
+            if let Ok(mut gm) = st.gaming_mode.lock() {
+                if gm.active {
+                    gm.deactivate();
+                }
+            }
+            let _ = app.emit("gaming-mode", false);
+        }
+        let _ = app.emit(
+            "game-exited",
+            GameExitedEvent {
+                id: game_id,
+                title,
+                minutes,
+            },
+        );
+    });
+}
+
 #[tauri::command]
-fn launch_game(state: State<'_, AppState>, id: String) -> Result<String, String> {
+fn launch_game(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<String, String> {
     let mut game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
     let cfg = AppConfig::load();
     let options = GameOptionsStore::load().get(&id);
@@ -947,6 +1012,18 @@ fn launch_game(state: State<'_, AppState>, id: String) -> Result<String, String>
     pt.record_launch(&game.id, now_unix());
     let _ = pt.save();
 
+    // Auto-activate Gaming Mode if configured and not already active.
+    let mut auto_gm = false;
+    if cfg.gaming_mode.auto_on_launch {
+        if let Ok(mut gm) = state.gaming_mode.lock() {
+            if !gm.active {
+                gm.activate(&cfg.gaming_mode);
+                auto_gm = true;
+                let _ = app.emit("gaming-mode", true);
+            }
+        }
+    }
+
     if let Some(connector) = BackendConnector::for_store(game.store) {
         if connector.tool_path().is_some() {
             let compat = build_linux_compat(
@@ -957,9 +1034,13 @@ fn launch_game(state: State<'_, AppState>, id: String) -> Result<String, String>
                 &builds,
             );
             if let Some(bcmd) = connector.launch_command(&game, &compat, &options) {
-                bcmd.command().spawn().map_err(|e| {
+                let child = bcmd.command().spawn().map_err(|e| {
                     format!("Could not start {} ({}): {e}", game.title, bcmd.display())
                 })?;
+                if let Ok(mut rg) = state.running_game.lock() {
+                    *rg = Some(game.title.clone());
+                }
+                watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
                 return Ok(format!("Launching {}…", game.title));
             }
         }
@@ -984,7 +1065,8 @@ fn launch_game(state: State<'_, AppState>, id: String) -> Result<String, String>
                 )
             })?;
 
-    if !matches!(game.launch, LaunchKind::StoreUri { .. }) {
+    let is_uri = matches!(game.launch, LaunchKind::StoreUri { .. });
+    if !is_uri {
         command.apply_options(&options);
     }
 
@@ -996,7 +1078,7 @@ fn launch_game(state: State<'_, AppState>, id: String) -> Result<String, String>
     for (key, value) in &command.env {
         cmd.env(key, value);
     }
-    cmd.spawn().map_err(|e| {
+    let child = cmd.spawn().map_err(|e| {
         format!(
             "Could not start {} ({} {}): {e}",
             game.title,
@@ -1004,7 +1086,481 @@ fn launch_game(state: State<'_, AppState>, id: String) -> Result<String, String>
             command.args.join(" ")
         )
     })?;
+    if !is_uri {
+        if let Ok(mut rg) = state.running_game.lock() {
+            *rg = Some(game.title.clone());
+        }
+        watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
+    }
     Ok(format!("Launching {}…", game.title))
+}
+
+// ---- Native OS file / folder / image pickers -----------------------
+
+#[derive(Serialize)]
+struct PickedExecutable {
+    path: String,
+    suggested_title: String,
+    suggested_profile: String,
+}
+
+#[tauri::command]
+async fn pick_executable(app: tauri::AppHandle) -> Result<Option<PickedExecutable>, String> {
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("Choose game executable")
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    let Some(file_path) = picked else {
+        return Ok(None);
+    };
+    let path_buf = file_path
+        .into_path()
+        .map_err(|e| format!("Invalid file path: {e}"))?;
+    let suggested_title = path_buf
+        .file_stem()
+        .map(|s| s.to_string_lossy().replace(['_', '-'], " "))
+        .unwrap_or_default();
+    let ext = path_buf
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let suggested_profile = if cfg!(target_os = "linux") && ext == "exe" {
+        if proton::umu_available() {
+            "umu"
+        } else {
+            "proton"
+        }
+    } else if cfg!(target_os = "macos") && ext == "exe" {
+        "mac-compat"
+    } else {
+        "native"
+    };
+    Ok(Some(PickedExecutable {
+        path: path_buf.display().to_string(),
+        suggested_title,
+        suggested_profile: suggested_profile.to_string(),
+    }))
+}
+
+#[tauri::command]
+async fn pick_folder(
+    app: tauri::AppHandle,
+    title: Option<String>,
+) -> Result<Option<String>, String> {
+    let label = title.unwrap_or_else(|| "Choose folder".to_string());
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title(&label).blocking_pick_folder()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match picked {
+        Some(fp) => {
+            let p = fp
+                .into_path()
+                .map_err(|e| format!("Invalid folder path: {e}"))?;
+            Ok(Some(p.display().to_string()))
+        }
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+async fn pick_image(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("Choose cover or hero image")
+            .add_filter("Images", &["png", "jpg", "jpeg", "webp"])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    match picked {
+        Some(fp) => {
+            let p = fp
+                .into_path()
+                .map_err(|e| format!("Invalid image path: {e}"))?;
+            Ok(Some(p.display().to_string()))
+        }
+        None => Ok(None),
+    }
+}
+
+// ---- Artwork search, overrides & local import ----------------------
+
+#[tauri::command]
+async fn search_artwork(title: String) -> Result<Vec<ArtworkCandidate>, String> {
+    let sgdb = AppConfig::load().steamgriddb_api_key;
+    tauri::async_runtime::spawn_blocking(move || artwork::search_artwork(&title, sgdb.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_game_artwork(
+    id: String,
+    cover: Option<String>,
+    banner: Option<String>,
+    hero: Option<String>,
+) -> Result<String, String> {
+    let mut store = ArtworkStore::load();
+    store
+        .set(
+            &id,
+            GameArtwork {
+                cover,
+                banner,
+                hero,
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    Ok("Artwork updated!".into())
+}
+
+#[tauri::command]
+fn import_local_artwork(id: String, path: String) -> Result<String, String> {
+    let copied =
+        artwork::import_local_art(&id, Path::new(&path), "custom").map_err(|e| e.to_string())?;
+    let url = format!("file://{}", copied.display());
+    let mut store = ArtworkStore::load();
+    store
+        .set(
+            &id,
+            GameArtwork {
+                cover: Some(url.clone()),
+                banner: Some(url.clone()),
+                hero: Some(url),
+            },
+        )
+        .map_err(|e| e.to_string())?;
+    Ok("Custom artwork imported!".into())
+}
+
+// ---- Gaming Mode & live telemetry ----------------------------------
+
+#[tauri::command]
+fn gaming_mode_status(state: State<'_, AppState>) -> SystemStatus {
+    let active = state.gaming_mode.lock().map(|g| g.active).unwrap_or(false);
+    let running = state.running_game.lock().ok().and_then(|g| g.clone());
+    let install_root = AppConfig::load().install_root();
+    gaming_mode::collect_system_status(active, running, &install_root)
+}
+
+#[tauri::command]
+fn gaming_mode_toggle(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> Result<String, String> {
+    let cfg = AppConfig::load().gaming_mode;
+    let mut guard = state.gaming_mode.lock().map_err(|e| e.to_string())?;
+    let actions = if enabled {
+        guard.activate(&cfg)
+    } else {
+        guard.deactivate()
+    };
+    let _ = app.emit("gaming-mode", enabled);
+    if enabled {
+        if actions.is_empty() {
+            Ok("Gaming Mode enabled.".into())
+        } else {
+            Ok(format!("Gaming Mode ON: {}", actions.join(" · ")))
+        }
+    } else {
+        Ok("Gaming Mode OFF — background state restored.".into())
+    }
+}
+
+// ---- Emulators, Storage cleanup, Save Sync, Streaming/WoL, Shortcuts
+
+#[tauri::command]
+async fn scan_emulators() -> Result<Vec<RomEntry>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let folders = AppConfig::load().rom_folders;
+        let mut roms = Vec::new();
+        for folder in folders {
+            roms.extend(emulators::scan_rom_folder(Path::new(&folder)));
+        }
+        roms
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+struct StorageGameItem {
+    id: String,
+    title: String,
+    store: String,
+    bytes: u64,
+}
+
+#[derive(Serialize)]
+struct StorageReport {
+    total_game_bytes: u64,
+    games: Vec<StorageGameItem>,
+    orphan_prefixes: usize,
+    orphan_prefix_bytes: u64,
+    free_disk_gb: Option<f64>,
+}
+
+fn dir_size(path: &Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(path) else {
+        return 0;
+    };
+    let mut total = 0u64;
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if let Ok(meta) = entry.metadata() {
+            if meta.is_dir() {
+                total = total.saturating_add(dir_size(&p));
+            } else {
+                total = total.saturating_add(meta.len());
+            }
+        }
+    }
+    total
+}
+
+#[tauri::command]
+async fn storage_report(state: State<'_, AppState>) -> Result<StorageReport, String> {
+    let known_games: Vec<Game> = state
+        .library
+        .lock()
+        .map(|g| g.games.clone())
+        .unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut items: Vec<StorageGameItem> = known_games
+            .iter()
+            .filter(|g| g.installed)
+            .map(|g| StorageGameItem {
+                id: g.id.clone(),
+                title: g.title.clone(),
+                store: g.store.id().to_string(),
+                bytes: g.install_size.unwrap_or(0),
+            })
+            .collect();
+        items.sort_by_key(|a| std::cmp::Reverse(a.bytes));
+        let total_game_bytes: u64 = items.iter().map(|i| i.bytes).sum();
+
+        let prefixes_dir = omniplay_core::config_dir().join("prefixes");
+        let known_prefix_names: Vec<String> =
+            known_games.iter().map(|g| g.id.replace(':', "-")).collect();
+        let mut orphan_prefixes = 0usize;
+        let mut orphan_prefix_bytes = 0u64;
+        if let Ok(entries) = std::fs::read_dir(&prefixes_dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if !p.is_dir() {
+                    continue;
+                }
+                let name = entry.file_name().to_string_lossy().to_string();
+                if !known_prefix_names.contains(&name) {
+                    orphan_prefixes += 1;
+                    orphan_prefix_bytes = orphan_prefix_bytes.saturating_add(dir_size(&p));
+                }
+            }
+        }
+        let status =
+            gaming_mode::collect_system_status(false, None, &AppConfig::load().install_root());
+        StorageReport {
+            total_game_bytes,
+            games: items,
+            orphan_prefixes,
+            orphan_prefix_bytes,
+            free_disk_gb: status.free_disk_gb,
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn clean_orphan_prefixes(state: State<'_, AppState>) -> Result<String, String> {
+    let known_prefix_names: Vec<String> = state
+        .library
+        .lock()
+        .map(|g| g.games.iter().map(|x| x.id.replace(':', "-")).collect())
+        .unwrap_or_default();
+    tauri::async_runtime::spawn_blocking(move || {
+        let prefixes_dir = omniplay_core::config_dir().join("prefixes");
+        let mut removed = 0usize;
+        let mut freed = 0u64;
+        if let Ok(entries) = std::fs::read_dir(&prefixes_dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if !p.is_dir() {
+                    continue;
+                }
+                let name = entry.file_name().to_string_lossy().to_string();
+                if !known_prefix_names.contains(&name) {
+                    freed = freed.saturating_add(dir_size(&p));
+                    if std::fs::remove_dir_all(&p).is_ok() {
+                        removed += 1;
+                    }
+                }
+            }
+        }
+        let mb = freed / (1024 * 1024);
+        Ok(format!(
+            "Cleaned {removed} orphan Proton prefix(es), freed {mb} MB."
+        ))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<usize> {
+    std::fs::create_dir_all(dst)?;
+    let mut count = 0;
+    for entry in std::fs::read_dir(src)?.flatten() {
+        let path = entry.path();
+        let target = dst.join(entry.file_name());
+        if path.is_dir() {
+            count += copy_dir_recursive(&path, &target)?;
+        } else {
+            std::fs::copy(&path, &target)?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+#[tauri::command]
+async fn backup_saves(source_dir: String, label: String) -> Result<String, String> {
+    let dest_root = AppConfig::load()
+        .save_sync_dir
+        .ok_or_else(|| "Set a Save Sync destination folder first.".to_string())?;
+    let safe_label = label
+        .trim()
+        .replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
+    let safe_label = if safe_label.is_empty() {
+        "snapshot".to_string()
+    } else {
+        safe_label
+    };
+    let target = dest_root.join(safe_label).join(now_unix().to_string());
+    let src = PathBuf::from(source_dir.trim());
+    if !src.is_dir() {
+        return Err("Choose an existing save folder to back up.".into());
+    }
+    let count = tauri::async_runtime::spawn_blocking(move || copy_dir_recursive(&src, &target))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("Save backup failed: {e}"))?;
+    Ok(format!("Backed up {count} save file(s) to Save Sync."))
+}
+
+#[tauri::command]
+fn wol_wake(mac: String) -> Result<String, String> {
+    let packet = streaming::wake_on_lan_packet(mac.trim())
+        .ok_or_else(|| "Invalid MAC address (use AA:BB:CC:DD:EE:FF).".to_string())?;
+    let socket = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
+    socket.set_broadcast(true).map_err(|e| e.to_string())?;
+    socket
+        .send_to(&packet, "255.255.255.255:9")
+        .map_err(|e| e.to_string())?;
+    Ok(format!("Wake-on-LAN packet sent to {mac}."))
+}
+
+#[tauri::command]
+fn launch_moonlight(host: String) -> Result<String, String> {
+    let host = host.trim();
+    if host.is_empty() {
+        return Err("Enter your Sunshine/Moonlight host IP or name first.".into());
+    }
+    for bin in ["moonlight-qt", "moonlight"] {
+        if let Some(path) = backends::find_on_path(bin) {
+            std::process::Command::new(path)
+                .args(["stream", host, "Desktop"])
+                .spawn()
+                .map_err(|e| e.to_string())?;
+            return Ok(format!("Starting Moonlight stream to {host}…"));
+        }
+    }
+    Err("Moonlight is not installed on PATH. Install Moonlight Qt to stream from your PC.".into())
+}
+
+#[tauri::command]
+fn import_os_shortcuts() -> Result<String, String> {
+    let store = ManualStore::new(omniplay_core::config_dir().join("manual.json"));
+    let existing = store.load().unwrap_or_default();
+    let mut added = 0usize;
+
+    #[cfg(target_os = "linux")]
+    if let Some(home) = steam::home_dir() {
+        let apps_dir = home.join(".local/share/applications");
+        if let Ok(entries) = std::fs::read_dir(apps_dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.extension().and_then(|e| e.to_str()) != Some("desktop") {
+                    continue;
+                }
+                let Ok(text) = std::fs::read_to_string(&path) else {
+                    continue;
+                };
+                if !text.contains("Categories=") || !text.contains("Game") {
+                    continue;
+                }
+                let name = text
+                    .lines()
+                    .find_map(|l| l.strip_prefix("Name="))
+                    .map(str::trim)
+                    .unwrap_or("");
+                let exec = text
+                    .lines()
+                    .find_map(|l| l.strip_prefix("Exec="))
+                    .and_then(|l| l.split_whitespace().next())
+                    .map(|s| s.trim_matches('"'))
+                    .unwrap_or("");
+                if name.is_empty()
+                    || exec.is_empty()
+                    || name.eq_ignore_ascii_case("OmniPlay")
+                    || existing.iter().any(|e| e.title == name)
+                {
+                    continue;
+                }
+                let exec_path = PathBuf::from(exec);
+                if !exec_path.exists() {
+                    continue;
+                }
+                if store
+                    .add(ManualEntry {
+                        title: name.to_string(),
+                        executable: exec_path,
+                        arguments: vec![],
+                        working_dir: None,
+                        cover: None,
+                        description: None,
+                        categories: vec!["Imported".into()],
+                        profile: "native".into(),
+                        proton: None,
+                    })
+                    .is_ok()
+                {
+                    added += 1;
+                }
+            }
+        }
+    }
+
+    let _ = &existing;
+    if added == 0 {
+        Ok("No new game shortcuts found to import.".into())
+    } else {
+        Ok(format!(
+            "Imported {added} game shortcut(s) into your library."
+        ))
+    }
 }
 
 // ---- Updates, autostart, window controls ---------------------------
@@ -1145,6 +1701,7 @@ fn window_is_fullscreen(app: tauri::AppHandle) -> Result<bool, String> {
 fn main() {
     tauri::Builder::default()
         .manage(AppState::default())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_autostart::Builder::new()
@@ -1172,6 +1729,21 @@ fn main() {
             install_ge_proton,
             fetch_protondb,
             launch_game,
+            pick_executable,
+            pick_folder,
+            pick_image,
+            search_artwork,
+            set_game_artwork,
+            import_local_artwork,
+            gaming_mode_status,
+            gaming_mode_toggle,
+            scan_emulators,
+            storage_report,
+            clean_orphan_prefixes,
+            backup_saves,
+            wol_wake,
+            launch_moonlight,
+            import_os_shortcuts,
             app_version,
             check_update,
             install_update,

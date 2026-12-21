@@ -31,24 +31,30 @@ const STORE_COLORS = {
   manual: "#6366f1",
 };
 
-const STORE_MONOGRAMS = {
-  steam: "ST",
-  epic: "EG",
-  gog: "GOG",
-  amazon: "AMZ",
-  itch: "IT",
-  ea: "EA",
-  ubisoft: "UBI",
-  xbox: "XB",
-  battlenet: "BN",
-  manual: "+",
+const STORE_SVGS = {
+  steam: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-9.9 8.6l5.3 2.2a2.9 2.9 0 0 1 1.6-.5l2.4-3.5v-.1a3.8 3.8 0 1 1 3.8 3.8h-.1l-3.4 2.4a2.9 2.9 0 0 1-5.8.2l-3.7-1.5A10 10 0 1 0 12 2zm3.2 4.9a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 0 0 0-4.2zM8.8 14.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z"/></svg>`,
+  epic: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v14.2L12 21l-8-3.8V3zm3.2 3.2v9.6l4.8 2.2 4.8-2.2V6.2H7.2zm2 1.8h5.6v1.5h-4v1.7h3.5v1.4h-3.5v1.8h4.1v1.5H9.2V8z"/></svg>`,
+  gog: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2.5 5.2A2.8 2.8 0 1 0 10 13.5v-1.8H8.2v1.2h.6a1.4 1.4 0 1 1-.3-2.5l.9-1a2.8 2.8 0 0 0-1.9-.2zm4.5 0a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zm0 1.4a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8zm4.8-1.4a2.8 2.8 0 1 0 2.2 4.5v-1.8h-1.8v1.2h.6a1.4 1.4 0 1 1-.3-2.5l.9-1a2.8 2.8 0 0 0-1.6-.4z"/></svg>`,
+  amazon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17.5c4.2 2.4 9.8 2.4 14.2-.2.5-.3.2-1-.4-.8-4 1.7-9 1.7-13.3-.2-.6-.2-1 .8-.5 1.2zm14.8-1.6c-.4-.5-2.6-.3-3.6-.1-.3 0-.4-.2-.1-.4 1.8-1.2 4.7-.9 5-.4.3.4-.1 3.3-1.8 4.7-.3.2-.5.1-.4-.2.4-.9 1.2-3.1.9-3.6zM12 4a4.5 4.5 0 0 0-4.5 4.5c0 2.5 2 4.5 4.5 4.5s4.5-2 4.5-4.5A4.5 4.5 0 0 0 12 4zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></svg>`,
+  itch: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5 3 9.5c0 1.4 1.1 2.4 2.4 2.4 1.1 0 2-.7 2.2-1.7.2 1 1.1 1.7 2.2 1.7s2-.7 2.2-1.7c.2 1 1.1 1.7 2.2 1.7s2-.7 2.2-1.7c.2 1 1.1 1.7 2.2 1.7 1.3 0 2.4-1 2.4-2.4L19.5 5h-15zM5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5h-2v2h-2v-2H9v2H7v-2H5z"/></svg>`,
+  ea: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16.5h7.2l1-2.2H6.1l1.1-2.1h4.6l1-2H8.1l.9-1.8h6.2L12.6 16.5h2.5l1.4-2.9h2.2l.4 2.9h2.4L19.4 7.5h-2.6l-1.5 3.1-1-3.1H6.6L3 16.5zm14.3-4.6 1.1-2.4.4 2.4h-1.5z"/></svg>`,
+  ubisoft: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 1 0 9.5 9.5A9.5 9.5 0 0 0 12 2.5zm0 2.6a6.9 6.9 0 0 1 6.7 5.3c-1.5-2-4-3.1-6.7-2.6-2.9.5-5 3-4.8 5.9a4.7 4.7 0 0 0 9.2 1.1 2.9 2.9 0 1 1-5.5-1.2 1.6 1.6 0 1 1 2.5 1.3 3.2 3.2 0 0 0 1.4-3.6 3.5 3.5 0 0 0-4.3-2.3 5.2 5.2 0 0 1 1.5-3.9z"/></svg>`,
+  xbox: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm4.8 3.6a7.7 7.7 0 0 1 2.5 9.7c-.8-2.3-2.6-4.7-5-6.6 1.1-1.3 2-2.4 2.5-3.1zm-9.6 0c.5.7 1.4 1.8 2.5 3.1-2.4 1.9-4.2 4.3-5 6.6a7.7 7.7 0 0 1 2.5-9.7zM12 10.6c2.6 2 4.6 4.7 5.3 7.3a7.8 7.8 0 0 1-10.6 0c.7-2.6 2.7-5.3 5.3-7.3z"/></svg>`,
+  battlenet: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-2.6 0-4.8 2.4-5.4 5.8-2.9 1.1-4.6 3-4.6 4.7 0 2.2 2.8 3.9 6.8 4.2 1.5 2.1 3.3 3.3 4.8 3.3 2.1 0 3.7-2.5 4.1-6.1 2.6-1.2 4.3-2.9 4.3-4.6 0-2.2-2.7-3.9-6.6-4.2C14.3 4.1 13.2 3 12 3zm0 5.4a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2z"/></svg>`,
+  manual: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zm7 4v3H8v2h3v3h2v-3h3v-2h-3v-3h-2z"/></svg>`,
 };
+
+function storeLogoSvg(id) {
+  return STORE_SVGS[id] || STORE_SVGS.manual;
+}
 
 const I18N = {
   en: {
     nav_home: "Home",
+    nav_gaming: "Gaming",
     nav_stores: "Stores",
     nav_downloads: "Downloads",
+    nav_hub: "Console Hub",
     nav_add: "Add",
     nav_updates: "Updates",
     nav_advanced: "Advanced",
@@ -64,7 +70,7 @@ const I18N = {
     downloads_title: "Downloads",
     downloads_sub: "Games download and install directly inside OmniPlay — no external client windows.",
     manual_title: "Add a game manually",
-    manual_sub: "Any executable: DRM-free games, emulators, recompiled titles.",
+    manual_sub: "Browse for any executable — or drag & drop a game right onto OmniPlay.",
     empty_title: "Your library is ready",
     empty_sub: "Connect Steam, Epic Games, GOG, Amazon Prime Gaming or itch.io — or add any game on your drive.",
     empty_cta: "Connect a store or add a game",
@@ -76,8 +82,10 @@ const I18N = {
   },
   fr: {
     nav_home: "Accueil",
+    nav_gaming: "Mode Gaming",
     nav_stores: "Stores",
     nav_downloads: "Télécharg.",
+    nav_hub: "Console Hub",
     nav_add: "Ajouter",
     nav_updates: "Mises à jour",
     nav_advanced: "Avancé",
@@ -93,7 +101,7 @@ const I18N = {
     downloads_title: "Téléchargements",
     downloads_sub: "Les jeux se téléchargent et s'installent directement dans OmniPlay, sans ouvrir d'autre client.",
     manual_title: "Ajouter un jeu manuellement",
-    manual_sub: "N'importe quel exécutable : jeux sans DRM, émulateurs, jeux recompilés.",
+    manual_sub: "Parcourez votre disque pour choisir un exécutable — ou glissez-déposez un jeu sur OmniPlay.",
     empty_title: "Votre bibliothèque est prête",
     empty_sub: "Connectez Steam, Epic Games, GOG, Amazon Prime Gaming ou itch.io — ou ajoutez un jeu sur votre disque.",
     empty_cta: "Connecter un store ou ajouter un jeu",
@@ -204,7 +212,7 @@ const DEMO_STORES = [
   { id: "ubisoft", label: "Ubisoft Connect", integration: "detect-only", state: "detect-only", signed_in: false, engine_installed: true, games: 0, action: "rescan", supports_api_key: false, has_api_key: false, detail: "Installed games are detected automatically once the official client is present." },
   { id: "xbox", label: "Xbox", integration: "detect-only", state: "detect-only", signed_in: false, engine_installed: true, games: 0, action: "rescan", supports_api_key: false, has_api_key: false, detail: "Installed games are detected automatically once the official client is present." },
   { id: "battlenet", label: "Battle.net", integration: "detect-only", state: "detect-only", signed_in: false, engine_installed: true, games: 0, action: "rescan", supports_api_key: false, has_api_key: false, detail: "Installed games are detected automatically once the official client is present." },
-  { id: "manual", label: "Manual", integration: "full", state: "manual", signed_in: false, engine_installed: true, games: 1, action: "add-manual", supports_api_key: false, has_api_key: false, detail: "Add any executable yourself: DRM-free games, emulators, recompiled titles." },
+  { id: "manual", label: "Manual", integration: "full", state: "manual", signed_in: false, engine_installed: true, games: 1, action: "add-manual", supports_api_key: false, has_api_key: false, detail: "Browse for any executable or drag & drop games right onto OmniPlay." },
 ];
 
 // Full feature catalog — every core module is represented here.
@@ -214,18 +222,20 @@ const ADVANCED_FEATURES = [
     ["Steam owned games", "steam_owned", "working", "Fetches owned-but-not-installed Steam games with your Steam Web API key.", "stores"],
     ["Backend engine installer", "backend_install", "working", "Downloads official Legendary/gogdl/Nile binaries into OmniPlay, SHA-256 verified.", "stores"],
     ["Epic / GOG / Amazon backends", "backends", "working", "In-app WebView sign-in, JSON libraries with covers, in-app downloads, and Proton/umu launch.", "stores"],
-    ["Stores overview", "stores", "working", "Honest connection status, one-click sign-in and account management.", "stores"],
+    ["Stores overview", "stores", "working", "Honest connection status, real SVG brand logos, one-click sign-in and account management.", "stores"],
     ["itch.io library", "itch", "working", "Installed games read from the official app; owned library with your API key.", "stores"],
     ["Detect-only stores", "detect", "working", "EA, Ubisoft, Xbox, Battle.net: installed games detected, official client hand-off.", "stores"],
-    ["Manual games", "manual", "working", "Add any DRM-free executable, emulator, or recompiled title.", "stores"],
+    ["Manual games & OS import", "manual", "working", "Native file picker, drag & drop, and 1-click OS shortcut import.", "stores"],
+    ["Artwork search & local cache", "artwork", "working", "Free real cover/hero search (Steam Store + SteamGridDB) and custom image import in Game Settings.", "game-settings"],
     ["Persisted configuration", "config", "working", "App configuration, install folder, API keys, and per-game launch options saved on disk.", "settings"],
     ["Cover art & ProtonDB", "metadata", "working", "Steam/Epic/GOG/Amazon artwork + live ProtonDB compatibility lookup.", "game-settings"],
-    ["Smart collections & duplicates", "collections", "logic", "Auto collections and multi-store duplicate detection."],
+    ["Smart collections & duplicates", "collections", "working", "Automatic multi-store duplicate merging + Unplayed / Installed / Favorites views.", "settings"],
     ["Edition comparison", "editions", "logic", "Compare editions across stores before buying twice."],
     ["Library page export", "export", "logic", "Shareable HTML library page and release reminders (CLI export)."],
     ["Import Playnite / Heroic", "extras", "logic", "Import parsers for Playnite and Heroic libraries."],
   ]],
   ["Playing", [
+    ["Gaming Mode & Quick Console", "gaming_mode", "working", "Reversible High Performance power plan, sleep inhibitor, opt-in background app pausing, and live telemetry.", "quick"],
     ["Play / launch profiles", "launch", "working", "Native, store URI hand-off, Proton/umu, Wine and macOS wrapper profiles."],
     ["Per-game settings & upscaling", "upscale", "working", "GameMode, MangoHud, gamescope FSR, OptiScaler with anti-cheat warning.", "game-settings"],
     ["Proton builds", "proton", "working", "Steam and custom builds detected, GE-Proton preferred, umu-launcher when present.", "settings"],
@@ -238,14 +248,14 @@ const ADVANCED_FEATURES = [
     ["Instant resume", "suspend", "logic", "Honest per platform: suspend on Linux handhelds, relaunch-only on Windows/macOS."],
     ["Guides & maps overlay", "guides", "logic", "Your bookmarks and guide files, ordered for the overlay."],
     ["Spectator mode", "spectator", "logic", "Watch-only guests, promotable to co-op input."],
-    ["Emulators", "emulators", "logic", "ROM folder scan, system detection, suggested cores. No ROMs or BIOS are ever shipped."],
-    ["Controller remapping", "controllers", "working", "Deadzone, A/B/X/Y remapping, and vibration test in Settings → Controller.", "settings"],
+    ["Emulators & ROM scanner", "emulators", "working", "Pick ROM folders and scan consoles automatically in Console Hub → Emulators.", "tools"],
+    ["Controller remapping & glyphs", "controllers", "working", "Auto Xbox/PlayStation/Nintendo glyphs, UI sounds, deadzone, remapping & rumble.", "settings"],
     ["Graphics recommendations", "graphics", "logic", "Recommended settings per game and machine."],
   ]],
   ["Saves, sync and streaming", [
-    ["Save sync with my NAS", "savesync", "logic", "Snapshot diff, conflicts, history and rollback; SMB/NFS transport is wiring in progress."],
+    ["Universal Save Sync", "savesync", "working", "Snapshot game save folders to your NAS / Nextcloud / USB folder in Console Hub → Save Sync.", "tools"],
     ["Transfer between Ally and PC", "transfer", "logic", "Resume-aware LAN transfer planning; files move, licenses never do."],
-    ["Stream to my handheld", "streaming", "logic", "Sunshine/Moonlight configuration, bitrate advice, Wake-on-LAN, remote co-op rules."],
+    ["Stream & Wake-on-LAN", "streaming", "working", "Wake your host PC (WoL) and launch Moonlight stream in Console Hub → Streaming.", "tools"],
     ["Dedicated servers on my NAS", "servers", "logic", "Docker Compose generation for Minecraft, Valheim, Terraria, Factorio, Palworld."],
     ["LAN party & family library", "lanparty", "logic", "Common games across peers ranked by readiness."],
     ["Downloads & updates queue", "downloads", "working", "Live in-app downloads with progress bar, speed, ETA and cancel.", "downloads"],
@@ -253,18 +263,18 @@ const ADVANCED_FEATURES = [
   ]],
   ["Profiles, stats and fun", [
     ["Profiles & kids mode", "profiles", "logic", "Living-room profiles, kids mode, screen-time limits."],
-    ["Playtime & achievements", "stats", "working", "Store playtime merged with local launches; Recent ordering by last played."],
-    ["Playtime tracking", "playtime", "working", "Local launch history persisted per game."],
+    ["Playtime & achievements", "stats", "working", "Real session playtime tracked automatically when your game exits."],
+    ["Playtime tracking", "playtime", "working", "Local session history persisted per game."],
     ["Wishlist, prices & free games", "wishlist", "logic", "Best price, historical low, alerts, free-game claim deadlines."],
-    ["Random pick & backlog plan", "shuffle", "logic", "Pick by time available, weekly friend challenges, pile-of-shame planning."],
+    ["Random pick (Surprise Me!)", "shuffle", "working", "Pick a random game in 1 click from the Quick Console panel.", "quick"],
     ["Gaming journal", "journal", "logic", "Sessions, notes, streaks, Markdown export. Local only."],
     ["Annual Wrapped recap", "wrapped", "logic", "Your year in games, plus community translation pack validation."],
     ["Soundtracks & artbooks", "media_extras", "logic", "Extras grouped per game."],
     ["Ambient lighting & phone screen", "ambience", "logic", "Hue/WLED/Nanoleaf color logic and phone second-screen model."],
   ]],
   ["System", [
-    ["Handheld battery & performance", "handheld", "logic", "Battery/thermals, per-game Eco/Balanced/Turbo profiles, travel checklist."],
-    ["Disk cleanup", "cleanup", "logic", "Safe regenerable data first; saves are never touched."],
+    ["Handheld battery & performance", "handheld", "working", "Live battery, power profile and free storage telemetry in Quick Console.", "quick"],
+    ["Storage & Disk cleanup", "cleanup", "working", "Storage breakdown by game + 1-click orphan Proton prefix cleanup in Console Hub.", "tools"],
     ["Themes", "themes", "working", "Accent themes and accessibility text scaling in Settings → Appearance.", "settings"],
     ["Automatic updates", "updates", "working", "Signed OTA updates from GitHub Releases, stable/prerelease channels.", "updates"],
   ]],
@@ -282,6 +292,9 @@ const SETTINGS_DEFAULTS = {
   showClock: true,
   scanFolders: [],
   hideNotInstalled: false,
+  mergeDupes: true,
+  glyphs: "auto",
+  uiSounds: true,
   downloadDir: "",
   downloadLimit: 0,
   downloadParallel: 2,
@@ -407,11 +420,27 @@ async function loadLibrary(refresh = false) {
 
 function searched(list) {
   let out = list;
+  if (settings.mergeDupes) {
+    const byKey = new Map();
+    for (const g of out) {
+      const key = g.title.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const prev = byKey.get(key);
+      if (!prev) {
+        byKey.set(key, { ...g, dupStores: [g.store] });
+      } else {
+        const dupStores = [...new Set([...(prev.dupStores || [prev.store]), g.store])];
+        // Prefer installed copy, or copy with artwork.
+        const pick = g.installed && !prev.installed ? g : prev;
+        byKey.set(key, { ...pick, dupStores });
+      }
+    }
+    out = [...byKey.values()];
+  }
   if (settings.hideNotInstalled) {
     out = out.filter((g) => g.installed);
   }
   if (filter !== "all") {
-    out = out.filter((g) => g.store === filter);
+    out = out.filter((g) => g.store === filter || (g.dupStores && g.dupStores.includes(filter)));
   }
   const q = searchText.trim().toLowerCase();
   if (q) {
@@ -476,6 +505,7 @@ function visibleGames() {
   const pool = searched(games);
   if (section === "installed") return pool.filter((g) => g.installed);
   if (section === "favorites") return pool.filter((g) => favorites.has(g.id) || g.favorite);
+  if (section === "unplayed") return pool.filter((g) => !g.playtime_minutes && !localPlay[g.id]);
   return pool;
 }
 
@@ -499,6 +529,7 @@ function renderSections() {
     ["all", `All (${games.length})`],
     ["installed", `Installed (${games.filter((g) => g.installed).length})`],
     ["favorites", "Favorites"],
+    ["unplayed", "Unplayed"],
   ];
   nav.innerHTML = tabs
     .map(
@@ -508,6 +539,7 @@ function renderSections() {
     .join("");
   nav.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", () => {
+      playUiSound("move");
       section = btn.dataset.section;
       focusRow = 0;
       focusIndex = 0;
@@ -536,6 +568,7 @@ function renderFilters() {
     .join("");
   nav.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", () => {
+      playUiSound("move");
       filter = btn.dataset.filter;
       focusIndex = 0;
       render();
@@ -568,7 +601,9 @@ function renderHero(item) {
   }
 
   const chip = document.getElementById("hero-store");
-  chip.textContent = STORE_LABELS[item.store] || item.store;
+  const storeName = STORE_LABELS[item.store] || item.store;
+  const multi = item.dupStores && item.dupStores.length > 1 ? ` +${item.dupStores.length - 1}` : "";
+  chip.innerHTML = `${storeLogoSvg(item.store)}${escapeHtml(storeName + multi)}`;
   chip.style.background = STORE_COLORS[item.store] || "var(--accent)";
 
   const statePill = document.getElementById("hero-state-pill");
@@ -634,7 +669,7 @@ function cardHtml(item, focused, rowIdx, idx) {
     return `
       <article class="card store-tile ${focused ? "focused" : ""}" data-row="${rowIdx}" data-idx="${idx}" style="--card-tint:${tint}">
         <div class="card-art">
-          <span class="store-monogram">${escapeHtml(STORE_MONOGRAMS[item.store] || "•")}</span>
+          <span class="store-monogram">${storeLogoSvg(item.store)}</span>
         </div>
         <div class="card-body">
           <h4 class="title">${escapeHtml(item.title)}</h4>
@@ -650,9 +685,11 @@ function cardHtml(item, focused, rowIdx, idx) {
   const isDl = dl && dl.status === "downloading";
   const stateLabel = isDl
     ? `${Math.round(dl.percent || 0)}%`
-    : item.installed
-      ? "Installed"
-      : "Cloud";
+    : item.dupStores && item.dupStores.length > 1
+      ? `${item.dupStores.length} stores`
+      : item.installed
+        ? "Installed"
+        : "Cloud";
   const stateClass = isDl ? "downloading" : item.installed ? "installed" : "";
   const meta = formatPlaytime(item.playtime_minutes) || (item.developer || "");
   const btnLabel = isDl ? "Downloading" : item.installed ? "▶ Play" : "⬇ Install";
@@ -664,7 +701,7 @@ function cardHtml(item, focused, rowIdx, idx) {
             ? `<img src="${escapeHtml(art)}" alt="" loading="lazy">`
             : `<div class="card-fallback">${escapeHtml(item.title)}</div>`
         }
-        <span class="store-badge" style="background:${tint}">${escapeHtml(STORE_LABELS[item.store] || item.store)}</span>
+        <span class="store-badge" style="background:${tint}">${storeLogoSvg(item.store)}${escapeHtml(STORE_LABELS[item.store] || item.store)}</span>
         <span class="card-state ${stateClass}">${escapeHtml(stateLabel)}</span>
         ${isDl ? `<div class="card-dl-strip"><span style="width:${Math.min(100, dl.percent || 0)}%"></span></div>` : ""}
       </div>
@@ -823,7 +860,7 @@ function toggleFavorite() {
 
 // ---- Panels ---------------------------------------------------------
 
-const PANEL_IDS = ["stores", "downloads-panel", "settings", "updates", "advanced", "game-settings"];
+const PANEL_IDS = ["stores", "downloads-panel", "quick-panel", "tools-panel", "settings", "updates", "advanced", "game-settings"];
 
 function openPanel() {
   for (const id of PANEL_IDS) {
@@ -895,7 +932,7 @@ function renderStores() {
   list.innerHTML = items
     .map((s) => {
       const color = STORE_COLORS[s.id] || "#4f46e5";
-      const mono = STORE_MONOGRAMS[s.id] || "•";
+      const logo = storeLogoSvg(s.id);
       const pillClass = s.state === "connected" ? "ok" : s.state === "ready" || s.state === "backend-missing" ? "ready" : "";
       const pillText =
         s.state === "connected"
@@ -957,7 +994,7 @@ function renderStores() {
       return `
         <article class="store-card ${s.state === "connected" ? "connected" : ""}" data-store-card="${s.id}">
           <div class="store-card-head">
-            <div class="store-logo" style="background:${color}">${escapeHtml(mono)}</div>
+            <div class="store-logo" style="background:${color}">${logo}</div>
             <div class="store-card-meta">
               <h3>${escapeHtml(s.label)} <span class="store-pill ${pillClass}">${escapeHtml(pillText)}</span></h3>
               <p class="store-count">${s.games} game${s.games === 1 ? "" : "s"} in library</p>
@@ -1270,14 +1307,20 @@ function openFeature(label, state, detail, action) {
         ? "Open Stores"
         : action === "downloads"
           ? "Open Downloads"
-          : action === "updates"
-            ? "Open Updates"
-            : action === "game-settings"
-              ? "Open Game Settings"
-              : "Open Settings";
+          : action === "quick"
+            ? "Open Gaming Mode"
+            : action === "tools"
+              ? "Open Console Hub"
+              : action === "updates"
+                ? "Open Updates"
+                : action === "game-settings"
+                  ? "Open Game Settings"
+                  : "Open Settings";
     actBtn.onclick = () => {
       if (action === "stores") openStores(false);
       else if (action === "downloads") openDownloads();
+      else if (action === "quick") openQuickPanel();
+      else if (action === "tools") openToolsPanel("emulators");
       else if (action === "updates") showOnlyPanel("updates", "guide-updates");
       else if (action === "game-settings") openGameSettings();
       else openSettings();
@@ -1921,19 +1964,518 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowLeft") { e.preventDefault(); move(-1, 0); }
   else if (e.key === "ArrowDown") { e.preventDefault(); move(0, 1); }
   else if (e.key === "ArrowUp") { e.preventDefault(); move(0, -1); }
-  else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); playFocused(); }
-  else if (e.key === "f" || e.key === "F") toggleFavorite();
-  else if (e.key === "s" || e.key === "S") openGameSettings();
+  else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); playUiSound("select"); playFocused(); }
+  else if (e.key === "f" || e.key === "F") { playUiSound("move"); toggleFavorite(); }
+  else if (e.key === "s" || e.key === "S") { playUiSound("select"); openGameSettings(); }
+  else if (e.key === "g" || e.key === "G") { playUiSound("select"); openQuickPanel(); }
 });
+
+// ---- Subtle Console UI Sounds (Web Audio API) -----------------------
+
+let audioCtx = null;
+function playUiSound(kind) {
+  if (!settings.uiSounds) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sine";
+    const now = audioCtx.currentTime;
+    const freq = kind === "select" ? 560 : kind === "back" ? 310 : 430;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * (kind === "back" ? 0.78 : 1.15), now + 0.055);
+    gain.gain.setValueAtTime(0.035, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  } catch { /* ignore autoplay restrictions */ }
+}
+
+// ---- Dynamic Controller Glyphs (Xbox / PlayStation / Nintendo) ------
+
+let detectedPadKind = "xbox";
+function applyControllerGlyphs() {
+  const mode = settings.glyphs === "auto" ? detectedPadKind : settings.glyphs;
+  const labels =
+    mode === "playstation"
+      ? { a: "✕", b: "○", x: "□", y: "△" }
+      : mode === "nintendo"
+        ? { a: "B", b: "A", x: "Y", y: "X" }
+        : { a: "A", b: "B", x: "X", y: "Y" };
+  const map = [
+    [".xb-a", labels.a],
+    [".xb-b", labels.b],
+    [".xb-x", labels.x],
+    [".xb-y", labels.y],
+  ];
+  for (const [sel, text] of map) {
+    const el = document.querySelector(sel);
+    if (el) el.textContent = text;
+  }
+}
+
+bindSetting("set-merge-dupes", "mergeDupes", undefined, () => render());
+bindSetting("set-glyphs", "glyphs", undefined, () => applyControllerGlyphs());
+bindSetting("set-ui-sounds", "uiSounds");
+
+// ---- Native File / Folder / Image Pickers & Drag-and-Drop -----------
+
+document.getElementById("manual-browse").addEventListener("click", async () => {
+  if (!invoke) {
+    toast("Demo mode: native file picker opens in the installed app.");
+    return;
+  }
+  try {
+    const picked = await invoke("pick_executable");
+    if (!picked) return;
+    document.getElementById("manual-executable").value = picked.path;
+    const titleInput = document.getElementById("manual-title");
+    if (!titleInput.value.trim()) titleInput.value = picked.suggested_title;
+    document.getElementById("manual-profile").value = picked.suggested_profile;
+    toast(`Selected ${picked.suggested_title}`);
+  } catch (e) {
+    toast(`Could not open file picker: ${e}`);
+  }
+});
+
+document.getElementById("manual-import-shortcuts").addEventListener("click", async () => {
+  if (!invoke) {
+    toast("Demo mode: shortcut import runs in the installed app.");
+    return;
+  }
+  try {
+    toast(await invoke("import_os_shortcuts"));
+    await loadLibrary(false);
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+async function browseFolderInto(inputId, title) {
+  if (!invoke) {
+    toast("Demo mode: native folder picker opens in the installed app.");
+    return;
+  }
+  try {
+    const folder = await invoke("pick_folder", { title });
+    if (folder) document.getElementById(inputId).value = folder;
+  } catch (e) {
+    toast(`Could not pick folder: ${e}`);
+  }
+}
+
+document.getElementById("set-scan-browse").addEventListener("click", () =>
+  browseFolderInto("set-scan-folder", "Choose extra games folder")
+);
+document.getElementById("set-download-browse").addEventListener("click", () =>
+  browseFolderInto("set-download-dir", "Choose game install folder")
+);
+document.getElementById("rom-folder-browse").addEventListener("click", () =>
+  browseFolderInto("rom-folder-input", "Choose ROMs folder")
+);
+document.getElementById("savesync-dest-browse").addEventListener("click", () =>
+  browseFolderInto("savesync-dest", "Choose Save Sync destination folder")
+);
+document.getElementById("savesync-src-browse").addEventListener("click", () =>
+  browseFolderInto("savesync-src", "Choose game save folder to back up")
+);
+
+// Drag & Drop an executable onto OmniPlay to pre-fill Add Game
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", (e) => {
+  e.preventDefault();
+  const file = e.dataTransfer?.files?.[0];
+  if (!file) return;
+  openStores(true);
+  const name = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+  document.getElementById("manual-title").value = name;
+  if (file.path) document.getElementById("manual-executable").value = file.path;
+  toast(`Dropped "${name}" — check the path and click Add game.`);
+});
+
+// ---- Real Artwork Search & Custom Image Import ----------------------
+
+document.getElementById("art-search-btn").addEventListener("click", async () => {
+  if (!currentSettingsGame) return;
+  const box = document.getElementById("art-candidates");
+  if (!invoke) {
+    toast("Demo mode: artwork search fetches real covers in the installed app.");
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = `<span class="setting-hint">Searching real covers for "${escapeHtml(currentSettingsGame.title)}"…</span>`;
+  try {
+    const items = await invoke("search_artwork", { title: currentSettingsGame.title });
+    if (!items.length) {
+      box.innerHTML = `<span class="setting-hint">No artwork found — try Import image…</span>`;
+      return;
+    }
+    box.innerHTML = items
+      .map(
+        (c, i) => `
+      <button type="button" class="art-cand" data-art-idx="${i}">
+        <img src="${escapeHtml(c.banner || c.cover || c.hero || "")}" alt="">
+        <span>${escapeHtml(c.label)}</span>
+      </button>`
+      )
+      .join("");
+    box.querySelectorAll(".art-cand").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const picked = items[Number(btn.dataset.artIdx)];
+        try {
+          toast(
+            await invoke("set_game_artwork", {
+              id: currentSettingsGame.id,
+              cover: picked.cover,
+              banner: picked.banner,
+              hero: picked.hero,
+            })
+          );
+          box.hidden = true;
+          await loadLibrary(false);
+        } catch (e) {
+          toast(String(e));
+        }
+      });
+    });
+  } catch (e) {
+    box.innerHTML = `<span class="setting-hint">${escapeHtml(String(e))}</span>`;
+  }
+});
+
+document.getElementById("art-browse-btn").addEventListener("click", async () => {
+  if (!currentSettingsGame) return;
+  if (!invoke) {
+    toast("Demo mode: local image import works in the installed app.");
+    return;
+  }
+  try {
+    const path = await invoke("pick_image");
+    if (!path) return;
+    toast(await invoke("import_local_artwork", { id: currentSettingsGame.id, path }));
+    await loadLibrary(false);
+  } catch (e) {
+    toast(`Could not import image: ${e}`);
+  }
+});
+
+// ---- Quick Console & Gaming Mode ------------------------------------
+
+let gamingModeActive = false;
+
+function updateGamingPill(active) {
+  gamingModeActive = !!active;
+  const pill = document.getElementById("gaming-pill");
+  if (pill) {
+    pill.classList.toggle("on", gamingModeActive);
+    pill.textContent = gamingModeActive ? "⚡ Gaming ON" : "⚡ Gaming";
+  }
+  const st = document.getElementById("tele-gm-state");
+  const btn = document.getElementById("quick-gm-toggle");
+  if (st) st.textContent = gamingModeActive ? "ACTIVE" : "OFF";
+  if (btn) btn.textContent = gamingModeActive ? "Disable Gaming Mode" : "Enable Gaming Mode";
+}
+
+async function openQuickPanel() {
+  showOnlyPanel("quick-panel", "guide-quick");
+  await refreshQuickTelemetry();
+}
+
+async function refreshQuickTelemetry() {
+  if (!invoke) {
+    document.getElementById("tele-battery").textContent = "86% (Charging)";
+    document.getElementById("tele-power").textContent = "Power profile: balanced";
+    document.getElementById("tele-disk").textContent = "240 GB free";
+    return;
+  }
+  try {
+    const status = await invoke("gaming_mode_status");
+    updateGamingPill(status.gaming_mode_active);
+    document.getElementById("tele-battery").textContent =
+      status.battery_percent != null
+        ? `${status.battery_percent}%${status.battery_charging ? " ⚡" : ""}`
+        : "AC / Desktop";
+    document.getElementById("tele-power").textContent = `Power profile: ${status.power_profile || status.os}`;
+    document.getElementById("tele-disk").textContent =
+      status.free_disk_gb != null ? `${status.free_disk_gb.toFixed(0)} GB free` : "—";
+    document.getElementById("tele-running").textContent = status.running_game
+      ? `Playing: ${status.running_game}`
+      : "No game running";
+  } catch { /* ignore */ }
+  if (rustConfig?.gaming_mode) {
+    document.getElementById("gm-auto").checked = !!rustConfig.gaming_mode.auto_on_launch;
+    document.getElementById("gm-power").checked = !!rustConfig.gaming_mode.high_performance_power;
+    document.getElementById("gm-sleep").checked = !!rustConfig.gaming_mode.inhibit_sleep;
+    document.getElementById("gm-apps").value = (rustConfig.gaming_mode.background_apps_to_close || []).join(", ");
+  }
+}
+
+document.getElementById("guide-quick").addEventListener("click", openQuickPanel);
+document.getElementById("gaming-pill").addEventListener("click", openQuickPanel);
+document.getElementById("quick-close").addEventListener("click", () => { closeAllPanels(); render(); });
+
+document.getElementById("quick-gm-toggle").addEventListener("click", async () => {
+  const next = !gamingModeActive;
+  if (!invoke) {
+    updateGamingPill(next);
+    toast(next ? "Demo mode: Gaming Mode ON." : "Demo mode: Gaming Mode OFF.");
+    return;
+  }
+  try {
+    toast(await invoke("gaming_mode_toggle", { enabled: next }));
+    await refreshQuickTelemetry();
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("gm-save").addEventListener("click", async () => {
+  if (!invoke || !rustConfig) {
+    toast("Gaming Mode rules saved.");
+    return;
+  }
+  rustConfig.gaming_mode = {
+    auto_on_launch: document.getElementById("gm-auto").checked,
+    high_performance_power: document.getElementById("gm-power").checked,
+    inhibit_sleep: document.getElementById("gm-sleep").checked,
+    background_apps_to_close: document
+      .getElementById("gm-apps")
+      .value.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  };
+  try {
+    rustConfig = await invoke("save_config", { config: rustConfig });
+    toast("Gaming Mode rules saved.");
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("quick-surprise").addEventListener("click", () => {
+  const pool = games.filter((g) => g.installed).length ? games.filter((g) => g.installed) : games;
+  if (!pool.length) {
+    toast("Connect a store or add a game first!");
+    return;
+  }
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  closeAllPanels();
+  section = "all";
+  filter = "all";
+  searchText = "";
+  const list = visibleGames();
+  const idx = list.findIndex((g) => g.id === pick.id);
+  focusIndex = idx >= 0 ? idx : 0;
+  render();
+  toast(`🎲 Surprise pick: ${pick.title}!`);
+});
+
+// ---- Console Hub (Emulators, Storage, Save Sync, Streaming) ---------
+
+async function openToolsPanel(tab = "emulators") {
+  showOnlyPanel("tools-panel", "guide-tools");
+  switchHubTab(tab);
+  if (rustConfig) {
+    document.getElementById("savesync-dest").value = rustConfig.save_sync_dir || "";
+    document.getElementById("stream-host").value = rustConfig.moonlight_host || "";
+    document.getElementById("stream-mac").value = rustConfig.moonlight_mac || "";
+    renderRomFolders();
+  }
+  await refreshStorageReport();
+  await refreshEmulators();
+}
+
+function switchHubTab(tab) {
+  document.querySelectorAll(".hub-tabs button").forEach((b) => b.classList.toggle("active", b.dataset.hub === tab));
+  document.querySelectorAll(".hub-page").forEach((p) => { p.hidden = p.dataset.hubPage !== tab; });
+}
+
+document.getElementById("guide-tools").addEventListener("click", () => openToolsPanel("emulators"));
+document.getElementById("tools-close").addEventListener("click", () => { closeAllPanels(); render(); });
+document.querySelectorAll(".hub-tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    switchHubTab(btn.dataset.hub);
+    if (btn.dataset.hub === "storage") refreshStorageReport();
+    if (btn.dataset.hub === "emulators") refreshEmulators();
+  });
+});
+
+function renderRomFolders() {
+  const ul = document.getElementById("rom-folders-list");
+  const folders = rustConfig?.rom_folders || [];
+  ul.innerHTML = folders
+    .map(
+      (f, i) =>
+        `<li><span>${escapeHtml(f)}</span><button type="button" class="btn-ghost" data-rm-rom="${i}">Remove</button></li>`
+    )
+    .join("");
+  ul.querySelectorAll("[data-rm-rom]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      rustConfig.rom_folders.splice(Number(btn.dataset.rmRom), 1);
+      await syncRustConfig();
+      renderRomFolders();
+      await refreshEmulators();
+    });
+  });
+}
+
+async function refreshEmulators() {
+  const box = document.getElementById("roms-results");
+  if (!invoke) {
+    box.innerHTML = `<span class="setting-hint">Add a ROM folder in the installed app to scan SNES, PS1, PS2, GBA, GameCube, Switch &amp; more.</span>`;
+    return;
+  }
+  try {
+    const roms = await invoke("scan_emulators");
+    if (!roms.length) {
+      box.innerHTML = `<span class="setting-hint">No ROMs found yet. Add one of your ROM folders above.</span>`;
+      return;
+    }
+    box.innerHTML = roms
+      .slice(0, 60)
+      .map(
+        (r) => `
+      <div class="rom-card">
+        <strong>${escapeHtml(r.title)}</strong>
+        <span>${escapeHtml(String(r.system).toUpperCase())}</span>
+      </div>`
+      )
+      .join("");
+  } catch (e) {
+    box.innerHTML = `<span class="setting-hint">${escapeHtml(String(e))}</span>`;
+  }
+}
+
+document.getElementById("rom-folder-add").addEventListener("click", async () => {
+  const input = document.getElementById("rom-folder-input");
+  const folder = input.value.trim();
+  if (!folder) return;
+  if (rustConfig) {
+    if (!rustConfig.rom_folders) rustConfig.rom_folders = [];
+    if (!rustConfig.rom_folders.includes(folder)) rustConfig.rom_folders.push(folder);
+    await syncRustConfig();
+    renderRomFolders();
+    await refreshEmulators();
+  }
+  input.value = "";
+});
+
+async function refreshStorageReport() {
+  const list = document.getElementById("storage-list");
+  if (!invoke) {
+    document.getElementById("storage-summary").textContent = "Installed storage breakdown (demo)";
+    document.getElementById("storage-orphans").textContent = "0 orphan Proton prefixes";
+    list.innerHTML = "";
+    return;
+  }
+  try {
+    const rep = await invoke("storage_report");
+    const free = rep.free_disk_gb != null ? ` · ${rep.free_disk_gb.toFixed(0)} GB free` : "";
+    document.getElementById("storage-summary").textContent =
+      `Installed games: ${formatBytes(rep.total_game_bytes) || "0 MB"}${free}`;
+    document.getElementById("storage-orphans").textContent =
+      `${rep.orphan_prefixes} orphan Proton prefix(es) (${formatBytes(rep.orphan_prefix_bytes) || "0 MB"})`;
+    list.innerHTML = rep.games
+      .slice(0, 25)
+      .map(
+        (g) => `
+      <div class="dl-item">
+        <div class="dl-item-head">
+          <div>
+            <div class="dl-item-title">${escapeHtml(g.title)}</div>
+            <div class="dl-item-sub">${escapeHtml(STORE_LABELS[g.store] || g.store)} · ${formatBytes(g.bytes) || "Size unknown"}</div>
+          </div>
+        </div>
+      </div>`
+      )
+      .join("");
+  } catch { /* ignore */ }
+}
+
+document.getElementById("storage-clean-btn").addEventListener("click", async () => {
+  if (!invoke) return;
+  try {
+    toast(await invoke("clean_orphan_prefixes"));
+    await refreshStorageReport();
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("savesync-dest-save").addEventListener("click", async () => {
+  if (!invoke || !rustConfig) return;
+  rustConfig.save_sync_dir = document.getElementById("savesync-dest").value.trim() || null;
+  await syncRustConfig();
+  toast("Save Sync destination saved.");
+});
+
+document.getElementById("savesync-backup-btn").addEventListener("click", async () => {
+  if (!invoke) {
+    toast("Demo mode: Save Sync runs in the installed app.");
+    return;
+  }
+  const sourceDir = document.getElementById("savesync-src").value.trim();
+  const label = document.getElementById("savesync-label").value.trim() || "game";
+  try {
+    toast(await invoke("backup_saves", { sourceDir, label }));
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("stream-save").addEventListener("click", async () => {
+  if (!invoke || !rustConfig) return;
+  rustConfig.moonlight_host = document.getElementById("stream-host").value.trim() || null;
+  rustConfig.moonlight_mac = document.getElementById("stream-mac").value.trim() || null;
+  await syncRustConfig();
+  toast("Streaming host saved.");
+});
+
+document.getElementById("stream-wol").addEventListener("click", async () => {
+  if (!invoke) return;
+  const mac = document.getElementById("stream-mac").value.trim();
+  try {
+    toast(await invoke("wol_wake", { mac }));
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("stream-launch").addEventListener("click", async () => {
+  if (!invoke) return;
+  const host = document.getElementById("stream-host").value.trim();
+  try {
+    toast(await invoke("launch_moonlight", { host }));
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+if (listen) {
+  listen("gaming-mode", (event) => {
+    updateGamingPill(!!event.payload);
+  });
+  listen("game-exited", async (event) => {
+    const { title, minutes } = event.payload || {};
+    if (title) {
+      toast(minutes > 0 ? `${title} closed (+${minutes}m recorded).` : `${title} closed.`);
+    }
+    await loadLibrary(false);
+  });
+}
 
 const prevButtons = new Map();
 let lastStickMove = 0;
 
 function runMappedAction(action) {
-  if (action === "play") playFocused();
-  else if (action === "back") back();
-  else if (action === "favorite") toggleFavorite();
-  else if (action === "settings") openGameSettings();
+  if (action === "play") { playUiSound("select"); playFocused(); }
+  else if (action === "back") { playUiSound("back"); back(); }
+  else if (action === "favorite") { playUiSound("move"); toggleFavorite(); }
+  else if (action === "settings") { playUiSound("select"); openGameSettings(); }
 }
 
 function pollGamepad() {
@@ -1942,6 +2484,17 @@ function pollGamepad() {
   const padStatus = document.getElementById("set-pad-status");
   if (pad) {
     if (padStatus) padStatus.textContent = `Connected: ${pad.id}`;
+    const lower = (pad.id || "").toLowerCase();
+    const nextKind =
+      lower.includes("dualsense") || lower.includes("dualshock") || lower.includes("playstation") || lower.includes("054c")
+        ? "playstation"
+        : lower.includes("nintendo") || lower.includes("pro controller") || lower.includes("joy-con") || lower.includes("057e")
+          ? "nintendo"
+          : "xbox";
+    if (nextKind !== detectedPadKind) {
+      detectedPadKind = nextKind;
+      applyControllerGlyphs();
+    }
     const edge = (i) => {
       const pressed = !!pad.buttons[i]?.pressed;
       const was = prevButtons.get(i);
@@ -1949,14 +2502,15 @@ function pollGamepad() {
       return pressed && !was;
     };
     const inPanel = !!openPanel();
-    if (edge(12)) inPanel ? movePanelFocus("ArrowUp") : move(0, -1);
-    if (edge(13)) inPanel ? movePanelFocus("ArrowDown") : move(0, 1);
-    if (edge(14)) inPanel ? movePanelFocus("ArrowLeft") : move(-1, 0);
-    if (edge(15)) inPanel ? movePanelFocus("ArrowRight") : move(1, 0);
+    if (edge(12)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowUp") : move(0, -1); }
+    if (edge(13)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowDown") : move(0, 1); }
+    if (edge(14)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowLeft") : move(-1, 0); }
+    if (edge(15)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowRight") : move(1, 0); }
     if (edge(0)) inPanel ? document.activeElement?.click() : runMappedAction(settings.mapping.a);
     if (edge(1)) runMappedAction(settings.mapping.b);
     if (edge(2)) runMappedAction(settings.mapping.x);
     if (edge(3)) runMappedAction(settings.mapping.y);
+    if (edge(16)) openQuickPanel(); // Guide / Xbox / PS button
 
     const now = performance.now();
     const dz = settings.deadzone || 0.5;
@@ -1964,9 +2518,11 @@ function pollGamepad() {
       const ax = pad.axes[0] || 0;
       const ay = pad.axes[1] || 0;
       if (Math.abs(ax) > dz) {
+        playUiSound("move");
         inPanel ? movePanelFocus(ax > 0 ? "ArrowRight" : "ArrowLeft") : move(ax > 0 ? 1 : -1, 0);
         lastStickMove = now;
       } else if (Math.abs(ay) > dz) {
+        playUiSound("move");
         inPanel ? movePanelFocus(ay > 0 ? "ArrowDown" : "ArrowUp") : move(0, ay > 0 ? 1 : -1);
         lastStickMove = now;
       }
@@ -1997,6 +2553,7 @@ document.getElementById("firstrun-connect").addEventListener("click", () => {
 });
 
 applySettings();
+applyControllerGlyphs();
 applyTextScale();
 
 // First launch welcome

@@ -4,6 +4,7 @@
 
 pub mod ambience;
 pub mod anticheat;
+pub mod artwork;
 pub mod backend_install;
 pub mod backends;
 pub mod cleanup;
@@ -19,6 +20,7 @@ pub mod export;
 pub mod extras;
 pub mod fixes;
 pub mod gamemode;
+pub mod gaming_mode;
 pub mod geproton;
 pub mod graphics;
 pub mod guides;
@@ -137,8 +139,9 @@ pub fn scan_all_with_refresh(refresh: bool) -> (Library, Vec<(Store, String)>) {
         }
     }
 
-    // Merge local playtime / last_played from PlaytimeStore.
+    // Merge local playtime / last_played from PlaytimeStore and saved artwork overrides.
     let playtime_store = playtime::PlaytimeStore::load(config_dir().join("playtime.json"));
+    let art_store = artwork::ArtworkStore::load();
     for game in &mut library.games {
         if let Some(rec) = playtime_store.records.get(&game.id) {
             if rec.last_played > 0 {
@@ -148,6 +151,7 @@ pub fn scan_all_with_refresh(refresh: bool) -> (Library, Vec<(Store, String)>) {
                 game.playtime_minutes = Some(rec.total_minutes);
             }
         }
+        art_store.apply(game);
     }
 
     (library, errors)

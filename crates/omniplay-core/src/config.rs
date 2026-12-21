@@ -19,12 +19,24 @@ pub struct AppConfig {
     pub steam_id: Option<String>,
     /// itch.io API key for the owned library.
     pub itch_api_key: Option<String>,
+    /// Optional SteamGridDB API key for custom cover art search.
+    pub steamgriddb_api_key: Option<String>,
     /// Where Epic/GOG/Amazon games are installed.
     pub install_dir: Option<PathBuf>,
     /// Default Proton build name (Linux), `None` = automatic.
     pub default_proton: Option<String>,
     /// Folders whose executables join the library as manual games.
     pub extra_folders: Vec<String>,
+    /// Folders scanned for emulator ROMs (no ROMs/BIOS ever shipped).
+    pub rom_folders: Vec<String>,
+    /// Destination folder for universal Save Sync (NAS mount, Nextcloud, USB...).
+    pub save_sync_dir: Option<PathBuf>,
+    /// Host PC IP/hostname for Sunshine/Moonlight streaming.
+    pub moonlight_host: Option<String>,
+    /// Host PC MAC address for Wake-on-LAN.
+    pub moonlight_mac: Option<String>,
+    /// Reversible Gaming Mode settings.
+    pub gaming_mode: crate::gaming_mode::GamingModeConfig,
 }
 
 impl AppConfig {
