@@ -140,7 +140,11 @@ mod tests {
     #[test]
     fn direct_proton_fallback() {
         let cmd = build_command(&proton_game(), &builds(), false, None).unwrap();
-        assert!(cmd.program.ends_with("GE-Proton9-20/proton"));
+        // Path separators differ on Windows; compare normalized.
+        assert!(cmd
+            .program
+            .replace('\\', "/")
+            .ends_with("GE-Proton9-20/proton"));
         assert_eq!(cmd.args[0], "run");
     }
 
