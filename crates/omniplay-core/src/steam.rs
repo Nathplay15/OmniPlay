@@ -179,7 +179,8 @@ mod tests {
             steamapps.join("libraryfolders.vdf"),
             format!(
                 r#""libraryfolders" {{ "0" {{ "path" "{}" }} }}"#,
-                base.display()
+                // VDF escapes backslashes, like real Windows Steam files.
+                base.display().to_string().replace('\\', "\\\\")
             ),
         )
         .unwrap();
