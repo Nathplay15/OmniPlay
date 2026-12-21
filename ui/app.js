@@ -50,68 +50,445 @@ function storeLogoSvg(id) {
 
 const I18N = {
   en: {
-    nav_home: "Home",
-    nav_gaming: "Gaming",
-    nav_stores: "Stores",
-    nav_downloads: "Downloads",
-    nav_hub: "Console Hub",
-    nav_add: "Add",
-    nav_updates: "Updates",
-    nav_advanced: "Advanced",
-    nav_settings: "Settings",
-    nav_screen: "Screen",
-    nav_minimize: "Minimize",
-    nav_quit: "Quit",
-    btn_add_game: "Add a game",
-    btn_close: "Close",
-    btn_rescan: "Rescan all stores",
-    stores_title: "Stores & accounts",
-    stores_intro: "Connect once in-app — engines install automatically, games download and launch right from OmniPlay.",
-    downloads_title: "Downloads",
-    downloads_sub: "Games download and install directly inside OmniPlay — no external client windows.",
-    manual_title: "Add a game manually",
-    manual_sub: "Browse for any executable — or drag & drop a game right onto OmniPlay.",
-    empty_title: "Your library is ready",
-    empty_sub: "Connect Steam, Epic Games, GOG, Amazon Prime Gaming or itch.io — or add any game on your drive.",
+    nav_home: "Home", nav_bigpicture: "Big Picture", nav_gaming: "Gaming", nav_stores: "Stores",
+    nav_downloads: "Downloads", nav_hub: "Console Hub", nav_add: "Add", nav_updates: "Updates",
+    nav_advanced: "Advanced", nav_settings: "Settings", nav_screen: "Screen", nav_minimize: "Minimize", nav_quit: "Quit",
+    btn_add_game: "Add a game", btn_close: "Close", btn_save: "Save", btn_rescan: "Rescan all stores",
+    tab_home: "Home", tab_all: "All", tab_installed: "Installed", tab_favorites: "Favorites", tab_unplayed: "Unplayed",
+    all_stores: "All stores", search_ph: "Search games…",
+    row_continue: "Continue playing", row_favorites: "Favorites", row_ready: "Ready to install", row_library: "Your library", row_stores: "Stores",
+    state_installed: "Installed", state_not_installed: "Not installed", state_cloud: "Cloud",
+    state_ready_play: "Ready to play", state_ready_install: "Ready to install",
+    btn_play: "▶ Play", btn_install: "⬇ Install", btn_cancel_dl: "✕ Cancel download", btn_downloading: "Downloading",
+    btn_fav: "☆ Favorite", btn_favorited: "★ Favorited", btn_game_settings: "Game settings", btn_open: "Open",
+    stores_title: "Stores & accounts", stores_intro: "Connect once in-app — engines install automatically, games download and launch right from OmniPlay.",
+    downloads_title: "Downloads", downloads_sub: "Games download and install directly inside OmniPlay — no external client windows.",
+    manual_title: "Add a game manually", manual_sub: "Browse for any executable — or drag & drop a game right onto OmniPlay.",
+    empty_title: "Your library is ready", empty_sub: "Connect Steam, Epic Games, GOG, Amazon Prime Gaming or itch.io — or add any game on your drive.",
     empty_cta: "Connect a store or add a game",
-    foot_play: "Play",
-    foot_back: "Back",
-    foot_fav: "Favorite",
-    foot_opts: "Game settings",
-    foot_nav: "Navigate with D-pad, left stick or arrow keys",
+    foot_play: "Play", foot_back: "Back", foot_fav: "Favorite", foot_opts: "Game settings", foot_nav: "Navigate with D-pad, left stick or arrow keys",
+    gm_title: "⚡ Gaming Mode", gm_sub: "Boost performance & pause background bloat while playing.", gm_status_label: "Status",
+    gm_enable: "Enable", gm_disable: "Disable", gm_ram: "RAM", gm_battery: "Battery", gm_disk: "Disk",
+    gm_detected_apps: "Running background apps", gm_detected_hint: "Check apps you want OmniPlay to pause automatically while Gaming Mode is active.",
+    gm_no_apps: "No heavy background apps detected right now.", gm_rules: "Performance rules",
+    gm_auto: "Auto-enable when launching a game", gm_power: "High Performance power plan", gm_sleep: "Prevent sleep & screen lock",
+    gm_surprise: "Surprise Me!", gm_no_game: "No game running", gm_playing: "Playing:",
+    launch_failed: "Failed to launch", game_closed: "closed.", played_suffix: "played", stores_word: "stores",
+    set_general: "General", set_appearance: "Appearance", set_library: "Library", set_controller: "Controller", set_about: "About",
+    set_language: "Language", set_language_hint: "Interface language. Game titles stay as the stores name them.",
+    hub_sub: "Emulators, Recomp Launcher, Storage cleanup, Universal Save Sync, and Moonlight / Wake-on-LAN.",
+    hub_emulators: "Emulators & Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "Storage & Cleanup",
+    hub_savesync: "Save Sync", hub_streaming: "Streaming & WoL",
   },
   fr: {
-    nav_home: "Accueil",
-    nav_gaming: "Mode Gaming",
-    nav_stores: "Stores",
-    nav_downloads: "Télécharg.",
-    nav_hub: "Console Hub",
-    nav_add: "Ajouter",
-    nav_updates: "Mises à jour",
-    nav_advanced: "Avancé",
-    nav_settings: "Paramètres",
-    nav_screen: "Écran",
-    nav_minimize: "Réduire",
-    nav_quit: "Quitter",
-    btn_add_game: "Ajouter un jeu",
-    btn_close: "Fermer",
-    btn_rescan: "Actualiser les stores",
-    stores_title: "Stores & comptes",
-    stores_intro: "Connectez-vous une fois dans l'app — les moteurs s'installent seuls, vos jeux se téléchargent et se lancent ici.",
-    downloads_title: "Téléchargements",
-    downloads_sub: "Les jeux se téléchargent et s'installent directement dans OmniPlay, sans ouvrir d'autre client.",
-    manual_title: "Ajouter un jeu manuellement",
-    manual_sub: "Parcourez votre disque pour choisir un exécutable — ou glissez-déposez un jeu sur OmniPlay.",
-    empty_title: "Votre bibliothèque est prête",
-    empty_sub: "Connectez Steam, Epic Games, GOG, Amazon Prime Gaming ou itch.io — ou ajoutez un jeu sur votre disque.",
+    nav_home: "Accueil", nav_bigpicture: "Big Picture", nav_gaming: "Gaming", nav_stores: "Stores",
+    nav_downloads: "Télécharg.", nav_hub: "Console Hub", nav_add: "Ajouter", nav_updates: "Mises à jour",
+    nav_advanced: "Avancé", nav_settings: "Paramètres", nav_screen: "Écran", nav_minimize: "Réduire", nav_quit: "Quitter",
+    btn_add_game: "Ajouter un jeu", btn_close: "Fermer", btn_save: "Enregistrer", btn_rescan: "Actualiser les stores",
+    tab_home: "Accueil", tab_all: "Tous", tab_installed: "Installés", tab_favorites: "Favoris", tab_unplayed: "Non joués",
+    all_stores: "Tous les stores", search_ph: "Rechercher un jeu…",
+    row_continue: "Reprendre", row_favorites: "Favoris", row_ready: "Prêts à installer", row_library: "Votre bibliothèque", row_stores: "Stores",
+    state_installed: "Installé", state_not_installed: "Non installé", state_cloud: "Cloud",
+    state_ready_play: "Prêt à jouer", state_ready_install: "Prêt à installer",
+    btn_play: "▶ Jouer", btn_install: "⬇ Installer", btn_cancel_dl: "✕ Annuler", btn_downloading: "Téléchargement",
+    btn_fav: "☆ Favori", btn_favorited: "★ Favori", btn_game_settings: "Options du jeu", btn_open: "Ouvrir",
+    stores_title: "Stores & comptes", stores_intro: "Connectez-vous une fois dans l'app — les moteurs s'installent seuls, vos jeux se téléchargent et se lancent ici.",
+    downloads_title: "Téléchargements", downloads_sub: "Les jeux se téléchargent et s'installent directement dans OmniPlay, sans ouvrir d'autre client.",
+    manual_title: "Ajouter un jeu manuellement", manual_sub: "Parcourez votre disque pour choisir un exécutable — ou glissez-déposez un jeu sur OmniPlay.",
+    empty_title: "Votre bibliothèque est prête", empty_sub: "Connectez Steam, Epic Games, GOG, Amazon Prime Gaming ou itch.io — ou ajoutez un jeu sur votre disque.",
     empty_cta: "Connecter un store ou ajouter un jeu",
-    foot_play: "Jouer",
-    foot_back: "Retour",
-    foot_fav: "Favori",
-    foot_opts: "Options du jeu",
-    foot_nav: "Naviguez au D-pad, stick gauche ou flèches",
+    foot_play: "Jouer", foot_back: "Retour", foot_fav: "Favori", foot_opts: "Options du jeu", foot_nav: "Naviguez au D-pad, stick gauche ou flèches",
+    gm_title: "⚡ Mode Gaming", gm_sub: "Booste les performances et met en pause les applis lourdes en arrière-plan.", gm_status_label: "État",
+    gm_enable: "Activer", gm_disable: "Désactiver", gm_ram: "RAM", gm_battery: "Batterie", gm_disk: "Disque",
+    gm_detected_apps: "Applis actives en arrière-plan", gm_detected_hint: "Coche les applis à mettre en pause automatiquement quand le Mode Gaming s'active.",
+    gm_no_apps: "Aucune appli lourde détectée en arrière-plan.", gm_rules: "Règles de performance",
+    gm_auto: "Activer automatiquement au lancement d'un jeu", gm_power: "Profil d'alimentation Haute Performance", gm_sleep: "Empêcher la mise en veille et le verrouillage",
+    gm_surprise: "Surprise-moi !", gm_no_game: "Aucun jeu en cours", gm_playing: "En jeu :",
+    launch_failed: "Échec du lancement de", game_closed: "fermé.", played_suffix: "de jeu", stores_word: "stores",
+    set_general: "Général", set_appearance: "Apparence", set_library: "Bibliothèque", set_controller: "Manette", set_about: "À propos",
+    set_language: "Langue", set_language_hint: "Langue de l'interface. Les titres des jeux restent ceux des stores.",
+    hub_sub: "Émulateurs, Recomp Launcher, Stockage, Sauvegardes universelles et Moonlight / Wake-on-LAN.",
+    hub_emulators: "Émulateurs & Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "Stockage & Nettoyage",
+    hub_savesync: "Sauvegardes", hub_streaming: "Streaming & WoL",
+  },
+  es: {
+    nav_home: "Inicio", nav_bigpicture: "Big Picture", nav_gaming: "Gaming", nav_stores: "Tiendas",
+    nav_downloads: "Descargas", nav_hub: "Centro Consola", nav_add: "Añadir", nav_updates: "Actualiz.",
+    nav_advanced: "Avanzado", nav_settings: "Ajustes", nav_screen: "Pantalla", nav_minimize: "Minimizar", nav_quit: "Salir",
+    btn_add_game: "Añadir juego", btn_close: "Cerrar", btn_save: "Guardar", btn_rescan: "Actualizar tiendas",
+    tab_home: "Inicio", tab_all: "Todos", tab_installed: "Instalados", tab_favorites: "Favoritos", tab_unplayed: "Sin jugar",
+    all_stores: "Todas las tiendas", search_ph: "Buscar juegos…",
+    row_continue: "Seguir jugando", row_favorites: "Favoritos", row_ready: "Listos para instalar", row_library: "Tu biblioteca", row_stores: "Tiendas",
+    state_installed: "Instalado", state_not_installed: "No instalado", state_cloud: "Nube",
+    state_ready_play: "Listo para jugar", state_ready_install: "Listo para instalar",
+    btn_play: "▶ Jugar", btn_install: "⬇ Instalar", btn_cancel_dl: "✕ Cancelar", btn_downloading: "Descargando",
+    btn_fav: "☆ Favorito", btn_favorited: "★ Favorito", btn_game_settings: "Opciones", btn_open: "Abrir",
+    stores_title: "Tiendas y cuentas", stores_intro: "Conéctate una vez en la app — descarga y juega directamente desde OmniPlay.",
+    downloads_title: "Descargas", downloads_sub: "Los juegos se descargan e instalan dentro de OmniPlay.",
+    manual_title: "Añadir juego manualmente", manual_sub: "Busca cualquier ejecutable o arrastra un juego sobre OmniPlay.",
+    empty_title: "Tu biblioteca está lista", empty_sub: "Conecta Steam, Epic Games, GOG, Amazon o itch.io, o añade un juego local.",
+    empty_cta: "Conectar tienda o añadir juego",
+    foot_play: "Jugar", foot_back: "Atrás", foot_fav: "Favorito", foot_opts: "Opciones", foot_nav: "Navega con D-pad, stick o flechas",
+    gm_title: "⚡ Modo Gaming", gm_sub: "Mejora el rendimiento y pausa apps pesadas en segundo plano.", gm_status_label: "Estado",
+    gm_enable: "Activar", gm_disable: "Desactivar", gm_ram: "RAM", gm_battery: "Batería", gm_disk: "Disco",
+    gm_detected_apps: "Apps en segundo plano", gm_detected_hint: "Marca las apps a pausar cuando el Modo Gaming esté activo.",
+    gm_no_apps: "No se detectaron apps pesadas.", gm_rules: "Reglas de rendimiento",
+    gm_auto: "Activar automáticamente al iniciar un juego", gm_power: "Plan de Alto Rendimiento", gm_sleep: "Evitar suspensión y bloqueo",
+    gm_surprise: "¡Sorpréndeme!", gm_no_game: "Ningún juego activo", gm_playing: "Jugando:",
+    launch_failed: "Error al iniciar", game_closed: "cerrado.", played_suffix: "jugados", stores_word: "tiendas",
+    set_general: "General", set_appearance: "Apariencia", set_library: "Biblioteca", set_controller: "Mando", set_about: "Acerca de",
+    set_language: "Idioma", set_language_hint: "Idioma de la interfaz.",
+    hub_sub: "Emuladores, Recomp Launcher, Almacenamiento, Guardados y Moonlight / WoL.",
+    hub_emulators: "Emuladores y Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "Almacenamiento",
+    hub_savesync: "Sinc. Guardados", hub_streaming: "Streaming y WoL",
+  },
+  de: {
+    nav_home: "Start", nav_bigpicture: "Big Picture", nav_gaming: "Gaming", nav_stores: "Stores",
+    nav_downloads: "Downloads", nav_hub: "Konsolen-Hub", nav_add: "Hinzufügen", nav_updates: "Updates",
+    nav_advanced: "Erweitert", nav_settings: "Einstellungen", nav_screen: "Vollbild", nav_minimize: "Minimieren", nav_quit: "Beenden",
+    btn_add_game: "Spiel hinzufügen", btn_close: "Schließen", btn_save: "Speichern", btn_rescan: "Stores aktualisieren",
+    tab_home: "Start", tab_all: "Alle", tab_installed: "Installiert", tab_favorites: "Favoriten", tab_unplayed: "Ungespielt",
+    all_stores: "Alle Stores", search_ph: "Spiele suchen…",
+    row_continue: "Weiterspielen", row_favorites: "Favoriten", row_ready: "Bereit zum Installieren", row_library: "Deine Bibliothek", row_stores: "Stores",
+    state_installed: "Installiert", state_not_installed: "Nicht installiert", state_cloud: "Cloud",
+    state_ready_play: "Spielbereit", state_ready_install: "Installierbar",
+    btn_play: "▶ Spielen", btn_install: "⬇ Installieren", btn_cancel_dl: "✕ Abbrechen", btn_downloading: "Lädt",
+    btn_fav: "☆ Favorit", btn_favorited: "★ Favorit", btn_game_settings: "Spieloptionen", btn_open: "Öffnen",
+    stores_title: "Stores & Konten", stores_intro: "Einmal anmelden — Spiele direkt in OmniPlay herunterladen und starten.",
+    downloads_title: "Downloads", downloads_sub: "Spiele werden direkt in OmniPlay heruntergeladen und installiert.",
+    manual_title: "Spiel manuell hinzufügen", manual_sub: "Wähle eine ausführbare Datei oder ziehe sie direkt hierher.",
+    empty_title: "Deine Bibliothek ist bereit", empty_sub: "Verbinde Steam, Epic, GOG, Amazon oder itch.io — oder füge ein lokales Spiel hinzu.",
+    empty_cta: "Store verbinden oder Spiel hinzufügen",
+    foot_play: "Spielen", foot_back: "Zurück", foot_fav: "Favorit", foot_opts: "Optionen", foot_nav: "Steuerung mit D-Pad, Stick oder Pfeiltasten",
+    gm_title: "⚡ Gaming-Modus", gm_sub: "Mehr Leistung und Hintergrund-Apps beim Spielen pausieren.", gm_status_label: "Status",
+    gm_enable: "Aktivieren", gm_disable: "Deaktivieren", gm_ram: "RAM", gm_battery: "Akku", gm_disk: "Speicher",
+    gm_detected_apps: "Aktive Hintergrund-Apps", gm_detected_hint: "Wähle Apps, die im Gaming-Modus pausiert werden sollen.",
+    gm_no_apps: "Keine schweren Hintergrund-Apps erkannt.", gm_rules: "Leistungsregeln",
+    gm_auto: "Automatisch beim Spielstart aktivieren", gm_power: "Höchstleistung-Energieplan", gm_sleep: "Standby & Bildschirmsperre verhindern",
+    gm_surprise: "Überrasch mich!", gm_no_game: "Kein Spiel aktiv", gm_playing: "Spielt:",
+    launch_failed: "Start fehlgeschlagen:", game_closed: "beendet.", played_suffix: "gespielt", stores_word: "Stores",
+    set_general: "Allgemein", set_appearance: "Design", set_library: "Bibliothek", set_controller: "Controller", set_about: "Über",
+    set_language: "Sprache", set_language_hint: "Sprache der Benutzeroberfläche.",
+    hub_sub: "Emulatoren, Recomp Launcher, Speicher, Save-Sync & Moonlight / WoL.",
+    hub_emulators: "Emulatoren & Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "Speicher & Bereinigung",
+    hub_savesync: "Save-Sync", hub_streaming: "Streaming & WoL",
+  },
+  it: {
+    nav_home: "Home", nav_bigpicture: "Big Picture", nav_gaming: "Gaming", nav_stores: "Store",
+    nav_downloads: "Download", nav_hub: "Console Hub", nav_add: "Aggiungi", nav_updates: "Aggiorn.",
+    nav_advanced: "Avanzate", nav_settings: "Impostazioni", nav_screen: "Schermo", nav_minimize: "Riduci", nav_quit: "Esci",
+    btn_add_game: "Aggiungi gioco", btn_close: "Chiudi", btn_save: "Salva", btn_rescan: "Aggiorna store",
+    tab_home: "Home", tab_all: "Tutti", tab_installed: "Installati", tab_favorites: "Preferiti", tab_unplayed: "Non giocati",
+    all_stores: "Tutti gli store", search_ph: "Cerca giochi…",
+    row_continue: "Continua a giocare", row_favorites: "Preferiti", row_ready: "Pronti da installare", row_library: "La tua libreria", row_stores: "Store",
+    state_installed: "Installato", state_not_installed: "Non installato", state_cloud: "Cloud",
+    state_ready_play: "Pronto per giocare", state_ready_install: "Pronto da installare",
+    btn_play: "▶ Gioca", btn_install: "⬇ Installa", btn_cancel_dl: "✕ Annulla", btn_downloading: "Download",
+    btn_fav: "☆ Preferito", btn_favorited: "★ Preferito", btn_game_settings: "Opzioni gioco", btn_open: "Apri",
+    stores_title: "Store e account", stores_intro: "Accedi una volta nell'app: scarica e avvia i giochi direttamente da OmniPlay.",
+    downloads_title: "Download", downloads_sub: "I giochi si scaricano e si installano dentro OmniPlay.",
+    manual_title: "Aggiungi gioco manualmente", manual_sub: "Seleziona un eseguibile o trascina un gioco su OmniPlay.",
+    empty_title: "La tua libreria è pronta", empty_sub: "Collega Steam, Epic, GOG, Amazon o itch.io, oppure aggiungi un gioco locale.",
+    empty_cta: "Collega uno store o aggiungi un gioco",
+    foot_play: "Gioca", foot_back: "Indietro", foot_fav: "Preferito", foot_opts: "Opzioni", foot_nav: "Naviga con D-pad, stick o frecce",
+    gm_title: "⚡ Modalità Gaming", gm_sub: "Massimizza le prestazioni e sospendi le app in background.", gm_status_label: "Stato",
+    gm_enable: "Attiva", gm_disable: "Disattiva", gm_ram: "RAM", gm_battery: "Batteria", gm_disk: "Disco",
+    gm_detected_apps: "App attive in background", gm_detected_hint: "Seleziona le app da mettere in pausa in Modalità Gaming.",
+    gm_no_apps: "Nessuna app pesante rilevata.", gm_rules: "Regole prestazioni",
+    gm_auto: "Attiva automaticamente all'avvio di un gioco", gm_power: "Profilo Alte Prestazioni", gm_sleep: "Impedisci sospensione",
+    gm_surprise: "Sorprendimi!", gm_no_game: "Nessun gioco in corso", gm_playing: "In gioco:",
+    launch_failed: "Avvio fallito per", game_closed: "chiuso.", played_suffix: "giocate", stores_word: "store",
+    set_general: "Generale", set_appearance: "Aspetto", set_library: "Libreria", set_controller: "Controller", set_about: "Info",
+    set_language: "Lingua", set_language_hint: "Lingua dell'interfaccia.",
+    hub_sub: "Emulatori, Recomp Launcher, Spazio, Salvataggi e Moonlight / WoL.",
+    hub_emulators: "Emulatori & Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "Spazio & Pulizia",
+    hub_savesync: "Salvataggi", hub_streaming: "Streaming & WoL",
+  },
+  pt: {
+    nav_home: "Início", nav_bigpicture: "Big Picture", nav_gaming: "Gaming", nav_stores: "Lojas",
+    nav_downloads: "Downloads", nav_hub: "Console Hub", nav_add: "Adicionar", nav_updates: "Atualiz.",
+    nav_advanced: "Avançado", nav_settings: "Definições", nav_screen: "Tela", nav_minimize: "Minimizar", nav_quit: "Sair",
+    btn_add_game: "Adicionar jogo", btn_close: "Fechar", btn_save: "Salvar", btn_rescan: "Atualizar lojas",
+    tab_home: "Início", tab_all: "Todos", tab_installed: "Instalados", tab_favorites: "Favoritos", tab_unplayed: "Não jogados",
+    all_stores: "Todas as lojas", search_ph: "Procurar jogos…",
+    row_continue: "Continuar jogando", row_favorites: "Favoritos", row_ready: "Prontos para instalar", row_library: "Sua biblioteca", row_stores: "Lojas",
+    state_installed: "Instalado", state_not_installed: "Não instalado", state_cloud: "Nuvem",
+    state_ready_play: "Pronto para jogar", state_ready_install: "Pronto para instalar",
+    btn_play: "▶ Jogar", btn_install: "⬇ Instalar", btn_cancel_dl: "✕ Cancelar", btn_downloading: "Baixando",
+    btn_fav: "☆ Favorito", btn_favorited: "★ Favorito", btn_game_settings: "Opções do jogo", btn_open: "Abrir",
+    stores_title: "Lojas e contas", stores_intro: "Conecte uma vez no app — baixe e jogue diretamente no OmniPlay.",
+    downloads_title: "Downloads", downloads_sub: "Os jogos são baixados e instalados diretamente no OmniPlay.",
+    manual_title: "Adicionar jogo manualmente", manual_sub: "Escolha um executável ou arraste um jogo para o OmniPlay.",
+    empty_title: "Sua biblioteca está pronta", empty_sub: "Conecte Steam, Epic, GOG, Amazon ou itch.io — ou adicione um jogo local.",
+    empty_cta: "Conectar loja ou adicionar jogo",
+    foot_play: "Jogar", foot_back: "Voltar", foot_fav: "Favorito", foot_opts: "Opções", foot_nav: "Navegue com D-pad, analógico ou setas",
+    gm_title: "⚡ Modo Gaming", gm_sub: "Otimiza o desempenho e pausa apps pesados em segundo plano.", gm_status_label: "Estado",
+    gm_enable: "Ativar", gm_disable: "Desativar", gm_ram: "RAM", gm_battery: "Bateria", gm_disk: "Disco",
+    gm_detected_apps: "Apps em segundo plano", gm_detected_hint: "Marque os apps para pausar no Modo Gaming.",
+    gm_no_apps: "Nenhum app pesado detectado.", gm_rules: "Regras de desempenho",
+    gm_auto: "Ativar automaticamente ao abrir um jogo", gm_power: "Plano de Alto Desempenho", gm_sleep: "Impedir suspensão",
+    gm_surprise: "Surpreenda-me!", gm_no_game: "Nenhum jogo em execução", gm_playing: "Jogando:",
+    launch_failed: "Falha ao iniciar", game_closed: "fechado.", played_suffix: "jogadas", stores_word: "lojas",
+    set_general: "Geral", set_appearance: "Aparência", set_library: "Biblioteca", set_controller: "Controle", set_about: "Sobre",
+    set_language: "Idioma", set_language_hint: "Idioma da interface.",
+    hub_sub: "Emuladores, Recomp Launcher, Armazenamento, Saves e Moonlight / WoL.",
+    hub_emulators: "Emuladores & Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "Armazenamento",
+    hub_savesync: "Sinc. Saves", hub_streaming: "Streaming & WoL",
+  },
+  nl: {
+    nav_home: "Start", nav_bigpicture: "Big Picture", nav_gaming: "Gaming", nav_stores: "Winkels",
+    nav_downloads: "Downloads", nav_hub: "Console Hub", nav_add: "Toevoegen", nav_updates: "Updates",
+    nav_advanced: "Geavanceerd", nav_settings: "Instellingen", nav_screen: "Scherm", nav_minimize: "Minimaliseren", nav_quit: "Sluiten",
+    btn_add_game: "Game toevoegen", btn_close: "Sluiten", btn_save: "Opslaan", btn_rescan: "Winkels vernieuwen",
+    tab_home: "Start", tab_all: "Alle", tab_installed: "Geïnstalleerd", tab_favorites: "Favorieten", tab_unplayed: "Ongespeeld",
+    all_stores: "Alle winkels", search_ph: "Games zoeken…",
+    row_continue: "Verder spelen", row_favorites: "Favorieten", row_ready: "Klaar om te installeren", row_library: "Jouw bibliotheek", row_stores: "Winkels",
+    state_installed: "Geïnstalleerd", state_not_installed: "Niet geïnstalleerd", state_cloud: "Cloud",
+    state_ready_play: "Klaar om te spelen", state_ready_install: "Klaar om te installeren",
+    btn_play: "▶ Spelen", btn_install: "⬇ Installeren", btn_cancel_dl: "✕ Annuleren", btn_downloading: "Downloaden",
+    btn_fav: "☆ Favoriet", btn_favorited: "★ Favoriet", btn_game_settings: "Game-opties", btn_open: "Openen",
+    stores_title: "Winkels & accounts", stores_intro: "Eenmaal inloggen — games direct downloaden en starten in OmniPlay.",
+    downloads_title: "Downloads", downloads_sub: "Games worden direct in OmniPlay gedownload en geïnstalleerd.",
+    manual_title: "Game handmatig toevoegen", manual_sub: "Kies een uitvoerbaar bestand of sleep een game naar OmniPlay.",
+    empty_title: "Je bibliotheek is klaar", empty_sub: "Verbind Steam, Epic, GOG, Amazon of itch.io — of voeg een lokale game toe.",
+    empty_cta: "Winkel verbinden of game toevoegen",
+    foot_play: "Spelen", foot_back: "Terug", foot_fav: "Favoriet", foot_opts: "Opties", foot_nav: "Navigeer met D-pad, stick of pijltjes",
+    gm_title: "⚡ Gaming-modus", gm_sub: "Verhoog prestaties en pauzeer zware achtergrond-apps.", gm_status_label: "Status",
+    gm_enable: "Inschakelen", gm_disable: "Uitschakelen", gm_ram: "RAM", gm_battery: "Batterij", gm_disk: "Schijf",
+    gm_detected_apps: "Actieve achtergrond-apps", gm_detected_hint: "Vink apps aan om te pauzeren tijdens Gaming-modus.",
+    gm_no_apps: "Geen zware apps gedetecteerd.", gm_rules: "Prestatieregels",
+    gm_auto: "Automatisch inschakelen bij starten", gm_power: "Hoge prestaties energieplan", gm_sleep: "Slaapstand voorkomen",
+    gm_surprise: "Verras me!", gm_no_game: "Geen game actief", gm_playing: "Speelt:",
+    launch_failed: "Starten mislukt:", game_closed: "gesloten.", played_suffix: "gespeeld", stores_word: "winkels",
+    set_general: "Algemeen", set_appearance: "Uiterlijk", set_library: "Bibliotheek", set_controller: "Controller", set_about: "Over",
+    set_language: "Taal", set_language_hint: "Taal van de interface.",
+    hub_sub: "Emulators, Recomp Launcher, Opslag, Save Sync en Moonlight / WoL.",
+    hub_emulators: "Emulators & Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "Opslag & Opschonen",
+    hub_savesync: "Save Sync", hub_streaming: "Streaming & WoL",
+  },
+  pl: {
+    nav_home: "Start", nav_bigpicture: "Big Picture", nav_gaming: "Gaming", nav_stores: "Sklepy",
+    nav_downloads: "Pobieranie", nav_hub: "Centrum Konsoli", nav_add: "Dodaj", nav_updates: "Aktualiz.",
+    nav_advanced: "Zaawans.", nav_settings: "Ustawienia", nav_screen: "Ekran", nav_minimize: "Minimalizuj", nav_quit: "Wyjdź",
+    btn_add_game: "Dodaj grę", btn_close: "Zamknij", btn_save: "Zapisz", btn_rescan: "Odśwież sklepy",
+    tab_home: "Start", tab_all: "Wszystkie", tab_installed: "Zainstalowane", tab_favorites: "Ulubione", tab_unplayed: "Nierozegrane",
+    all_stores: "Wszystkie sklepy", search_ph: "Szukaj gier…",
+    row_continue: "Kontynuuj grę", row_favorites: "Ulubione", row_ready: "Gotowe do instalacji", row_library: "Twoja biblioteka", row_stores: "Sklepy",
+    state_installed: "Zainstalowano", state_not_installed: "Nie zainstalowano", state_cloud: "Chmura",
+    state_ready_play: "Gotowe do gry", state_ready_install: "Gotowe do instalacji",
+    btn_play: "▶ Graj", btn_install: "⬇ Zainstaluj", btn_cancel_dl: "✕ Anuluj", btn_downloading: "Pobieranie",
+    btn_fav: "☆ Ulubione", btn_favorited: "★ Ulubione", btn_game_settings: "Opcje gry", btn_open: "Otwórz",
+    stores_title: "Sklepy i konta", stores_intro: "Połącz raz w aplikacji — pobieraj i uruchamiaj gry prosto z OmniPlay.",
+    downloads_title: "Pobieranie", downloads_sub: "Gry pobierają się i instalują bezpośrednio w OmniPlay.",
+    manual_title: "Dodaj grę ręcznie", manual_sub: "Wskaż plik wykonywalny lub przeciągnij grę na okno OmniPlay.",
+    empty_title: "Twoja biblioteka jest gotowa", empty_sub: "Połącz Steam, Epic, GOG, Amazon lub itch.io albo dodaj grę z dysku.",
+    empty_cta: "Połącz sklep lub dodaj grę",
+    foot_play: "Graj", foot_back: "Wstecz", foot_fav: "Ulubione", foot_opts: "Opcje", foot_nav: "Nawiguj padem lub strzałkami",
+    gm_title: "⚡ Tryb Gaming", gm_sub: "Zwiększ wydajność i wstrzymaj ciężkie aplikacje w tle.", gm_status_label: "Status",
+    gm_enable: "Włącz", gm_disable: "Wyłącz", gm_ram: "RAM", gm_battery: "Bateria", gm_disk: "Dysk",
+    gm_detected_apps: "Aplikacje w tle", gm_detected_hint: "Zaznacz aplikacje do wstrzymania w Trybie Gaming.",
+    gm_no_apps: "Brak wykrytych ciężkich aplikacji.", gm_rules: "Reguły wydajności",
+    gm_auto: "Włącz automatycznie przy uruchomieniu gry", gm_power: "Plan Wysokiej Wydajności", gm_sleep: "Blokuj uśpienie ekranu",
+    gm_surprise: "Zaskocz mnie!", gm_no_game: "Brak aktywnej gry", gm_playing: "Grasz w:",
+    launch_failed: "Nie udało się uruchomić", game_closed: "zamknięto.", played_suffix: "gry", stores_word: "sklepy",
+    set_general: "Ogólne", set_appearance: "Wygląd", set_library: "Biblioteka", set_controller: "Kontroler", set_about: "O aplikacji",
+    set_language: "Język", set_language_hint: "Język interfejsu.",
+    hub_sub: "Emulatory, Recomp Launcher, Miejsce na dysku, Zapisy i Moonlight / WoL.",
+    hub_emulators: "Emulatory i Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "Dysk i Czyszczenie",
+    hub_savesync: "Synchronizacja", hub_streaming: "Streaming i WoL",
+  },
+  ru: {
+    nav_home: "Главная", nav_bigpicture: "Big Picture", nav_gaming: "Игровой", nav_stores: "Магазины",
+    nav_downloads: "Загрузки", nav_hub: "Консоль Хаб", nav_add: "Добавить", nav_updates: "Обновл.",
+    nav_advanced: "Расшир.", nav_settings: "Настройки", nav_screen: "Экран", nav_minimize: "Свернуть", nav_quit: "Выход",
+    btn_add_game: "Добавить игру", btn_close: "Закрыть", btn_save: "Сохранить", btn_rescan: "Обновить магазины",
+    tab_home: "Главная", tab_all: "Все", tab_installed: "Установленные", tab_favorites: "Избранное", tab_unplayed: "Неигранные",
+    all_stores: "Все магазины", search_ph: "Поиск игр…",
+    row_continue: "Продолжить игру", row_favorites: "Избранное", row_ready: "Готовы к установке", row_library: "Библиотека", row_stores: "Магазины",
+    state_installed: "Установлено", state_not_installed: "Не установлено", state_cloud: "Облако",
+    state_ready_play: "Готово к запуску", state_ready_install: "Готово к установке",
+    btn_play: "▶ Играть", btn_install: "⬇ Установить", btn_cancel_dl: "✕ Отмена", btn_downloading: "Загрузка",
+    btn_fav: "☆ В избранное", btn_favorited: "★ Избранное", btn_game_settings: "Настройки игры", btn_open: "Открыть",
+    stores_title: "Магазины и аккаунты", stores_intro: "Войдите один раз — загружайте и запускайте игры прямо в OmniPlay.",
+    downloads_title: "Загрузки", downloads_sub: "Игры загружаются и устанавливаются прямо внутри OmniPlay.",
+    manual_title: "Добавить игру вручную", manual_sub: "Выберите исполняемый файл или перетащите игру в OmniPlay.",
+    empty_title: "Библиотека готова", empty_sub: "Подключите Steam, Epic, GOG, Amazon или itch.io — или добавьте игру с диска.",
+    empty_cta: "Подключить магазин или добавить игру",
+    foot_play: "Играть", foot_back: "Назад", foot_fav: "Избранное", foot_opts: "Опции", foot_nav: "Навигация геймпадом или стрелками",
+    gm_title: "⚡ Игровой режим", gm_sub: "Максимум производительности и пауза фоновых программ.", gm_status_label: "Статус",
+    gm_enable: "Включить", gm_disable: "Выключить", gm_ram: "ОЗУ", gm_battery: "Батарея", gm_disk: "Диск",
+    gm_detected_apps: "Фоновые приложения", gm_detected_hint: "Отметьте приложения для паузы в Игровом режиме.",
+    gm_no_apps: "Тяжёлых фоновых приложений не найдено.", gm_rules: "Правила производительности",
+    gm_auto: "Включать автоматически при запуске игры", gm_power: "План высокой производительности", gm_sleep: "Запретить сон экрана",
+    gm_surprise: "Удиви меня!", gm_no_game: "Нет запущенных игр", gm_playing: "Играет:",
+    launch_failed: "Ошибка запуска", game_closed: "закрыто.", played_suffix: "в игре", stores_word: "магазина",
+    set_general: "Общие", set_appearance: "Внешний вид", set_library: "Библиотека", set_controller: "Геймпад", set_about: "О программе",
+    set_language: "Язык", set_language_hint: "Язык интерфейса.",
+    hub_sub: "Эмуляторы, Recomp Launcher, Диск, Сохранения и Moonlight / WoL.",
+    hub_emulators: "Эмуляторы и Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "Диск и очистка",
+    hub_savesync: "Сохранения", hub_streaming: "Стриминг и WoL",
+  },
+  ja: {
+    nav_home: "ホーム", nav_bigpicture: "Big Picture", nav_gaming: "ゲーミング", nav_stores: "ストア",
+    nav_downloads: "ダウンロード", nav_hub: "コンソールハブ", nav_add: "追加", nav_updates: "更新",
+    nav_advanced: "詳細", nav_settings: "設定", nav_screen: "画面", nav_minimize: "最小化", nav_quit: "終了",
+    btn_add_game: "ゲームを追加", btn_close: "閉じる", btn_save: "保存", btn_rescan: "ストアを再スキャン",
+    tab_home: "ホーム", tab_all: "すべて", tab_installed: "インストール済", tab_favorites: "お気に入り", tab_unplayed: "未プレイ",
+    all_stores: "すべてのストア", search_ph: "ゲームを検索…",
+    row_continue: "続きをプレイ", row_favorites: "お気に入り", row_ready: "インストール可能", row_library: "ライブラリ", row_stores: "ストア",
+    state_installed: "インストール済", state_not_installed: "未インストール", state_cloud: "クラウド",
+    state_ready_play: "プレイ可能", state_ready_install: "インストール可能",
+    btn_play: "▶ プレイ", btn_install: "⬇ インストール", btn_cancel_dl: "✕ キャンセル", btn_downloading: "ダウンロード中",
+    btn_fav: "☆ お気に入り", btn_favorited: "★ お気に入り", btn_game_settings: "ゲーム設定", btn_open: "開く",
+    stores_title: "ストアとアカウント", stores_intro: "アプリ内で一度連携すれば、OmniPlayから直接ダウンロード・起動できます。",
+    downloads_title: "ダウンロード", downloads_sub: "ゲームはOmniPlay内で直接ダウンロード・インストールされます。",
+    manual_title: "手動でゲームを追加", manual_sub: "実行ファイルを選択するか、ウィンドウへドラッグ＆ドロップしてください。",
+    empty_title: "ライブラリの準備完了", empty_sub: "Steam、Epic、GOG、Amazon、itch.ioを連携するか、ローカルゲームを追加してください。",
+    empty_cta: "ストアを連携・ゲームを追加",
+    foot_play: "プレイ", foot_back: "戻る", foot_fav: "お気に入り", foot_opts: "ゲーム設定", foot_nav: "方向キーまたはスティックで操作",
+    gm_title: "⚡ ゲーミングモード", gm_sub: "パフォーマンスを最適化し、重いバックグラウンドアプリを一時停止します。", gm_status_label: "状態",
+    gm_enable: "有効化", gm_disable: "無効化", gm_ram: "RAM", gm_battery: "バッテリー", gm_disk: "空き容量",
+    gm_detected_apps: "実行中のバックグラウンドアプリ", gm_detected_hint: "ゲーミングモード時に一時停止するアプリを選択してください。",
+    gm_no_apps: "重いアプリは検出されませんでした。", gm_rules: "パフォーマンス設定",
+    gm_auto: "ゲーム起動時に自動で有効化", gm_power: "高パフォーマンス電源プラン", gm_sleep: "スリープと画面ロックを防止",
+    gm_surprise: "おまかせ起動！", gm_no_game: "実行中のゲームなし", gm_playing: "プレイ中:",
+    launch_failed: "起動に失敗しました:", game_closed: "を終了しました。", played_suffix: "プレイ", stores_word: "ストア",
+    set_general: "一般", set_appearance: "外観", set_library: "ライブラリ", set_controller: "コントローラー", set_about: "情報",
+    set_language: "言語", set_language_hint: "UIの表示言語。",
+    hub_sub: "エミュレーター、Recomp Launcher、ストレージ、セーブ同期、Moonlight / WoL。",
+    hub_emulators: "エミュレーター & Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "ストレージ整理",
+    hub_savesync: "セーブ同期", hub_streaming: "ストリーミング & WoL",
+  },
+  ko: {
+    nav_home: "홈", nav_bigpicture: "Big Picture", nav_gaming: "게이밍", nav_stores: "스토어",
+    nav_downloads: "다운로드", nav_hub: "콘솔 허브", nav_add: "추가", nav_updates: "업데이트",
+    nav_advanced: "고급", nav_settings: "설정", nav_screen: "화면", nav_minimize: "최소화", nav_quit: "종료",
+    btn_add_game: "게임 추가", btn_close: "닫기", btn_save: "저장", btn_rescan: "스토어 새로고침",
+    tab_home: "홈", tab_all: "전체", tab_installed: "설치됨", tab_favorites: "즐겨찾기", tab_unplayed: "미플레이",
+    all_stores: "모든 스토어", search_ph: "게임 검색…",
+    row_continue: "이어서 플레이", row_favorites: "즐겨찾기", row_ready: "설치 가능", row_library: "내 라이브러리", row_stores: "스토어",
+    state_installed: "설치됨", state_not_installed: "미설치", state_cloud: "클라우드",
+    state_ready_play: "플레이 준비됨", state_ready_install: "설치 준비됨",
+    btn_play: "▶ 플레이", btn_install: "⬇ 설치", btn_cancel_dl: "✕ 취소", btn_downloading: "다운로드 중",
+    btn_fav: "☆ 즐겨찾기", btn_favorited: "★ 즐겨찾기", btn_game_settings: "게임 설정", btn_open: "열기",
+    stores_title: "스토어 및 계정", stores_intro: "앱 내에서 한 번만 연결하면 OmniPlay에서 바로 다운로드하고 실행할 수 있습니다.",
+    downloads_title: "다운로드", downloads_sub: "게임이 OmniPlay 내에서 직접 다운로드 및 설치됩니다.",
+    manual_title: "수동으로 게임 추가", manual_sub: "실행 파일을 선택하거나 창에 드래그 앤 드롭하세요.",
+    empty_title: "라이브러리 준비 완료", empty_sub: "Steam, Epic, GOG, Amazon, itch.io를 연결하거나 로컬 게임을 추가하세요.",
+    empty_cta: "스토어 연결 또는 게임 추가",
+    foot_play: "플레이", foot_back: "뒤로", foot_fav: "즐겨찾기", foot_opts: "게임 설정", foot_nav: "방향키 또는 스틱으로 이동",
+    gm_title: "⚡ 게이밍 모드", gm_sub: "성능을 높이고 백그라운드 앱을 일시 정지합니다.", gm_status_label: "상태",
+    gm_enable: "켜기", gm_disable: "끄기", gm_ram: "RAM", gm_battery: "배터리", gm_disk: "디스크",
+    gm_detected_apps: "실행 중인 백그라운드 앱", gm_detected_hint: "게이밍 모드에서 일시 정지할 앱을 선택하세요.",
+    gm_no_apps: "감지된 무거운 앱이 없습니다.", gm_rules: "성능 규칙",
+    gm_auto: "게임 실행 시 자동 활성화", gm_power: "고성능 전원 모드", gm_sleep: "절전 및 화면 잠금 방지",
+    gm_surprise: "랜덤 추천!", gm_no_game: "실행 중인 게임 없음", gm_playing: "플레이 중:",
+    launch_failed: "실행 실패:", game_closed: "종료됨.", played_suffix: "플레이", stores_word: "스토어",
+    set_general: "일반", set_appearance: "외관", set_library: "라이브러리", set_controller: "컨트롤러", set_about: "정보",
+    set_language: "언어", set_language_hint: "인터페이스 언어.",
+    hub_sub: "에뮬레이터, Recomp Launcher, 저장소, 세이브 동기화, Moonlight / WoL.",
+    hub_emulators: "에뮬레이터 & Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "저장소 정리",
+    hub_savesync: "세이브 동기화", hub_streaming: "스트리밍 & WoL",
+  },
+  zh: {
+    nav_home: "主页", nav_bigpicture: "大屏模式", nav_gaming: "游戏模式", nav_stores: "商店",
+    nav_downloads: "下载", nav_hub: "主机中心", nav_add: "添加", nav_updates: "更新",
+    nav_advanced: "高级", nav_settings: "设置", nav_screen: "全屏", nav_minimize: "最小化", nav_quit: "退出",
+    btn_add_game: "添加游戏", btn_close: "关闭", btn_save: "保存", btn_rescan: "刷新商店",
+    tab_home: "主页", tab_all: "全部", tab_installed: "已安装", tab_favorites: "收藏", tab_unplayed: "未游玩",
+    all_stores: "所有商店", search_ph: "搜索游戏…",
+    row_continue: "继续游玩", row_favorites: "收藏夹", row_ready: "可安装", row_library: "我的游戏库", row_stores: "商店",
+    state_installed: "已安装", state_not_installed: "未安装", state_cloud: "云端",
+    state_ready_play: "可游玩", state_ready_install: "可安装",
+    btn_play: "▶ 开始游戏", btn_install: "⬇ 安装", btn_cancel_dl: "✕ 取消下载", btn_downloading: "下载中",
+    btn_fav: "☆ 收藏", btn_favorited: "★ 已收藏", btn_game_settings: "游戏选项", btn_open: "打开",
+    stores_title: "商店与账号", stores_intro: "在应用内登录一次，即可直接在 OmniPlay 下载并启动游戏。",
+    downloads_title: "下载管理", downloads_sub: "游戏将直接在 OmniPlay 内下载并安装。",
+    manual_title: "手动添加游戏", manual_sub: "选择可执行文件，或将游戏直接拖放到窗口中。",
+    empty_title: "游戏库已就绪", empty_sub: "连接 Steam、Epic、GOG、Amazon 或 itch.io，或添加本地游戏。",
+    empty_cta: "连接商店或添加游戏",
+    foot_play: "开始", foot_back: "返回", foot_fav: "收藏", foot_opts: "游戏选项", foot_nav: "使用手柄方向键、摇杆或键盘方向键导航",
+    gm_title: "⚡ 游戏模式", gm_sub: "提升性能并在游玩时暂停高占用后台应用。", gm_status_label: "状态",
+    gm_enable: "开启", gm_disable: "关闭", gm_ram: "内存", gm_battery: "电量", gm_disk: "磁盘",
+    gm_detected_apps: "运行中的后台应用", gm_detected_hint: "勾选在游戏模式激活时自动暂停的应用。",
+    gm_no_apps: "当前未检测到高占用后台应用。", gm_rules: "性能规则",
+    gm_auto: "启动游戏时自动开启", gm_power: "高性能电源计划", gm_sleep: "阻止系统休眠和锁屏",
+    gm_surprise: "随机选一款！", gm_no_game: "暂无运行中的游戏", gm_playing: "正在游玩：",
+    launch_failed: "启动失败：", game_closed: "已关闭。", played_suffix: "已玩", stores_word: "个商店",
+    set_general: "常规", set_appearance: "外观", set_library: "游戏库", set_controller: "手柄", set_about: "关于",
+    set_language: "语言", set_language_hint: "界面显示语言。",
+    hub_sub: "模拟器、Recomp 启动器、存储清理、存档同步与 Moonlight / 远程唤醒。",
+    hub_emulators: "模拟器与 Switch 1", hub_recomp: "Recomp 启动器", hub_storage: "存储与清理",
+    hub_savesync: "存档同步", hub_streaming: "串流与 WoL",
+  },
+  tr: {
+    nav_home: "Ana Sayfa", nav_bigpicture: "Big Picture", nav_gaming: "Oyun Modu", nav_stores: "Mağazalar",
+    nav_downloads: "İndirmeler", nav_hub: "Konsol Merkezi", nav_add: "Ekle", nav_updates: "Güncelleme",
+    nav_advanced: "Gelişmiş", nav_settings: "Ayarlar", nav_screen: "Ekran", nav_minimize: "Küçült", nav_quit: "Çıkış",
+    btn_add_game: "Oyun ekle", btn_close: "Kapat", btn_save: "Kaydet", btn_rescan: "Mağazaları yenile",
+    tab_home: "Ana Sayfa", tab_all: "Tümü", tab_installed: "Yüklü", tab_favorites: "Favoriler", tab_unplayed: "Oynanmamış",
+    all_stores: "Tüm mağazalar", search_ph: "Oyun ara…",
+    row_continue: "Oynamaya devam et", row_favorites: "Favoriler", row_ready: "Yüklemeye hazır", row_library: "Kütüphanen", row_stores: "Mağazalar",
+    state_installed: "Yüklü", state_not_installed: "Yüklü değil", state_cloud: "Bulut",
+    state_ready_play: "Oynamaya hazır", state_ready_install: "Yüklemeye hazır",
+    btn_play: "▶ Oyna", btn_install: "⬇ Yükle", btn_cancel_dl: "✕ İptal", btn_downloading: "İndiriliyor",
+    btn_fav: "☆ Favori", btn_favorited: "★ Favori", btn_game_settings: "Oyun ayarları", btn_open: "Aç",
+    stores_title: "Mağazalar ve hesaplar", stores_intro: "Bir kez bağlan — oyunları doğrudan OmniPlay içinden indir ve başlat.",
+    downloads_title: "İndirmeler", downloads_sub: "Oyunlar doğrudan OmniPlay içinde indirilir ve kurulur.",
+    manual_title: "Manuel oyun ekle", manual_sub: "Bir çalıştırılabilir dosya seçin veya oyunu OmniPlay'e sürükleyin.",
+    empty_title: "Kütüphanen hazır", empty_sub: "Steam, Epic, GOG, Amazon veya itch.io bağla ya da yerel bir oyun ekle.",
+    empty_cta: "Mağaza bağla veya oyun ekle",
+    foot_play: "Oyna", foot_back: "Geri", foot_fav: "Favori", foot_opts: "Ayarlar", foot_nav: "D-pad, analog veya ok tuşlarıyla gezin",
+    gm_title: "⚡ Oyun Modu", gm_sub: "Performansı artır ve ağır arka plan uygulamalarını duraklat.", gm_status_label: "Durum",
+    gm_enable: "Aç", gm_disable: "Kapat", gm_ram: "RAM", gm_battery: "Pil", gm_disk: "Disk",
+    gm_detected_apps: "Arka plan uygulamaları", gm_detected_hint: "Oyun Modu açıkken duraklatılacak uygulamaları seçin.",
+    gm_no_apps: "Ağır arka plan uygulaması bulunamadı.", gm_rules: "Performans kuralları",
+    gm_auto: "Oyun başlarken otomatik aç", gm_power: "Yüksek Performans güç planı", gm_sleep: "Uyku modunu engelle",
+    gm_surprise: "Beni Şaşırt!", gm_no_game: "Çalışan oyun yok", gm_playing: "Oynanıyor:",
+    launch_failed: "Başlatılamadı:", game_closed: "kapandı.", played_suffix: "oynandı", stores_word: "mağaza",
+    set_general: "Genel", set_appearance: "Görünüm", set_library: "Kütüphane", set_controller: "Kontrolcü", set_about: "Hakkında",
+    set_language: "Dil", set_language_hint: "Arayüz dili.",
+    hub_sub: "Emülatörler, Recomp Launcher, Depolama, Kayıt Eşitleme ve Moonlight / WoL.",
+    hub_emulators: "Emülatörler & Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "Depolama & Temizlik",
+    hub_savesync: "Kayıt Eşitleme", hub_streaming: "Akış & WoL",
+  },
+  ar: {
+    nav_home: "الرئيسية", nav_bigpicture: "الشاشة الكبيرة", nav_gaming: "وضع اللعب", nav_stores: "المتاجر",
+    nav_downloads: "التنزيلات", nav_hub: "مركز الألعاب", nav_add: "إضافة", nav_updates: "التحديثات",
+    nav_advanced: "متقدم", nav_settings: "الإعدادات", nav_screen: "الشاشة", nav_minimize: "تصغير", nav_quit: "خروج",
+    btn_add_game: "إضافة لعبة", btn_close: "إغلاق", btn_save: "حفظ", btn_rescan: "تحديث المتاجر",
+    tab_home: "الرئيسية", tab_all: "الكل", tab_installed: "المثبتة", tab_favorites: "المفضلة", tab_unplayed: "لم تُلعب",
+    all_stores: "كل المتاجر", search_ph: "ابحث عن لعبة…",
+    row_continue: "متابعة اللعب", row_favorites: "المفضلة", row_ready: "جاهزة للتثبيت", row_library: "مكتبتك", row_stores: "المتاجر",
+    state_installed: "مثبتة", state_not_installed: "غير مثبتة", state_cloud: "سحابي",
+    state_ready_play: "جاهزة للعب", state_ready_install: "جاهزة للتثبيت",
+    btn_play: "▶ العب", btn_install: "⬇ تثبيت", btn_cancel_dl: "✕ إلغاء", btn_downloading: "جاري التنزيل",
+    btn_fav: "☆ مفضلة", btn_favorited: "★ مفضلة", btn_game_settings: "إعدادات اللعبة", btn_open: "فتح",
+    stores_title: "المتاجر والحسابات", stores_intro: "سجّل الدخول مرة واحدة داخل التطبيق لتنزيل الألعاب وتشغيلها مباشرة.",
+    downloads_title: "التنزيلات", downloads_sub: "يتم تنزيل الألعاب وتثبيتها مباشرة داخل OmniPlay.",
+    manual_title: "إضافة لعبة يدوياً", manual_sub: "اختر ملف التشغيل أو اسحب اللعبة وأفلتها هنا.",
+    empty_title: "مكتبتك جاهزة", empty_sub: "اربط Steam أو Epic أو GOG أو Amazon أو itch.io أو أضف لعبة محلية.",
+    empty_cta: "ربط متجر أو إضافة لعبة",
+    foot_play: "العب", foot_back: "رجوع", foot_fav: "مفضلة", foot_opts: "إعدادات", foot_nav: "تنقّل بذراع التحكم أو الأسهم",
+    gm_title: "⚡ وضع اللعب", gm_sub: "تحسين الأداء وإيقاف التطبيقات الثقيلة في الخلفية مؤقتاً.", gm_status_label: "الحالة",
+    gm_enable: "تفعيل", gm_disable: "إيقاف", gm_ram: "الذاكرة", gm_battery: "البطارية", gm_disk: "القرص",
+    gm_detected_apps: "تطبيقات الخلفية النشطة", gm_detected_hint: "حدد التطبيقات لإيقافها مؤقتاً أثناء وضع اللعب.",
+    gm_no_apps: "لم يتم اكتشاف تطبيقات ثقيلة حالياً.", gm_rules: "قواعد الأداء",
+    gm_auto: "تفعيل تلقائي عند تشغيل لعبة", gm_power: "خطة الأداء العالي", gm_sleep: "منع السكون وقفل الشاشة",
+    gm_surprise: "فاجئني!", gm_no_game: "لا توجد لعبة قيد التشغيل", gm_playing: "قيد اللعب:",
+    launch_failed: "فشل تشغيل", game_closed: "تم الإغلاق.", played_suffix: "لعب", stores_word: "متاجر",
+    set_general: "عام", set_appearance: "المظهر", set_library: "المكتبة", set_controller: "وحدة التحكم", set_about: "حول",
+    set_language: "اللغة", set_language_hint: "لغة الواجهة.",
+    hub_sub: "المحاكيات، Recomp Launcher، التخزين، مزامنة الحفظ و Moonlight / WoL.",
+    hub_emulators: "المحاكيات و Switch 1", hub_recomp: "Recomp Launcher", hub_storage: "التخزين والتنظيف",
+    hub_savesync: "مزامنة الحفظ", hub_streaming: "البث و WoL",
   },
 };
+
+function t(key) {
+  const dict = I18N[settings?.language] || I18N.en;
+  return dict[key] || I18N.en[key] || key;
+}
 
 const DEMO_GAMES = [
   {
@@ -281,8 +658,12 @@ const ADVANCED_FEATURES = [
   ]],
 ];
 
+const _navLang = (navigator.language || "en").toLowerCase().slice(0, 2);
+const DEFAULT_LANG = I18N[_navLang] ? _navLang : "en";
+
 const SETTINGS_DEFAULTS = {
-  language: "en",
+  language: DEFAULT_LANG,
+  bigPicture: false,
   startFullscreen: true,
   confirmQuit: true,
   advancedDefault: false,
@@ -327,7 +708,7 @@ let detectedProtons = [];
 const activeDownloads = new Map(); // id -> { id, title, store, status, percent, eta, speed, message }
 const protonDbCache = new Map(); // appid -> { tier, total_reports }
 
-let section = "recent"; // recent | installed | favorites | all
+let section = "recent"; // recent | installed | favorites | all | unplayed
 let filter = "all";
 let searchText = "";
 let advanced = localStorage.getItem("omniplay-advanced") === "1";
@@ -344,12 +725,13 @@ const gameSettings = JSON.parse(localStorage.getItem("omniplay-game-settings") |
 const localPlay = JSON.parse(localStorage.getItem("omniplay-local-play") || "{}");
 
 let toastTimer = null;
-function toast(message) {
+function toast(message, isError = false) {
   const box = document.getElementById("toast");
   box.textContent = message;
+  box.classList.toggle("error", !!isError);
   box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { box.hidden = true; }, 7000);
+  toastTimer = setTimeout(() => { box.hidden = true; }, isError ? 13000 : 7000);
 }
 
 function escapeHtml(text) {
@@ -371,7 +753,7 @@ function formatPlaytime(mins) {
   if (!mins || mins <= 0) return "";
   if (mins < 60) return `${mins}m`;
   const h = (mins / 60).toFixed(mins >= 600 ? 0 : 1);
-  return `${h}h played`;
+  return `${h}h ${t("played_suffix")}`;
 }
 
 function formatBytes(bytes) {
@@ -387,11 +769,15 @@ function gameArt(game, kind = "card") {
 }
 
 function applyI18n() {
-  const dict = I18N[settings.language] || I18N.en;
+  const lang = settings.language || "en";
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.dataset.i18n;
-    if (dict[key]) el.textContent = dict[key];
+    el.textContent = t(key);
   });
+  const searchEl = document.getElementById("search");
+  if (searchEl) searchEl.placeholder = t("search_ph");
 }
 
 // ---- Library loading ------------------------------------------------
@@ -467,19 +853,19 @@ function homeRows() {
     .filter((g) => g.installed || recent.includes(g.id) || g.last_played)
     .sort(recentOrder)
     .slice(0, 14);
-  if (cont.length) rows.push({ id: "continue", title: "Continue playing", items: cont });
+  if (cont.length) rows.push({ id: "continue", title: t("row_continue"), items: cont });
 
   const favs = pool.filter((g) => favorites.has(g.id) || g.favorite);
-  if (favs.length) rows.push({ id: "favorites", title: "Favorites", items: favs });
+  if (favs.length) rows.push({ id: "favorites", title: t("row_favorites"), items: favs });
 
   const notInstalled = pool.filter((g) => !g.installed);
   if (notInstalled.length) {
-    rows.push({ id: "ready", title: "Ready to install", items: notInstalled.slice(0, 20) });
+    rows.push({ id: "ready", title: t("row_ready"), items: notInstalled.slice(0, 20) });
   }
 
   const allSorted = [...pool].sort((a, b) => a.title.localeCompare(b.title));
   if (allSorted.length && !cont.length) {
-    rows.push({ id: "library", title: "Your library", items: allSorted });
+    rows.push({ id: "library", title: t("row_library"), items: allSorted });
   }
 
   // Stores quick-access row
@@ -490,14 +876,10 @@ function homeRows() {
       id: `store-tile:${s.id}`,
       store: s.id,
       title: s.label,
-      subtitle: s.signed_in
-        ? `${s.games} game${s.games === 1 ? "" : "s"}`
-        : s.games > 0
-          ? `${s.games} installed`
-          : "Connect",
+      subtitle: `${s.games}`,
     }));
   if (storeCards.length && !searchText.trim()) {
-    rows.push({ id: "stores", title: "Stores", items: storeCards });
+    rows.push({ id: "stores", title: t("row_stores"), items: storeCards });
   }
   return rows;
 }
@@ -526,11 +908,11 @@ function focusedItem() {
 function renderSections() {
   const nav = document.getElementById("sections");
   const tabs = [
-    ["recent", "Home"],
-    ["all", `All (${games.length})`],
-    ["installed", `Installed (${games.filter((g) => g.installed).length})`],
-    ["favorites", "Favorites"],
-    ["unplayed", "Unplayed"],
+    ["recent", t("tab_home")],
+    ["all", `${t("tab_all")} (${games.length})`],
+    ["installed", `${t("tab_installed")} (${games.filter((g) => g.installed).length})`],
+    ["favorites", t("tab_favorites")],
+    ["unplayed", t("tab_unplayed")],
   ];
   nav.innerHTML = tabs
     .map(
@@ -557,7 +939,7 @@ function renderFilters() {
   if (nav.hidden) return;
   const counts = {};
   for (const g of games) counts[g.store] = (counts[g.store] || 0) + 1;
-  const entries = [["all", `All stores (${games.length})`]];
+  const entries = [["all", `${t("all_stores")} (${games.length})`]];
   for (const [id, count] of Object.entries(counts)) {
     entries.push([id, `${STORE_LABELS[id] || id} (${count})`]);
   }
@@ -611,10 +993,10 @@ function renderHero(item) {
   const dl = activeDownloads.get(item.id);
   if (dl && dl.status === "downloading") {
     statePill.hidden = false;
-    statePill.textContent = `Downloading ${Math.round(dl.percent || 0)}%`;
+    statePill.textContent = `${t("btn_downloading")} ${Math.round(dl.percent || 0)}%`;
   } else {
     statePill.hidden = false;
-    statePill.textContent = item.installed ? "Installed" : "Not installed";
+    statePill.textContent = item.installed ? t("state_installed") : t("state_not_installed");
   }
 
   const pdbPill = document.getElementById("hero-protondb-pill");
@@ -634,7 +1016,7 @@ function renderHero(item) {
   const sz = formatBytes(item.install_size);
   if (sz) metaParts.push(sz);
   document.getElementById("hero-meta").textContent =
-    metaParts.join("  •  ") || (item.installed ? "Ready to play" : "Ready to install");
+    metaParts.join("  •  ") || (item.installed ? t("state_ready_play") : t("state_ready_install"));
 
   const noteEl = document.getElementById("hero-note");
   if (item.note) {
@@ -654,14 +1036,15 @@ function renderHero(item) {
     if (dl.speed) parts.push(dl.speed);
     if (dl.eta) parts.push(`ETA ${dl.eta}`);
     document.getElementById("hero-dl-text").textContent = parts.join(" • ");
-    playBtn.textContent = "✕ Cancel download";
+    playBtn.textContent = t("btn_cancel_dl");
   } else {
     dlBar.hidden = true;
-    playBtn.textContent = item.installed ? "▶ Play" : "⬇ Install";
+    playBtn.textContent = item.installed ? t("btn_play") : t("btn_install");
   }
 
   const isFav = favorites.has(item.id) || item.favorite;
-  document.getElementById("hero-fav").textContent = isFav ? "★ Favorited" : "☆ Favorite";
+  document.getElementById("hero-fav").textContent = isFav ? t("btn_favorited") : t("btn_fav");
+  document.getElementById("hero-settings").textContent = t("btn_game_settings");
 }
 
 function cardHtml(item, focused, rowIdx, idx) {
@@ -676,7 +1059,7 @@ function cardHtml(item, focused, rowIdx, idx) {
           <h4 class="title">${escapeHtml(item.title)}</h4>
           <div class="card-foot">
             <span class="card-meta">${escapeHtml(item.subtitle)}</span>
-            <button type="button" class="play-button">Open</button>
+            <button type="button" class="play-button">${t("btn_open")}</button>
           </div>
         </div>
       </article>`;
@@ -687,13 +1070,13 @@ function cardHtml(item, focused, rowIdx, idx) {
   const stateLabel = isDl
     ? `${Math.round(dl.percent || 0)}%`
     : item.dupStores && item.dupStores.length > 1
-      ? `${item.dupStores.length} stores`
+      ? `${item.dupStores.length} ${t("stores_word")}`
       : item.installed
-        ? "Installed"
-        : "Cloud";
+        ? t("state_installed")
+        : t("state_cloud");
   const stateClass = isDl ? "downloading" : item.installed ? "installed" : "";
   const meta = formatPlaytime(item.playtime_minutes) || (item.developer || "");
-  const btnLabel = isDl ? "Downloading" : item.installed ? "▶ Play" : "⬇ Install";
+  const btnLabel = isDl ? t("btn_downloading") : item.installed ? t("btn_play") : t("btn_install");
   return `
     <article class="card ${focused ? "focused" : ""}" data-row="${rowIdx}" data-idx="${idx}" style="--card-tint:${tint}">
       <div class="card-art">
@@ -861,7 +1244,7 @@ function toggleFavorite() {
 
 // ---- Panels ---------------------------------------------------------
 
-const PANEL_IDS = ["stores", "downloads-panel", "quick-panel", "tools-panel", "settings", "updates", "advanced", "game-settings"];
+const PANEL_IDS = ["stores", "downloads-panel", "tools-panel", "settings", "updates", "advanced", "game-settings"];
 
 function openPanel() {
   for (const id of PANEL_IDS) {
@@ -876,6 +1259,7 @@ function closeAllPanels() {
     const el = document.getElementById(id);
     if (el) el.hidden = true;
   }
+  document.getElementById("quick-panel").hidden = true;
   document.getElementById("feature-panel").hidden = true;
   updateRailActive("guide-home");
 }
@@ -901,6 +1285,10 @@ function back() {
   }
   if (!document.getElementById("firstrun").hidden) {
     dismissFirstRun();
+    return;
+  }
+  if (!document.getElementById("quick-panel").hidden) {
+    document.getElementById("quick-panel").hidden = true;
     return;
   }
   if (openPanel()) {
@@ -1337,6 +1725,7 @@ function openFeature(label, state, detail, action) {
 function applySettings() {
   document.body.dataset.theme = settings.theme;
   document.body.dataset.tiles = settings.tileSize;
+  document.body.classList.toggle("big-picture", !!settings.bigPicture);
   document.body.classList.toggle("no-backdrop", !settings.backdrop);
   document.body.classList.toggle("no-anim", !settings.animations);
   document.getElementById("clock").hidden = !settings.showClock;
@@ -1716,7 +2105,11 @@ function bindSetting(id, key, parse = (el) => (el.type === "checkbox" ? el.check
   });
 }
 
-bindSetting("set-language", "language");
+bindSetting("set-language", "language", undefined, () => {
+  render();
+  updateGamingPill(gamingModeActive);
+  if (!document.getElementById("stores").hidden) renderStores();
+});
 bindSetting("set-start-fullscreen", "startFullscreen", undefined, async (value) => {
   if (invoke) {
     try { await invoke("window_set_fullscreen", { fullscreen: value }); } catch (e) { toast(String(e)); }
@@ -1969,6 +2362,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "f" || e.key === "F") { playUiSound("move"); toggleFavorite(); }
   else if (e.key === "s" || e.key === "S") { playUiSound("select"); openGameSettings(); }
   else if (e.key === "g" || e.key === "G") { playUiSound("select"); openQuickPanel(); }
+  else if (e.key === "F10") { e.preventDefault(); toggleBigPicture(); }
 });
 
 // ---- Subtle Console UI Sounds (Web Audio API) -----------------------
@@ -2164,48 +2558,110 @@ document.getElementById("art-browse-btn").addEventListener("click", async () => 
   }
 });
 
-// ---- Quick Console & Gaming Mode ------------------------------------
+// ---- Quick Console Slide-Over Drawer, Gaming Mode & Big Picture -----
 
 let gamingModeActive = false;
+
+function toggleBigPicture(force) {
+  const next = typeof force === "boolean" ? force : !settings.bigPicture;
+  settings.bigPicture = next;
+  saveSettings();
+  document.body.classList.toggle("big-picture", next);
+  if (invoke) {
+    invoke("window_set_fullscreen", { fullscreen: next }).catch(() => {});
+  }
+  playUiSound("select");
+}
+
+document.getElementById("bigpicture-toggle").addEventListener("click", () => toggleBigPicture());
+document.getElementById("guide-bigpicture").addEventListener("click", () => toggleBigPicture());
+document.getElementById("quick-bigpicture").addEventListener("click", () => {
+  document.getElementById("quick-panel").hidden = true;
+  toggleBigPicture();
+});
 
 function updateGamingPill(active) {
   gamingModeActive = !!active;
   const pill = document.getElementById("gaming-pill");
   if (pill) {
     pill.classList.toggle("on", gamingModeActive);
-    pill.textContent = gamingModeActive ? "⚡ Gaming ON" : "⚡ Gaming";
+    pill.textContent = gamingModeActive ? `⚡ ${t("nav_gaming")} ON` : `⚡ ${t("nav_gaming")}`;
   }
   const st = document.getElementById("tele-gm-state");
   const btn = document.getElementById("quick-gm-toggle");
   if (st) st.textContent = gamingModeActive ? "ACTIVE" : "OFF";
-  if (btn) btn.textContent = gamingModeActive ? "Disable Gaming Mode" : "Enable Gaming Mode";
+  if (btn) btn.textContent = gamingModeActive ? t("gm_disable") : t("gm_enable");
 }
 
 async function openQuickPanel() {
-  showOnlyPanel("quick-panel", "guide-quick");
-  await refreshQuickTelemetry();
+  const drawer = document.getElementById("quick-panel");
+  drawer.hidden = !drawer.hidden;
+  if (!drawer.hidden) {
+    await refreshQuickTelemetry();
+  }
 }
 
 async function refreshQuickTelemetry() {
+  const appsBox = document.getElementById("gm-detected-list");
+  const selectedApps = new Set(
+    (rustConfig?.gaming_mode?.background_apps_to_close || []).map((s) => s.toLowerCase())
+  );
   if (!invoke) {
-    document.getElementById("tele-battery").textContent = "86% (Charging)";
+    document.getElementById("tele-ram").textContent = "7.4 / 16 GB";
+    document.getElementById("tele-battery").textContent = "86% ⚡";
+    document.getElementById("tele-disk").textContent = "240 GB";
     document.getElementById("tele-power").textContent = "Power profile: balanced";
-    document.getElementById("tele-disk").textContent = "240 GB free";
+    document.getElementById("tele-running").textContent = t("gm_no_game");
+    appsBox.innerHTML = [
+      { process_name: "chrome", label: "Google Chrome", ram_mb: 1240 },
+      { process_name: "discord", label: "Discord", ram_mb: 340 },
+    ]
+      .map(
+        (a) => `<label class="bg-app-row"><span><input type="checkbox" class="bg-app-chk" value="${escapeHtml(a.process_name)}"> ${escapeHtml(a.label)}</span><span class="ram">${a.ram_mb} MB</span></label>`
+      )
+      .join("");
     return;
   }
   try {
     const status = await invoke("gaming_mode_status");
     updateGamingPill(status.gaming_mode_active);
+    document.getElementById("tele-ram").textContent =
+      status.ram_used_gb != null && status.ram_total_gb != null
+        ? `${status.ram_used_gb.toFixed(1)} / ${status.ram_total_gb.toFixed(0)} GB`
+        : "—";
     document.getElementById("tele-battery").textContent =
       status.battery_percent != null
         ? `${status.battery_percent}%${status.battery_charging ? " ⚡" : ""}`
-        : "AC / Desktop";
-    document.getElementById("tele-power").textContent = `Power profile: ${status.power_profile || status.os}`;
+        : "AC";
     document.getElementById("tele-disk").textContent =
-      status.free_disk_gb != null ? `${status.free_disk_gb.toFixed(0)} GB free` : "—";
+      status.free_disk_gb != null ? `${status.free_disk_gb.toFixed(0)} GB` : "—";
+    document.getElementById("tele-power").textContent = `Profil : ${status.power_profile || status.os}`;
     document.getElementById("tele-running").textContent = status.running_game
-      ? `Playing: ${status.running_game}`
-      : "No game running";
+      ? `${t("gm_playing")} ${status.running_game}`
+      : t("gm_no_game");
+    const bgApps = status.background_apps || [];
+    appsBox.innerHTML = bgApps.length
+      ? bgApps
+          .map(
+            (a) => `
+          <label class="bg-app-row">
+            <span><input type="checkbox" class="bg-app-chk" value="${escapeHtml(a.process_name)}" ${selectedApps.has(a.process_name.toLowerCase()) ? "checked" : ""}> ${escapeHtml(a.label)}</span>
+            <span class="ram">${a.ram_mb} MB</span>
+          </label>`
+          )
+          .join("")
+      : `<span class="setting-hint">${t("gm_no_apps")}</span>`;
+    appsBox.querySelectorAll(".bg-app-chk").forEach((chk) => {
+      chk.addEventListener("change", async () => {
+        if (!rustConfig) return;
+        const set = new Set(rustConfig.gaming_mode.background_apps_to_close || []);
+        if (chk.checked) set.add(chk.value);
+        else set.delete(chk.value);
+        rustConfig.gaming_mode.background_apps_to_close = [...set];
+        document.getElementById("gm-apps").value = rustConfig.gaming_mode.background_apps_to_close.join(", ");
+        await syncRustConfig();
+      });
+    });
   } catch { /* ignore */ }
   if (rustConfig?.gaming_mode) {
     document.getElementById("gm-auto").checked = !!rustConfig.gaming_mode.auto_on_launch;
@@ -2217,7 +2673,9 @@ async function refreshQuickTelemetry() {
 
 document.getElementById("guide-quick").addEventListener("click", openQuickPanel);
 document.getElementById("gaming-pill").addEventListener("click", openQuickPanel);
-document.getElementById("quick-close").addEventListener("click", () => { closeAllPanels(); render(); });
+document.getElementById("quick-close").addEventListener("click", () => {
+  document.getElementById("quick-panel").hidden = true;
+});
 
 document.getElementById("quick-gm-toggle").addEventListener("click", async () => {
   const next = !gamingModeActive;
@@ -2615,9 +3073,11 @@ if (listen) {
     updateGamingPill(!!event.payload);
   });
   listen("game-exited", async (event) => {
-    const { title, minutes } = event.payload || {};
-    if (title) {
-      toast(minutes > 0 ? `${title} closed (+${minutes}m recorded).` : `${title} closed.`);
+    const { title, minutes, error } = event.payload || {};
+    if (error) {
+      toast(`${t("launch_failed")} ${title || "game"}: ${error}`, true);
+    } else if (title) {
+      toast(minutes > 0 ? `${title} ${t("game_closed")} (+${minutes}m)` : `${title} ${t("game_closed")}`);
     }
     await loadLibrary(false);
   });

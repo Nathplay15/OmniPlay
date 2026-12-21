@@ -942,6 +942,9 @@ struct GameExitedEvent {
     id: String,
     title: String,
     minutes: u64,
+    /// Present when the game process exited with an error instead of
+    /// closing normally, so the UI surfaces the real cause.
+    error: Option<String>,
 }
 
 fn watch_game_child(
@@ -953,14 +956,44 @@ fn watch_game_child(
 ) {
     let started = Instant::now();
     std::thread::spawn(move || {
-        let _ = child.wait();
+        let mut stderr_buf = String::new();
+        if let Some(err) = child.stderr.take() {
+            let reader = BufReader::new(err);
+            for line in reader.lines().map_while(Result::ok) {
+                stderr_buf.push_str(&line);
+                stderr_buf.push('\n');
+            }
+        }
+        let status = child.wait();
         let elapsed_secs = started.elapsed().as_secs();
         let minutes = if elapsed_secs >= 30 {
             elapsed_secs.div_ceil(60)
         } else {
             0
         };
-        if minutes > 0 {
+        let failed = match &status {
+            Ok(s) => !s.success(),
+            Err(_) => true,
+        };
+        let error = if failed {
+            let detail = backends::last_error_line(&stderr_buf);
+            if detail == "unknown error" {
+                Some(format!(
+                    "Process exited with code {}",
+                    status
+                        .ok()
+                        .and_then(|s| s.code())
+                        .map(|c| c.to_string())
+                        .unwrap_or_else(|| "?".into())
+                ))
+            } else {
+                Some(detail)
+            }
+        } else {
+            None
+        };
+
+        if !failed && minutes > 0 {
             let mut pt = PlaytimeStore::load(omniplay_core::config_dir().join("playtime.json"));
             pt.record_session(&game_id, minutes, now_unix());
             let _ = pt.save();
@@ -983,6 +1016,7 @@ fn watch_game_child(
                 id: game_id,
                 title,
                 minutes,
+                error,
             },
         );
     });
@@ -1008,22 +1042,16 @@ fn launch_game(
         .join("prefixes")
         .join(game.id.replace(':', "-"));
 
+    // Always ensure the Proton/Wine prefix directory exists on Linux
+    // before spawning, otherwise Proton crashes immediately.
+    if cfg!(target_os = "linux") {
+        let _ = std::fs::create_dir_all(&compat_dir);
+    }
+
     // Record launch time immediately.
     let mut pt = PlaytimeStore::load(omniplay_core::config_dir().join("playtime.json"));
     pt.record_launch(&game.id, now_unix());
     let _ = pt.save();
-
-    // Auto-activate Gaming Mode if configured and not already active.
-    let mut auto_gm = false;
-    if cfg.gaming_mode.auto_on_launch {
-        if let Ok(mut gm) = state.gaming_mode.lock() {
-            if !gm.active {
-                gm.activate(&cfg.gaming_mode);
-                auto_gm = true;
-                let _ = app.emit("gaming-mode", true);
-            }
-        }
-    }
 
     if let Some(connector) = BackendConnector::for_store(game.store) {
         if connector.tool_path().is_some() {
@@ -1034,8 +1062,26 @@ fn launch_game(
                 &roots,
                 &builds,
             );
+            if matches!(compat, Compat::Wine { .. }) && backends::find_on_path("wine").is_none() {
+                return Err(
+                    "No Proton or Wine installation found on this Linux machine. Install GE-Proton in Settings → Proton first."
+                        .into(),
+                );
+            }
             if let Some(bcmd) = connector.launch_command(&game, &compat, &options) {
-                let child = bcmd.command().spawn().map_err(|e| {
+                let mut auto_gm = false;
+                if cfg.gaming_mode.auto_on_launch {
+                    if let Ok(mut gm) = state.gaming_mode.lock() {
+                        if !gm.active {
+                            gm.activate(&cfg.gaming_mode);
+                            auto_gm = true;
+                            let _ = app.emit("gaming-mode", true);
+                        }
+                    }
+                }
+                let mut proc = bcmd.command();
+                proc.stderr(Stdio::piped());
+                let child = proc.spawn().map_err(|e| {
                     format!("Could not start {} ({}): {e}", game.title, bcmd.display())
                 })?;
                 if let Ok(mut rg) = state.running_game.lock() {
@@ -1079,6 +1125,9 @@ fn launch_game(
     for (key, value) in &command.env {
         cmd.env(key, value);
     }
+    if !is_uri {
+        cmd.stderr(Stdio::piped());
+    }
     let child = cmd.spawn().map_err(|e| {
         format!(
             "Could not start {} ({} {}): {e}",
@@ -1088,6 +1137,16 @@ fn launch_game(
         )
     })?;
     if !is_uri {
+        let mut auto_gm = false;
+        if cfg.gaming_mode.auto_on_launch {
+            if let Ok(mut gm) = state.gaming_mode.lock() {
+                if !gm.active {
+                    gm.activate(&cfg.gaming_mode);
+                    auto_gm = true;
+                    let _ = app.emit("gaming-mode", true);
+                }
+            }
+        }
         if let Ok(mut rg) = state.running_game.lock() {
             *rg = Some(game.title.clone());
         }

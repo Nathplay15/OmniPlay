@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.0
+
+Major launch reliability fix, console-grade UI/UX overhaul, true Big Picture Mode, interactive Gaming Mode slide-over drawer, and 14-language localization:
+
+- **Fixed game launching & real error diagnostics**:
+  - Pass `--skip-version-check` to `legendary launch` so Epic Games titles no longer exit immediately on metadata/version mismatch.
+  - Auto-create Linux Proton prefix directories (`STEAM_COMPAT_DATA_PATH`) and set `STEAM_COMPAT_APP_ID=0` / `SteamAppId=0` before launching.
+  - Skip Wine/Proton wrapper for native Linux GOG installs, and validate `wine` availability before falling back on Linux.
+  - Capture `stderr` and exit status of launched games so any failure displays the exact error in a clear red toast instead of silently saying `"<game> closed."`.
+- **Console-grade UI/UX & true Big Picture Mode (`F10`)**:
+  - Decluttered top bar and left navigation rail — eliminated duplicate buttons.
+  - Dedicated **Big Picture Mode** (`🎮 Big Picture` / `F10`) hiding the desktop rail with a dramatic full-bleed Hero, larger console tiles, pulsing focus glow, and gamepad-first layout.
+  - Specular glass card polish, subtle row accent markers, and smooth transitions.
+- **Interactive Gaming Mode Slide-Over Drawer (`G` / Guide button)**:
+  - Slides smoothly over your library (Xbox / SteamOS Quick Access style) instead of hiding it.
+  - Live **RAM**, **Battery**, and **Disk** telemetry plus automatic detection of running background apps (Chrome, Discord, Firefox, Spotify, OneDrive, Teams, Epic/EA/Ubisoft launchers…) with live RAM usage and 1-click checkboxes to pause while gaming.
+- **14 Languages built in with OS auto-detection**:
+  - English, Français, Español, Deutsch, Italiano, Português, Nederlands, Polski, Русский, 日本語, 한국어, 简体中文, Türkçe, and العربية (with RTL layout support), switching live without restarting.
+
 ## 0.4.1
 
 - **Integrated Recomp Launcher**: scan folders or browse for static recompilation & native port executables (**Zelda64Recomp**, **StarFox64Recomp**, **MarioKart64Recomp**, **Goemon64Recomp**, **UnleashedRecomp**, **Ship of Harkinian**, **2Ship2Harkinian**, **OpenGOAL**, **SM64**, **Perfect Dark PC**, **OpenMW**, **DevilutionX**) with automatic identification and unified Big Screen library integration.

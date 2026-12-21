@@ -41,6 +41,15 @@ impl Default for GamingModeConfig {
     }
 }
 
+/// A running non-critical background app detected on the machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackgroundAppInfo {
+    pub process_name: String,
+    pub label: String,
+    pub ram_mb: u64,
+    pub running: bool,
+}
+
 /// Live system status shown in the Quick Console panel.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct SystemStatus {
@@ -51,6 +60,156 @@ pub struct SystemStatus {
     pub battery_charging: Option<bool>,
     pub power_profile: Option<String>,
     pub free_disk_gb: Option<f64>,
+    pub ram_used_gb: Option<f64>,
+    pub ram_total_gb: Option<f64>,
+    pub background_apps: Vec<BackgroundAppInfo>,
+}
+
+const KNOWN_BG_APPS: &[(&str, &str)] = &[
+    ("chrome", "Google Chrome"),
+    ("chromium", "Chromium"),
+    ("firefox", "Firefox"),
+    ("msedge", "Microsoft Edge"),
+    ("brave", "Brave Browser"),
+    ("discord", "Discord"),
+    ("spotify", "Spotify"),
+    ("onedrive", "OneDrive"),
+    ("teams", "Microsoft Teams"),
+    ("slack", "Slack"),
+    ("telegram", "Telegram"),
+    ("epicgameslauncher", "Epic Games Launcher"),
+    ("eadesktop", "EA app"),
+    ("upc", "Ubisoft Connect"),
+    ("battle.net", "Battle.net"),
+];
+
+#[cfg(target_os = "linux")]
+pub fn detect_running_background_apps() -> Vec<BackgroundAppInfo> {
+    let Ok(out) = std::process::Command::new("ps")
+        .args(["-eo", "comm=,rss="])
+        .output()
+    else {
+        return vec![];
+    };
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut ram_by_key: std::collections::HashMap<&'static str, (String, u64)> =
+        std::collections::HashMap::new();
+    for line in text.lines() {
+        let mut parts = line.split_whitespace();
+        let Some(comm) = parts.next() else { continue };
+        let kb: u64 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        let lower = comm.to_lowercase();
+        for &(key, _) in KNOWN_BG_APPS {
+            if lower.starts_with(key) {
+                let entry = ram_by_key
+                    .entry(key)
+                    .or_insert_with(|| (comm.to_string(), 0));
+                entry.1 = entry.1.saturating_add(kb);
+                break;
+            }
+        }
+    }
+    let mut list: Vec<BackgroundAppInfo> = KNOWN_BG_APPS
+        .iter()
+        .filter_map(|&(key, label)| {
+            let (proc_name, kb) = ram_by_key.get(key)?;
+            Some(BackgroundAppInfo {
+                process_name: proc_name.clone(),
+                label: label.to_string(),
+                ram_mb: kb / 1024,
+                running: true,
+            })
+        })
+        .collect();
+    list.sort_by_key(|a| std::cmp::Reverse(a.ram_mb));
+    list
+}
+
+#[cfg(target_os = "windows")]
+pub fn detect_running_background_apps() -> Vec<BackgroundAppInfo> {
+    let mut cmd = std::process::Command::new("tasklist");
+    cmd.args(["/FO", "CSV", "/NH"]);
+    crate::backends::hide_console(&mut cmd);
+    let Ok(out) = cmd.output() else {
+        return vec![];
+    };
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mut ram_by_key: std::collections::HashMap<&'static str, (String, u64)> =
+        std::collections::HashMap::new();
+    for line in text.lines() {
+        let cols: Vec<&str> = line.split("\",\"").collect();
+        if cols.len() < 5 {
+            continue;
+        }
+        let img = cols[0].trim_matches('"');
+        let mem_str: String = cols[4].chars().filter(|c| c.is_ascii_digit()).collect();
+        let kb: u64 = mem_str.parse().unwrap_or(0);
+        let lower = img.to_lowercase();
+        let stem = lower.strip_suffix(".exe").unwrap_or(&lower);
+        for &(key, _) in KNOWN_BG_APPS {
+            if stem == key || stem.starts_with(key) {
+                let entry = ram_by_key
+                    .entry(key)
+                    .or_insert_with(|| (img.to_string(), 0));
+                entry.1 = entry.1.saturating_add(kb);
+                break;
+            }
+        }
+    }
+    let mut list: Vec<BackgroundAppInfo> = KNOWN_BG_APPS
+        .iter()
+        .filter_map(|&(key, label)| {
+            let (proc_name, kb) = ram_by_key.get(key)?;
+            Some(BackgroundAppInfo {
+                process_name: proc_name.clone(),
+                label: label.to_string(),
+                ram_mb: kb / 1024,
+                running: true,
+            })
+        })
+        .collect();
+    list.sort_by_key(|a| std::cmp::Reverse(a.ram_mb));
+    list
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows")))]
+pub fn detect_running_background_apps() -> Vec<BackgroundAppInfo> {
+    vec![]
+}
+
+#[cfg(target_os = "linux")]
+fn detect_ram_gb() -> (Option<f64>, Option<f64>) {
+    let Ok(text) = std::fs::read_to_string("/proc/meminfo") else {
+        return (None, None);
+    };
+    let mut total_kb = None;
+    let mut avail_kb = None;
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("MemTotal:") {
+            total_kb = rest
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.parse::<u64>().ok());
+        } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+            avail_kb = rest
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.parse::<u64>().ok());
+        }
+    }
+    match (total_kb, avail_kb) {
+        (Some(t), Some(a)) if t > 0 => {
+            let used = t.saturating_sub(a) as f64 / (1024.0 * 1024.0);
+            let total = t as f64 / (1024.0 * 1024.0);
+            (Some(used), Some(total))
+        }
+        _ => (None, None),
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn detect_ram_gb() -> (Option<f64>, Option<f64>) {
+    (None, None)
 }
 
 /// Read battery percentage and charging state on Linux sysfs.
@@ -97,6 +256,8 @@ pub fn collect_system_status(
     let (battery_percent, battery_charging) = detect_battery();
     let power_profile = detect_power_profile();
     let free_disk_gb = free_space_gb(install_dir);
+    let (ram_used_gb, ram_total_gb) = detect_ram_gb();
+    let background_apps = detect_running_background_apps();
     SystemStatus {
         os: std::env::consts::OS.to_string(),
         gaming_mode_active,
@@ -105,6 +266,9 @@ pub fn collect_system_status(
         battery_charging,
         power_profile,
         free_disk_gb,
+        ram_used_gb,
+        ram_total_gb,
+        background_apps,
     }
 }
 

@@ -10,7 +10,7 @@
 <body>
 <div id="ambient" aria-hidden="true"></div>
 
-<!-- Left Big Screen navigation rail -->
+<!-- Left navigation rail (hidden in Big Picture mode) -->
 <nav id="guide" aria-label="Guide">
   <div class="guide-brand" aria-hidden="true">
     <span class="brand-ring"></span>
@@ -18,10 +18,6 @@
   <button id="guide-home" type="button" title="Home" class="active">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
     <span data-i18n="nav_home">Home</span>
-  </button>
-  <button id="guide-quick" type="button" title="Gaming Mode & Quick Panel (G)">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
-    <span data-i18n="nav_gaming">Gaming</span>
   </button>
   <button id="guide-stores" type="button" title="Stores & accounts">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16l1 5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3l1-5zm2 8v6h12v-6"/></svg>
@@ -32,7 +28,7 @@
     <span data-i18n="nav_downloads">Downloads</span>
     <em id="guide-dl-badge" class="rail-badge" hidden>0</em>
   </button>
-  <button id="guide-tools" type="button" title="Emulators, Storage, Saves & Streaming">
+  <button id="guide-tools" type="button" title="Emulators, Recomp, Storage, Saves & Streaming">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M7 11h4M9 9v4M15 10h.01M17 12h.01M8 21h8"/></svg>
     <span data-i18n="nav_hub">Console Hub</span>
   </button>
@@ -40,24 +36,32 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     <span data-i18n="nav_add">Add</span>
   </button>
-  <button id="guide-updates" type="button" title="Updates">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>
-    <span data-i18n="nav_updates">Updates</span>
-  </button>
-  <button id="guide-advanced" type="button" title="Advanced">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>
-    <span data-i18n="nav_advanced">Advanced</span>
-  </button>
   <div class="guide-spacer"></div>
+  <button id="guide-bigpicture" type="button" title="Big Picture Mode (F10)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 12h4m-2-2v4m5-3h.01M17 13h.01"/></svg>
+    <span data-i18n="nav_bigpicture">Big Picture</span>
+  </button>
+  <button id="guide-quick" type="button" title="Gaming Mode & Quick Overlay (G)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+    <span data-i18n="nav_gaming">Gaming</span>
+  </button>
   <button id="guide-settings" type="button" title="Settings">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
     <span data-i18n="nav_settings">Settings</span>
   </button>
-  <button id="guide-fullscreen" type="button" title="Fullscreen / windowed">
+  <button id="guide-updates" type="button" title="Updates" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>
+    <span data-i18n="nav_updates">Updates</span>
+  </button>
+  <button id="guide-advanced" type="button" title="Advanced" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>
+    <span data-i18n="nav_advanced">Advanced</span>
+  </button>
+  <button id="guide-fullscreen" type="button" title="Fullscreen / windowed" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
     <span data-i18n="nav_screen">Screen</span>
   </button>
-  <button id="guide-minimize" type="button" title="Minimize">
+  <button id="guide-minimize" type="button" title="Minimize" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
     <span data-i18n="nav_minimize">Minimize</span>
   </button>
@@ -67,7 +71,7 @@
   </button>
 </nav>
 
-<!-- Top bar -->
+<!-- Clean Top Bar (zero duplicate buttons) -->
 <header>
   <div class="header-left">
     <h1 class="wordmark"><span class="brand-dot" aria-hidden="true"></span>OmniPlay</h1>
@@ -78,16 +82,18 @@
       <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="search" type="search" placeholder="Search games…" aria-label="Search games">
     </div>
-    <button id="gaming-pill" type="button" class="hdr-btn gm-pill" title="Gaming Mode & Quick Console">⚡ Gaming</button>
+    <button id="bigpicture-toggle" type="button" class="hdr-btn bp-btn" title="Big Picture Mode (F10)">🎮 <span data-i18n="nav_bigpicture">Big Picture</span></button>
+    <button id="gaming-pill" type="button" class="hdr-btn gm-pill" title="Gaming Mode & Quick Overlay (G)">⚡ <span data-i18n="nav_gaming">Gaming</span></button>
     <button id="downloads-pill" type="button" hidden class="dl-pill">
       <span class="dl-dot" aria-hidden="true"></span>
       <span id="downloads-pill-text">Downloading…</span>
     </button>
-    <button id="stores-toggle" type="button" class="hdr-btn" data-i18n="nav_stores">Stores</button>
-    <button id="add-game-toggle" type="button" class="hdr-btn" data-i18n="btn_add_game">Add a game</button>
+    <!-- Kept for keyboard/accessibility & Big Picture quick jump -->
+    <button id="stores-toggle" type="button" class="hdr-btn bp-only" data-i18n="nav_stores">Stores</button>
+    <button id="add-game-toggle" type="button" class="hdr-btn" hidden data-i18n="btn_add_game">Add a game</button>
     <button id="updates-toggle" type="button" class="hdr-btn" hidden data-i18n="nav_updates">Updates</button>
-    <button id="mode-toggle" type="button" class="hdr-btn" data-i18n="nav_advanced">Advanced</button>
-    <button id="settings-toggle" type="button" class="hdr-btn" data-i18n="nav_settings">Settings</button>
+    <button id="mode-toggle" type="button" class="hdr-btn" hidden data-i18n="nav_advanced">Advanced</button>
+    <button id="settings-toggle" type="button" class="hdr-btn bp-only" data-i18n="nav_settings">Settings</button>
     <span id="clock" aria-hidden="true"></span>
     <div class="window-controls" role="group" aria-label="Window">
       <button id="win-minimize" type="button" title="Minimize" aria-label="Minimize">—</button>
@@ -166,25 +172,35 @@
   </div>
   <div class="settings-layout">
     <nav id="settings-nav" aria-label="Settings categories">
-      <button type="button" data-cat="general" class="active">General</button>
-      <button type="button" data-cat="appearance">Appearance</button>
-      <button type="button" data-cat="library">Library</button>
-      <button type="button" data-cat="downloads">Downloads</button>
-      <button type="button" data-cat="controller">Controller</button>
+      <button type="button" data-cat="general" class="active" data-i18n="set_general">General</button>
+      <button type="button" data-cat="appearance" data-i18n="set_appearance">Appearance</button>
+      <button type="button" data-cat="library" data-i18n="set_library">Library</button>
+      <button type="button" data-cat="downloads" data-i18n="nav_downloads">Downloads</button>
+      <button type="button" data-cat="controller" data-i18n="set_controller">Controller</button>
       <button type="button" data-cat="proton">Proton</button>
-      <button type="button" data-cat="updates">Updates</button>
-      <button type="button" data-cat="about">About</button>
+      <button type="button" data-cat="updates" data-i18n="nav_updates">Updates</button>
+      <button type="button" data-cat="about" data-i18n="set_about">About</button>
     </nav>
     <div class="settings-pages">
       <div class="settings-page" data-page="general">
-        <div class="setting-row"><label for="set-language">Language</label>
+        <div class="setting-row"><label for="set-language" data-i18n="set_language">Language</label>
           <select id="set-language">
-            <option value="en">English</option><option value="fr">Français</option>
-            <option value="es">Español</option><option value="de">Deutsch</option>
-            <option value="pt">Português</option><option value="it">Italiano</option>
+            <option value="en">English</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+            <option value="de">Deutsch</option>
+            <option value="it">Italiano</option>
+            <option value="pt">Português</option>
             <option value="nl">Nederlands</option>
+            <option value="pl">Polski</option>
+            <option value="ru">Русский</option>
+            <option value="ja">日本語</option>
+            <option value="ko">한국어</option>
+            <option value="zh">简体中文</option>
+            <option value="tr">Türkçe</option>
+            <option value="ar">العربية</option>
           </select>
-          <p class="setting-hint">Interface chrome language. Game titles stay as the stores name them.</p></div>
+          <p class="setting-hint" data-i18n="set_language_hint">Interface language. Game titles stay as the stores name them.</p></div>
         <div class="setting-row"><label><input id="set-autostart" type="checkbox"> Start OmniPlay when I sign in</label>
           <p class="setting-hint">Fullscreen Big Screen at sign-in, like a console.</p></div>
         <div class="setting-row"><label><input id="set-start-fullscreen" type="checkbox" checked> Start in fullscreen</label></div>
@@ -293,72 +309,73 @@
   </div>
 </section>
 
-<!-- Quick Console & Gaming Mode Panel -->
-<section id="quick-panel" class="panel" hidden aria-label="Gaming Mode and Quick Console">
-  <div class="panel-head">
+<!-- Slide-over Quick Console & Gaming Mode Drawer -->
+<aside id="quick-panel" class="drawer" hidden aria-label="Gaming Mode and Quick Console">
+  <div class="drawer-head">
     <div>
-      <h2>⚡ Gaming Mode &amp; Quick Console</h2>
-      <p class="panel-sub">Boost performance while playing and restore background services automatically when you exit.</p>
+      <h2 data-i18n="gm_title">⚡ Gaming Mode</h2>
+      <p class="panel-sub" data-i18n="gm_sub">Boost performance &amp; pause background bloat while playing.</p>
     </div>
-    <button id="quick-close" type="button" class="btn-ghost">Close</button>
+    <button id="quick-close" type="button" class="btn-ghost" data-i18n="btn_close">Close</button>
   </div>
-  <div class="telemetry-grid">
-    <div class="tele-card">
-      <span class="tele-label">Gaming Mode</span>
-      <strong id="tele-gm-state">OFF</strong>
-      <button id="quick-gm-toggle" type="button" class="btn-primary">Enable Gaming Mode</button>
-    </div>
-    <div class="tele-card">
-      <span class="tele-label">Battery &amp; Power</span>
-      <strong id="tele-battery">—</strong>
-      <span id="tele-power" class="setting-hint">Power profile: —</span>
-    </div>
-    <div class="tele-card">
-      <span class="tele-label">Free Storage</span>
-      <strong id="tele-disk">—</strong>
-      <span id="tele-running" class="setting-hint">No game running</span>
-    </div>
-    <div class="tele-card">
-      <span class="tele-label">Surprise Me!</span>
-      <strong>Pick a game</strong>
-      <div class="inline-actions">
-        <button id="quick-surprise" type="button" class="btn-primary">🎲 Random pick</button>
+
+  <div class="gm-hero-card">
+    <div class="gm-hero-row">
+      <div>
+        <span class="tele-label" data-i18n="gm_status_label">Status</span>
+        <strong id="tele-gm-state">OFF</strong>
       </div>
+      <button id="quick-gm-toggle" type="button" class="btn-play" data-i18n="gm_enable">Enable</button>
+    </div>
+    <div class="gm-meters">
+      <div><span class="tele-label" data-i18n="gm_ram">RAM</span><strong id="tele-ram">—</strong></div>
+      <div><span class="tele-label" data-i18n="gm_battery">Battery</span><strong id="tele-battery">—</strong></div>
+      <div><span class="tele-label" data-i18n="gm_disk">Disk</span><strong id="tele-disk">—</strong></div>
+    </div>
+    <p id="tele-power" class="setting-hint"></p>
+    <p id="tele-running" class="setting-hint"></p>
+  </div>
+
+  <div class="drawer-section">
+    <h3 data-i18n="gm_detected_apps">Running background apps</h3>
+    <p class="setting-hint" data-i18n="gm_detected_hint">Check apps you want OmniPlay to pause automatically while Gaming Mode is active.</p>
+    <div id="gm-detected-list" class="bg-apps-list"></div>
+  </div>
+
+  <div class="drawer-section">
+    <h3 data-i18n="gm_rules">Performance rules</h3>
+    <div class="drawer-toggles">
+      <label><input id="gm-auto" type="checkbox" checked> <span data-i18n="gm_auto">Auto-enable when launching a game</span></label>
+      <label><input id="gm-power" type="checkbox" checked> <span data-i18n="gm_power">High Performance power plan</span></label>
+      <label><input id="gm-sleep" type="checkbox" checked> <span data-i18n="gm_sleep">Prevent sleep &amp; screen lock</span></label>
+    </div>
+    <div class="inline-field" style="margin-top:8px">
+      <input id="gm-apps" type="text" placeholder="Extra processes (optional)">
+      <button id="gm-save" type="button" class="btn-primary" data-i18n="btn_save">Save</button>
     </div>
   </div>
-  <div class="panel-card">
-    <h3>Gaming Mode rules</h3>
-    <div class="gs-toggles">
-      <label><input id="gm-auto" type="checkbox" checked> Auto-enable when launching a game</label>
-      <label><input id="gm-power" type="checkbox" checked> Switch to High Performance power plan</label>
-      <label><input id="gm-sleep" type="checkbox" checked> Prevent sleep &amp; screen lock</label>
-    </div>
-    <div class="setting-row">
-      <label for="gm-apps">Background apps to pause while gaming (comma-separated, opt-in)</label>
-      <div class="inline-field">
-        <input id="gm-apps" type="text" placeholder="e.g. OneDrive.exe, Teams.exe, Discord.exe">
-        <button id="gm-save" type="button" class="btn-primary">Save rules</button>
-      </div>
-      <p class="setting-hint">Never touches OS critical services. Power plan &amp; sleep inhibition restore automatically when your game exits.</p>
-    </div>
+
+  <div class="drawer-section drawer-quick-actions">
+    <button id="quick-bigpicture" type="button" class="btn-glass">🎮 <span data-i18n="nav_bigpicture">Big Picture</span></button>
+    <button id="quick-surprise" type="button" class="btn-primary">🎲 <span data-i18n="gm_surprise">Surprise Me!</span></button>
   </div>
-</section>
+</aside>
 
 <!-- Console Hub: Emulators, Storage, Save Sync, Streaming -->
 <section id="tools-panel" class="panel" hidden aria-label="Console Hub">
   <div class="panel-head">
     <div>
-      <h2>Console Hub</h2>
-      <p class="panel-sub">Emulators, Storage cleanup, Universal Save Sync, and Moonlight / Wake-on-LAN streaming.</p>
+      <h2 data-i18n="nav_hub">Console Hub</h2>
+      <p class="panel-sub" data-i18n="hub_sub">Emulators, Recomp Launcher, Storage cleanup, Universal Save Sync, and Moonlight / Wake-on-LAN.</p>
     </div>
-    <button id="tools-close" type="button" class="btn-ghost">Close</button>
+    <button id="tools-close" type="button" class="btn-ghost" data-i18n="btn_close">Close</button>
   </div>
   <div class="hub-tabs" role="tablist">
-    <button type="button" class="hdr-btn active" data-hub="emulators">Emulators &amp; Switch 1</button>
-    <button type="button" class="hdr-btn" data-hub="recomp">Recomp Launcher</button>
-    <button type="button" class="hdr-btn" data-hub="storage">Storage &amp; Cleanup</button>
-    <button type="button" class="hdr-btn" data-hub="savesync">Save Sync</button>
-    <button type="button" class="hdr-btn" data-hub="streaming">Streaming &amp; WoL</button>
+    <button type="button" class="hdr-btn active" data-hub="emulators" data-i18n="hub_emulators">Emulators &amp; Switch 1</button>
+    <button type="button" class="hdr-btn" data-hub="recomp" data-i18n="hub_recomp">Recomp Launcher</button>
+    <button type="button" class="hdr-btn" data-hub="storage" data-i18n="hub_storage">Storage &amp; Cleanup</button>
+    <button type="button" class="hdr-btn" data-hub="savesync" data-i18n="hub_savesync">Save Sync</button>
+    <button type="button" class="hdr-btn" data-hub="streaming" data-i18n="hub_streaming">Streaming &amp; WoL</button>
   </div>
 
   <div class="hub-page" data-hub-page="emulators">
@@ -709,7 +726,7 @@
   <span><kbd class="xb xb-x">X</kbd> <em data-i18n="foot_fav">Favorite</em></span>
   <span><kbd class="xb xb-y">Y</kbd> <em data-i18n="foot_opts">Game settings</em></span>
   <span class="foot-hint" data-i18n="foot_nav">Navigate with D-pad, left stick or arrow keys</span>
-  <span><kbd>Esc</kbd> Back / Quit</span>
+  <span><kbd>Esc</kbd> <em data-i18n="foot_back">Back</em> / <em data-i18n="nav_quit">Quit</em></span>
 </footer>
 
 <div id="firstrun" hidden role="dialog" aria-label="Welcome">

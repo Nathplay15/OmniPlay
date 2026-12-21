@@ -203,6 +203,8 @@ impl Compat {
                             .map(|p| p.display().to_string())
                             .unwrap_or_default(),
                     ),
+                    ("STEAM_COMPAT_APP_ID".to_string(), "0".to_string()),
+                    ("SteamAppId".to_string(), "0".to_string()),
                 ];
                 (
                     vec![
@@ -598,13 +600,23 @@ impl BackendConnector {
         options: &crate::config::GameOptions,
     ) -> Option<BackendCommand> {
         let store_id = game.store_id.as_deref()?;
+        let is_native_gog = self.store == Store::Gog
+            && game
+                .install_dir
+                .as_deref()
+                .is_some_and(|d| game_platform_for_gog(d) == "linux");
+        let effective_compat = if is_native_gog { &Compat::None } else { compat };
         let mut wrapper = options.wrappers();
-        let (compat_wrapper, compat_env) = compat.wrapper_and_env(&game.id);
+        let (compat_wrapper, compat_env) = effective_compat.wrapper_and_env(&game.id);
         wrapper.extend(compat_wrapper);
         let mut args: Vec<String> = Vec::new();
         match self.store {
             Store::Epic => {
-                args.extend(["launch".into(), store_id.into()]);
+                args.extend([
+                    "launch".into(),
+                    store_id.into(),
+                    "--skip-version-check".into(),
+                ]);
                 if options.offline {
                     args.push("--offline".into());
                 }
@@ -622,14 +634,14 @@ impl BackendConnector {
             }
             _ => return None,
         }
-        if let Compat::Wine { prefix } = compat {
+        if let Compat::Wine { prefix } = effective_compat {
             args.extend([
                 "--wine".into(),
                 "wine".into(),
                 "--wine-prefix".into(),
                 prefix.display().to_string(),
             ]);
-        } else if matches!(compat, Compat::Umu { .. } | Compat::Proton { .. }) {
+        } else if matches!(effective_compat, Compat::Umu { .. } | Compat::Proton { .. }) {
             args.push("--no-wine".into());
         }
         if !wrapper.is_empty() {
