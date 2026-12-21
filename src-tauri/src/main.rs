@@ -8,11 +8,11 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use omniplay_core::model::Library;
-use omniplay_core::updates::{Channel, Decision};
 use omniplay_core::manual::{ManualEntry, ManualStore};
+use omniplay_core::model::Library;
 use omniplay_core::stores::StoreStatus;
-use omniplay_core::{launch, proton, scan_all, steam, stores, updates};
+use omniplay_core::updates::{Channel, Decision};
+use omniplay_core::{backend_install, launch, proton, scan_all, steam, stores, updates};
 use serde::Serialize;
 use tauri::Emitter;
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
@@ -87,7 +87,7 @@ fn add_manual_game(title: String, executable: String, profile: String) -> Result
 #[tauri::command]
 fn store_connect(store: String) -> Result<String, String> {
     let command = stores::backend_login_command(&store).ok_or_else(|| {
-        "This store has no backend sign-in here; use Rescan, or install its backend tool first (see the store card)."
+        "This store has no backend sign-in here; use Rescan, or press Install & connect on its store card."
             .to_string()
     })?;
     let display = command.display();
@@ -100,6 +100,119 @@ fn store_connect(store: String) -> Result<String, String> {
             "Could not open a terminal ({e}). Run this yourself, then press Rescan: {display}"
         )),
     }
+}
+
+/// GOG sign-in with the authorization code pasted into OmniPlay:
+/// runs gogdl auth directly, no terminal needed.
+#[tauri::command]
+async fn store_connect_code(store: String, code: String) -> Result<String, String> {
+    let code = code.trim().to_string();
+    if code.is_empty() {
+        return Err("Paste the authorization code from the GOG sign-in page first.".to_string());
+    }
+    let command = stores::backend_login_command_with_code(&store, &code).ok_or_else(|| {
+        "Install the store engine first (Install & connect), then paste the code.".to_string()
+    })?;
+    tauri::async_runtime::spawn_blocking(move || command.run().map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok("Signed in. Press Rescan to load your library.".to_string())
+}
+
+/// Install a game from OmniPlay itself: backend stores download
+/// through their engine in a terminal (progress visible there);
+/// Steam installs through its own handler. No official client
+/// window is opened for Epic/GOG/Amazon.
+#[tauri::command]
+fn install_game(id: String) -> Result<String, String> {
+    let (library, _errors) = scan_all();
+    let game = library
+        .games
+        .iter()
+        .find(|g| g.id == id)
+        .ok_or_else(|| format!("unknown game: {id}"))?;
+    let store_id = game
+        .store_id
+        .clone()
+        .ok_or_else(|| format!("{} has no store id to install from", game.title))?;
+    match game.store {
+        omniplay_core::model::Store::Steam => {
+            let uri = format!("steam://install/{store_id}");
+            let command = launch::uri_command_for(&uri, std::env::consts::OS);
+            std::process::Command::new(&command.program)
+                .args(&command.args)
+                .spawn()
+                .map_err(|e| format!("Could not ask Steam to install {}: {e}", game.title))?;
+            Ok(format!("Steam is installing {}…", game.title))
+        }
+        omniplay_core::model::Store::Epic
+        | omniplay_core::model::Store::Gog
+        | omniplay_core::model::Store::Amazon => {
+            let command =
+                stores::backend_install_command(game.store, &store_id).ok_or_else(|| {
+                    "Install the store engine first (Stores → Install & connect).".to_string()
+                })?;
+            let display = command.display();
+            spawn_in_terminal(&command.program, &command.args).map_err(|e| {
+                format!("Could not open a terminal ({e}). Run this yourself: {display}")
+            })?;
+            Ok(format!(
+                "Installing {} through its engine — progress in the terminal, then Rescan.",
+                game.title
+            ))
+        }
+        _ => Err(format!(
+            "{} installs through its official app; OmniPlay launches it once installed.",
+            game.title
+        )),
+    }
+}
+
+#[derive(Serialize, Clone)]
+struct BackendProgress {
+    store: String,
+    downloaded: u64,
+    total: u64,
+}
+
+/// Download the store's backend engine (Legendary/gogdl/Nile)
+/// from its official upstream release into OmniPlay's data
+/// folder, checksum-verified. Progress is emitted as
+/// "backend-progress" events; the UI then opens sign-in.
+#[tauri::command]
+async fn install_backend(app: tauri::AppHandle, store: String) -> Result<String, String> {
+    let spec = backend_install::spec_for_id(&store)
+        .ok_or_else(|| format!("{store} has no downloadable backend engine"))?;
+    let store_id = store.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        let mut last_percent = u64::MAX;
+        backend_install::install_backend(spec.store, &mut |downloaded, total| {
+            let percent = if total > 0 {
+                downloaded * 100 / total
+            } else {
+                0
+            };
+            if percent != last_percent {
+                last_percent = percent;
+                let _ = app.emit(
+                    "backend-progress",
+                    BackendProgress {
+                        store: store_id.clone(),
+                        downloaded,
+                        total,
+                    },
+                );
+            }
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    Ok(format!(
+        "{} engine installed ({}). Opening sign-in…",
+        spec.tool,
+        path.display()
+    ))
 }
 
 fn spawn_in_terminal(program: &str, args: &[String]) -> Result<(), String> {
@@ -303,6 +416,9 @@ fn main() {
             scan_library,
             scan_report,
             store_connect,
+            install_backend,
+            store_connect_code,
+            install_game,
             add_manual_game,
             proton_builds,
             launch_game,

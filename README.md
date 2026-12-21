@@ -34,9 +34,12 @@ Written in Rust with a Tauri shell: native and light, no Electron.
 - **itch.io** — local scan of the official app (installed games,
   playtime, covers), direct launch, and the owned library through
   the itch.io API with your own key.
-- **Epic, GOG, Amazon** — through the same free backend tools Heroic
-  uses (Legendary, gogdl, Nile), run as separate processes and
-  credited. Login, library, install and launch commands are wired; sign in once per store.
+- **Epic, GOG, Amazon** — through the same free backend engines
+  Heroic uses (Legendary, gogdl, Nile), run as separate processes
+  and credited. **Nothing to install by hand**: "Install & connect"
+  in Stores downloads the official upstream binary for your OS
+  into OmniPlay's own folder, verifies its SHA-256, then opens
+  sign-in. Login, library, install and launch are wired.
 - **EA, Ubisoft, Xbox, Battle.net** — honest detect-only mode: these
   stores expose no usable public library API, so OmniPlay detects
   installed games and hands off to the official clients.
@@ -98,7 +101,7 @@ separate processes, but choosing the same license keeps the whole
 stack consistent, creditable and forkable in both directions.
 
 Credits: [Heroic Games Launcher](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher)
-for proving the model, [Legendary](https://github.com/derrod/legendary),
+for proving the model, [Legendary](https://github.com/legendary-gl/legendary),
 [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl),
 [Nile](https://github.com/imLinguin/nile),
 [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher)

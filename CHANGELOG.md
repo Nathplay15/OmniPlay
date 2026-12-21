@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.2.2
+
+Backend engines are integrated, not a manual chore:
+
+- **Install & connect** in Stores for Epic, GOG and Amazon:
+  OmniPlay downloads the official Legendary / gogdl / Nile
+  release binary for your OS and architecture from upstream
+  GitHub, verifies the published SHA-256 checksum, stores it in
+  its own data folder, shows download progress, then opens
+  sign-in — one click, nothing to put on your PATH.
+- The managed engine takes priority over a system install;
+  system copies still work as fallback. Game launches use the
+  resolved engine path.
+- CLI equivalent: `omniplay backend <epic|gog|amazon>
+  install-engine`.
+- Legendary upstream moved to `legendary-gl/legendary`; links
+  updated. All three engines are GPL-3.0 and credited.
+- **One launcher, no base launchers**: games install from
+  OmniPlay itself (Epic/GOG/Amazon through their engines, Steam
+  through its handler) and launch without opening the official
+  clients where the engine allows it. GOG sign-in accepts the
+  authorization code pasted inside OmniPlay.
+- **Big Screen redesign**: hero for the focused game with its
+  blurred cover as backdrop, glass surfaces, store colors and
+  badges, elegant gamepad focus, short store cards with folded
+  details — no more walls of text. Simple mode stays clean.
+  Xbox-inspired home (layout only, no Microsoft assets): dynamic
+  fullscreen backdrop from the focused game, horizontal tile rows
+  (Continue, Recent, Favorites, All games, Stores), enlarged
+  focused tile, minimal top bar with clock, side guide rail, and
+  colored Xbox pad buttons in the footer.
+
 ## 0.2.1
 
 Fixes from the first real install (Steam library shown, games did

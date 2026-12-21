@@ -25,7 +25,7 @@ pub struct StoreStatus {
     pub backend_tool: Option<String>,
     /// Where to get the backend tool, when missing.
     pub backend_url: Option<String>,
-    /// What Connect does: "rescan" | "backend-login" | "add-manual" | "none"
+    /// What Connect does: "rescan" | "backend-login" | "install-backend" | "add-manual" | "none"
     pub action: String,
     /// Scan error for this store, when the last scan reported one.
     pub error: Option<String>,
@@ -111,9 +111,9 @@ fn status_for(store: Store, library: &Library, errors: &[(Store, String)]) -> St
             status.backend_url = Some(backend.upstream.to_string());
             if backend.tool_path().is_none() {
                 status.state = "backend-missing".to_string();
-                status.action = "none".to_string();
+                status.action = "install-backend".to_string();
                 status.detail = format!(
-                    "Needs the free {} tool (the same backend Heroic uses). Install it from {}, put it on your PATH, then rescan.",
+                    "One click: OmniPlay downloads the free {} engine (the same backend Heroic uses, from {}) into its own folder, verifies it, then opens sign-in. Nothing to install by hand.",
                     backend.tool, backend.upstream
                 );
             } else {
@@ -168,6 +168,39 @@ pub fn backend_login_command(store_id: &str) -> Option<crate::backends::BackendC
     };
     backend.tool_path()?;
     Some(backend.login_command(None))
+}
+
+/// Backend login with an authorization code (GOG's flow: the user
+/// signs in in the browser, pastes the code back into OmniPlay).
+pub fn backend_login_command_with_code(
+    store_id: &str,
+    code: &str,
+) -> Option<crate::backends::BackendCommand> {
+    let backend = match store_id {
+        "epic" => BackendConnector::epic(),
+        "gog" => BackendConnector::gog(),
+        "amazon" => BackendConnector::amazon(),
+        _ => return None,
+    };
+    backend.tool_path()?;
+    Some(backend.login_command(Some(code)))
+}
+
+/// Install command for a not-yet-installed backend game, so games
+/// install from OmniPlay without opening the official client.
+pub fn backend_install_command(
+    store: Store,
+    store_id: &str,
+) -> Option<crate::backends::BackendCommand> {
+    let backend = match store {
+        Store::Epic => BackendConnector::epic(),
+        Store::Gog => BackendConnector::gog(),
+        Store::Amazon => BackendConnector::amazon(),
+        _ => return None,
+    };
+    backend.tool_path()?;
+    let dir = crate::config_dir().join("games").join(store_id);
+    Some(backend.install_command(store_id, Some(&dir)))
 }
 
 #[cfg(test)]

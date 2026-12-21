@@ -2220,7 +2220,7 @@ dependencies = [
 
 [[package]]
 name = "omniplay"
-version = "0.1.0"
+version = "0.2.1"
 dependencies = [
  "omniplay-core",
  "serde",
@@ -2233,7 +2233,7 @@ dependencies = [
 
 [[package]]
 name = "omniplay-core"
-version = "0.1.0"
+version = "0.2.1"
 dependencies = [
  "flate2",
  "rusqlite",

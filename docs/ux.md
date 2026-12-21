@@ -44,3 +44,21 @@ Guardrails in `tests/test_ui_qa.py`, run with
 
 Real-device validation (Ally, TV overscan, 4K) remains on the
 hardware checklist; the static QA catches regressions early.
+
+## Big Screen redesign (0.2.2)
+
+The focused game gets a hero: its cover blurred as backdrop, big
+title, store chip in the store's color, Play/Install, Favorite and
+Settings actions. The grid below uses glass cards with store
+badges; focus scales with a white ring and accent glow. Stores are
+short colored cards (monogram, state, game count, one button) with
+details folded away. One launcher: engines install themselves,
+games install and launch from OmniPlay, official clients stay
+closed where the backend allows it.
+
+Home layout follows the Xbox dashboard pattern Nathan picked as
+the best launcher interface: dynamic fullscreen backdrop of the
+focused game, horizontal rows (Continue, Recent, Favorites, All
+games, Stores), enlarged focused tile, minimal top bar, side
+guide, colored A/B/X/Y footer hints. Layout inspiration only; no
+Microsoft assets, names or artwork.

@@ -105,3 +105,30 @@ if failures:
         print(" -", failure)
     sys.exit(1)
 print("UI QA checks passed.")
+
+# Backend engines install themselves: one-click Install & connect
+# with progress, never "install it by hand" instructions.
+check("install-backend" in js and "Install & connect" in js,
+      "one-click backend install missing from Stores")
+check("install_backend" in js and "backend-progress" in js,
+      "backend download progress not wired")
+check("Rescan after installing" not in js,
+      "manual backend install wording is back")
+
+# Big Screen redesign: hero, store colors, collapsed details,
+# install-from-OmniPlay, no wall of text in store cards.
+check('id="hero"' in html and "hero-bg" in html, "hero section missing")
+check("blur(28px)" in css, "hero blurred cover backdrop missing")
+check("renderHero" in js and "hero-play" in js, "hero not wired")
+check("STORE_COLORS" in js and "store-badge" in js, "store colors/badges missing")
+check("<details>" in js and "store-logo" in js, "store cards not short/collapsed")
+check("install_game" in js, "install from OmniPlay not wired")
+check("store_connect_code" in js, "in-app GOG code sign-in missing")
+
+# Xbox-inspired home: dynamic backdrop, tile rows, guide, pad buttons.
+check('id="ambient"' in html and 'id="guide"' in html, "ambient/guide missing")
+check("homeRows" in js and "tile-row" in js and "row-strip" in css, "tile rows missing")
+check("Continue" in js and "Favorites" in js and "Stores" in js, "home rows incomplete")
+check("xb-a" in html and "xb-b" in html and "xb-x" in html and "xb-y" in html,
+      "Xbox pad footer buttons missing")
+check("scroll-snap" in css, "row scroll snap missing")

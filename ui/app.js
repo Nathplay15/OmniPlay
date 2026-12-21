@@ -21,10 +21,19 @@ const DEMO_GAMES = [
 
 const DEMO_STORES = [
   { id: "steam", label: "Steam", integration: "full", state: "ready", detail: "Demo data in the browser; the installed app detects your real stores.", games: 1, action: "rescan" },
-  { id: "epic", label: "Epic Games", integration: "full", state: "backend-missing", detail: "Needs the free legendary tool.", games: 1, backend_tool: "legendary", backend_url: "https://github.com/derrod/legendary", action: "none" },
+  { id: "epic", label: "Epic Games", integration: "full", state: "backend-missing", detail: "Needs the free legendary tool.", games: 1, backend_tool: "legendary", backend_url: "https://github.com/legendary-gl/legendary", action: "install-backend" },
   { id: "manual", label: "Manual", integration: "full", state: "manual", detail: "Add any executable yourself.", games: 1, action: "add-manual" },
 ];
 
+const STORE_COLORS = {
+  steam: "#1b78c0", epic: "#2f2f2f", gog: "#86328a", amazon: "#ff9900",
+  itch: "#fa5c5c", ea: "#ff4747", ubisoft: "#0070ff", xbox: "#107c10",
+  battlenet: "#00aeff", manual: "#7c5cff",
+};
+const STORE_MONOGRAMS = {
+  steam: "S", epic: "E", gog: "G", amazon: "a", itch: "i",
+  ea: "EA", ubisoft: "U", xbox: "X", battlenet: "B", manual: "+",
+};
 const STORE_LABELS = {
   steam: "Steam", epic: "Epic Games", gog: "GOG", amazon: "Amazon",
   itch: "itch.io", ea: "EA app", ubisoft: "Ubisoft", xbox: "Xbox",
@@ -42,7 +51,8 @@ const FEATURE_GROUPS = [
     ["Add a game manually", "manual", "working", "Any executable: DRM-free, emulators, recompiled titles, with launch profiles.", "add"],
     ["Steam library", "steam", "working", "Installed games detected locally; Play hands off to Steam via its URI handler."],
     ["Steam owned games", "steam_owned", "logic", "Owned-but-not-installed import needs your Steam Web API key + SteamID (environment variables for now)."],
-    ["Epic / GOG / Amazon backends", "backends", "working", "Legendary, gogdl and Nile wiring: sign-in, library, install, launch. Connect from the Stores screen.", "stores"],
+    ["Backend engine installer", "backend_install", "working", "Downloads official Legendary/gogdl/Nile binaries into OmniPlay, SHA-256 verified. One click in Stores.", "stores"],
+    ["Epic / GOG / Amazon backends", "backends", "working", "Legendary, gogdl and Nile engines are downloaded automatically by OmniPlay (official upstream, checksum-verified): Install & connect in Stores, then sign-in, library, install, launch.", "stores"],
     ["itch.io library", "itch", "working", "Installed games read from the official app; owned library with your API key."],
     ["Detect-only stores", "detect", "working", "EA, Ubisoft, Xbox, Battle.net: installed games detected, official client hand-off."],
     ["Cover art search", "metadata", "logic", "SteamGridDB with your key, IGDB parsing; Steam covers are automatic."],
@@ -127,6 +137,7 @@ let filter = "all";
 let searchText = "";
 let advanced = localStorage.getItem("omniplay-advanced") === "1";
 let focusIndex = 0;
+let focusRow = 0;
 const favorites = new Set(JSON.parse(localStorage.getItem("omniplay-favorites") || "[]"));
 const recent = JSON.parse(localStorage.getItem("omniplay-recent") || "[]");
 
@@ -157,22 +168,50 @@ async function loadLibrary() {
   storeStatuses = DEMO_STORES;
 }
 
-function visibleGames() {
-  let list = games;
-  if (section === "favorites") list = list.filter((g) => favorites.has(g.id) || g.favorite);
-  if (section === "recent") {
+function searched(list) {
+  if (!searchText) return list;
+  const needle = searchText.toLowerCase();
+  return list.filter((g) => g.title.toLowerCase().includes(needle));
+}
+
+// Xbox-style home: horizontal tile rows over a dynamic backdrop.
+// Continue / Recent / Favorites / All games / Stores.
+function homeRows() {
+  if (searchText) {
+    return [{ id: "search", label: "Results", items: searched(games).map((game) => ({ game })) }];
+  }
+  const byId = new Map(games.map((g) => [g.id, g]));
+  const continueGames = recent.map((id) => byId.get(id)).filter(Boolean);
+  const recentGames = [...games].sort((a, b) => {
     const rank = (g) => {
       const i = recent.indexOf(g.id);
       return i === -1 ? Number.MAX_SAFE_INTEGER : i;
     };
-    list = [...list].sort((a, b) => rank(a) - rank(b));
+    return rank(a) - rank(b);
+  });
+  const favoriteGames = games.filter((g) => favorites.has(g.id) || g.favorite);
+  let allGames = games;
+  if (advanced && filter !== "all") allGames = allGames.filter((g) => g.store === filter);
+  const rows = [];
+  if (continueGames.length) rows.push({ id: "continue", label: "Continue", items: continueGames.map((game) => ({ game })) });
+  rows.push({ id: "recent", label: "Recent", items: recentGames.map((game) => ({ game })) });
+  if (favoriteGames.length) rows.push({ id: "favorites", label: "Favorites", items: favoriteGames.map((game) => ({ game })) });
+  rows.push({ id: "all", label: "All games", items: allGames.map((game) => ({ game })) });
+  if (storeStatuses.length) {
+    rows.push({ id: "stores", label: "Stores", items: storeStatuses.map((store) => ({ store })) });
   }
-  if (advanced && filter !== "all") list = list.filter((g) => g.store === filter);
-  if (searchText) {
-    const needle = searchText.toLowerCase();
-    list = list.filter((g) => g.title.toLowerCase().includes(needle));
-  }
-  return list;
+  return rows.filter((row) => row.items.length);
+}
+
+function focusedItem() {
+  const rows = homeRows();
+  const row = rows[Math.min(focusRow, Math.max(rows.length - 1, 0))];
+  return row ? row.items[Math.min(focusIndex, row.items.length - 1)] : undefined;
+}
+
+function visibleGames() {
+  const item = focusedItem();
+  return item && item.game ? [item.game] : [];
 }
 
 function renderSections() {
@@ -182,7 +221,7 @@ function renderSections() {
     const button = document.createElement("button");
     button.textContent = label;
     button.className = section === id ? "active" : "";
-    button.onclick = () => { section = id; focusIndex = 0; render(); };
+    button.onclick = () => { section = id; focusIndex = 0; focusRow = 0; render(); };
     nav.appendChild(button);
   }
 }
@@ -197,7 +236,7 @@ function renderFilters() {
     const button = document.createElement("button");
     button.textContent = store === "all" ? "All stores" : STORE_LABELS[store] || store;
     button.className = store === filter ? "active" : "";
-    button.onclick = () => { filter = store; focusIndex = 0; render(); };
+    button.onclick = () => { filter = store; focusIndex = 0; focusRow = 0; render(); };
     nav.appendChild(button);
   }
 }
@@ -254,74 +293,132 @@ function openFeature(label, state, detail, action) {
   document.getElementById("feature-close").focus();
 }
 
+function renderHero(game) {
+  const hero = document.getElementById("hero");
+  if (!game) { hero.hidden = true; return; }
+  hero.hidden = false;
+  const ambient = document.getElementById("ambient");
+  if (ambient) {
+    ambient.style.backgroundImage = game.cover
+      ? `url("${game.cover.replace(/"/g, "%22")}")`
+      : "none";
+  }
+  const bg = document.getElementById("hero-bg");
+  bg.style.backgroundImage = game.cover
+    ? `url("${game.cover.replace(/"/g, "%22")}")`
+    : "linear-gradient(135deg, #2a3358, #141a2e)";
+  const chip = document.getElementById("hero-store");
+  chip.textContent = STORE_LABELS[game.store] || game.store;
+  chip.style.setProperty("--chip", STORE_COLORS[game.store] || "#7c5cff");
+  document.getElementById("hero-title").textContent = game.title;
+  const bits = [game.installed ? "Installed" : "Not installed"];
+  if (game.playtime_minutes) bits.push(`${Math.round(game.playtime_minutes / 60)} h played`);
+  if (favorites.has(game.id)) bits.push("★ Favorite");
+  document.getElementById("hero-meta").textContent = bits.join("  ·  ");
+  document.getElementById("hero-play").textContent = game.installed ? "▶ Play" : "⬇ Install";
+  document.getElementById("hero-fav").textContent =
+    favorites.has(game.id) ? "★ Favorited" : "☆ Favorite";
+}
+
 function render() {
   renderSections();
   renderFilters();
   renderAdvanced();
   const grid = document.getElementById("grid");
-  const list = visibleGames();
-  focusIndex = Math.min(focusIndex, Math.max(list.length - 1, 0));
-  document.getElementById("empty").hidden = list.length > 0;
+  const rows = homeRows();
+  focusRow = Math.min(focusRow, Math.max(rows.length - 1, 0));
+  const row = rows[focusRow];
+  focusIndex = row ? Math.min(focusIndex, row.items.length - 1) : 0;
+  document.getElementById("empty").hidden = rows.length > 0;
+  const focused = focusedItem();
+  renderHero(focused && focused.game ? focused.game : null);
   grid.innerHTML = "";
-  list.forEach((game, index) => {
-    const card = document.createElement("article");
-    card.className = "card" + (index === focusIndex ? " focused" : "");
-    card.title = game.title;
-    const cover = game.cover
-      ? `<img src="${escapeHtml(game.cover)}" alt="">`
-      : `<span>${escapeHtml(game.title.charAt(0))}</span>`;
-    card.innerHTML = `
-      <div class="cover">${cover}</div>
-      <div class="meta">
-        <div class="title">${escapeHtml(game.title)} ${favorites.has(game.id) ? '<span class="fav">★</span>' : ""}</div>
-        <div class="store">${escapeHtml(STORE_LABELS[game.store] || game.store)}${game.installed ? "" : " · not installed"}</div>
-      </div>
-      <button class="play-button" type="button">▶ Play</button>`;
-    card.onclick = () => { focusIndex = index; render(); playFocused(); };
-    card.querySelector(".play-button").onclick = (event) => {
-      event.stopPropagation();
-      focusIndex = index;
-      playFocused();
-    };
-    grid.appendChild(card);
+  rows.forEach((homeRow, rowIndex) => {
+    const sectionEl = document.createElement("section");
+    sectionEl.className = "tile-row";
+    const heading = document.createElement("h3");
+    heading.className = "row-title";
+    heading.textContent = homeRow.label;
+    sectionEl.appendChild(heading);
+    const strip = document.createElement("div");
+    strip.className = "row-strip";
+    homeRow.items.forEach((item, index) => {
+      const isFocused = rowIndex === focusRow && index === focusIndex;
+      const card = document.createElement("article");
+      if (item.store) {
+        const store = item.store;
+        card.className = "card store-tile" + (isFocused ? " focused" : "");
+        card.style.setProperty("--chip", STORE_COLORS[store.id] || "#7c5cff");
+        card.innerHTML = `
+          <div class="cover store-cover"><span class="store-logo big">${escapeHtml(STORE_MONOGRAMS[store.id] || "?")}</span></div>
+          <div class="meta"><div class="title">${escapeHtml(store.label)}</div>
+          <div class="store">${store.games} game${store.games === 1 ? "" : "s"} · ${escapeHtml(STATE_LABELS[store.state] || store.state)}</div></div>
+          <button class="play-button" type="button">Open</button>`;
+        card.onclick = () => { focusRow = rowIndex; focusIndex = index; openStores(); };
+      } else {
+        const game = item.game;
+        card.className = "card" + (isFocused ? " focused" : "") +
+          (game.installed ? "" : " not-installed");
+        card.title = game.title;
+        const cover = game.cover
+          ? `<img src="${escapeHtml(game.cover)}" alt="">`
+          : `<span>${escapeHtml(game.title.charAt(0))}</span>`;
+        card.innerHTML = `
+          <div class="cover">${cover}<span class="store-badge" style="--chip:${STORE_COLORS[game.store] || "#7c5cff"}">${escapeHtml(STORE_LABELS[game.store] || game.store)}</span></div>
+          <div class="meta">
+            <div class="title">${escapeHtml(game.title)} ${favorites.has(game.id) ? '<span class="fav">★</span>' : ""}</div>
+            <div class="store">${game.installed ? "Installed" : "Not installed"}</div>
+          </div>
+          <button class="play-button" type="button">${game.installed ? "▶ Play" : "⬇ Install"}</button>`;
+        card.onclick = () => { focusRow = rowIndex; focusIndex = index; render(); playFocused(); };
+        card.querySelector(".play-button").onclick = (event) => {
+          event.stopPropagation();
+          focusRow = rowIndex; focusIndex = index;
+          playFocused();
+        };
+      }
+      card.onmouseenter = () => {
+        if (focusRow !== rowIndex || focusIndex !== index) {
+          focusRow = rowIndex; focusIndex = index; render();
+        }
+      };
+      strip.appendChild(card);
+    });
+    sectionEl.appendChild(strip);
+    grid.appendChild(sectionEl);
   });
-  grid.children[focusIndex]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-}
-
-function columns() {
-  const grid = document.getElementById("grid");
-  if (!grid.children.length) return 1;
-  const firstTop = grid.children[0].offsetTop;
-  let count = 0;
-  for (const child of grid.children) {
-    if (child.offsetTop !== firstTop) break;
-    count++;
-  }
-  return Math.max(count, 1);
+  grid.querySelector(".card.focused")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
 }
 
 function move(dx, dy) {
-  const list = visibleGames();
-  if (!list.length) return;
-  const next = focusIndex + dx + dy * columns();
-  focusIndex = Math.min(Math.max(next, 0), list.length - 1);
+  const rows = homeRows();
+  if (!rows.length) return;
+  if (dy) {
+    focusRow = Math.min(Math.max(focusRow + dy, 0), rows.length - 1);
+    focusIndex = Math.min(focusIndex, rows[focusRow].items.length - 1);
+  }
+  if (dx) {
+    focusIndex = Math.min(Math.max(focusIndex + dx, 0), rows[focusRow].items.length - 1);
+  }
   render();
 }
 
 async function playFocused() {
-  const game = visibleGames()[focusIndex];
+  const item = focusedItem();
+  if (item && item.store) { openStores(); return; }
+  const game = visibleGames()[0];
   if (!game) return;
   const invoke = window.__TAURI__?.core?.invoke;
   if (!invoke) {
     toast(`Browser demo: ${game.title} would launch in the installed OmniPlay app.`);
     return;
   }
-  toast(`Launching ${game.title}…`);
+  toast(game.installed ? `Launching ${game.title}…` : `Installing ${game.title}…`);
   try {
-    const message = await invoke("launch_game", { id: game.id });
+    const message = await invoke(game.installed ? "launch_game" : "install_game", { id: game.id });
     toast(message);
   } catch (e) {
-    toast(`Could not launch ${game.title}: ${e}`);
+    toast(game.installed ? `Could not launch ${game.title}: ${e}` : `Could not install ${game.title}: ${e}`);
     return;
   }
   const updated = [game.id, ...recent.filter((id) => id !== game.id)].slice(0, 50);
@@ -338,7 +435,7 @@ async function playFocused() {
 }
 
 function toggleFavorite() {
-  const game = visibleGames()[focusIndex];
+  const game = visibleGames()[0];
   if (!game) return;
   favorites.has(game.id) ? favorites.delete(game.id) : favorites.add(game.id);
   localStorage.setItem("omniplay-favorites", JSON.stringify([...favorites]));
@@ -380,6 +477,26 @@ function applyTextScale() {
 document.getElementById("text-size").addEventListener("click", () => {
   textScaleIndex = (textScaleIndex + 1) % TEXT_SCALES.length;
   applyTextScale();
+document.getElementById("hero-play").addEventListener("click", playFocused);
+document.getElementById("hero-fav").addEventListener("click", () => { toggleFavorite(); });
+document.getElementById("hero-settings").addEventListener("click", () => openGameSettings());
+document.getElementById("guide-home").addEventListener("click", () => {
+  document.getElementById("stores").hidden = true;
+  focusRow = 0; focusIndex = 0; render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+document.getElementById("guide-stores").addEventListener("click", () => openStores());
+document.getElementById("guide-add").addEventListener("click", () => openStores(true));
+document.getElementById("guide-updates").addEventListener("click", () =>
+  document.getElementById("updates-toggle").click());
+document.getElementById("guide-advanced").addEventListener("click", () =>
+  document.getElementById("mode-toggle").click());
+function tickClock() {
+  const el = document.getElementById("clock");
+  if (el) el.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+tickClock();
+setInterval(tickClock, 30000);
 });
 applyTextScale();
 
@@ -614,7 +731,7 @@ const localPlay = JSON.parse(localStorage.getItem("omniplay-local-play") || "{}"
 let settingsGameId = null;
 
 function openGameSettings() {
-  const game = visibleGames()[focusIndex];
+  const game = visibleGames()[0];
   if (!game) return;
   settingsGameId = game.id;
   const settings = gameSettings[game.id] || {};
@@ -712,26 +829,52 @@ function renderStores() {
   for (const store of storeStatuses) {
     const card = document.createElement("article");
     card.className = "store-card";
+    card.style.setProperty("--chip", STORE_COLORS[store.id] || "#7c5cff");
     const count = store.games === 1 ? "1 game" : `${store.games} games`;
+    const ready = store.state === "ready" || store.games > 0;
     card.innerHTML = `
-      <h3>${escapeHtml(store.label)}</h3>
-      <p class="store-state">${escapeHtml(STATE_LABELS[store.state] || store.state)} · ${count}</p>
-      <p>${escapeHtml(store.detail)}</p>
-      ${store.error ? `<p>Last scan: ${escapeHtml(store.error)}</p>` : ""}
-      ${store.backend_url ? `<p>Backend: ${escapeHtml(store.backend_tool || "")} — ${escapeHtml(store.backend_url)}</p>` : ""}`;
+      <div class="store-head">
+        <span class="store-logo" aria-hidden="true">${escapeHtml(STORE_MONOGRAMS[store.id] || "?")}</span>
+        <div>
+          <h3>${escapeHtml(store.label)}</h3>
+          <p class="store-state">${ready ? '<span class="dot">●</span> ' : ""}${escapeHtml(STATE_LABELS[store.state] || store.state)} · ${count}</p>
+        </div>
+      </div>
+      <details>
+        <summary>Details</summary>
+        <p>${escapeHtml(store.detail)}</p>
+        ${store.error ? `<p>Last scan: ${escapeHtml(store.error)}</p>` : ""}
+        ${store.backend_tool ? `<p>Engine: ${escapeHtml(store.backend_tool)} (free, GPL-3.0, installed automatically by OmniPlay)</p>` : ""}
+      </details>`;
+    if (store.id === "gog" && store.action === "backend-login") {
+      const row = document.createElement("div");
+      row.className = "store-code";
+      row.innerHTML = `<input type="text" placeholder="GOG authorization code" aria-label="GOG authorization code">
+        <button type="button">Connect with code</button>`;
+      const [input, codeButton] = row.children;
+      codeButton.onclick = async () => {
+        const invoke = window.__TAURI__?.core?.invoke;
+        if (!invoke) { toast("Sign-in runs in the installed OmniPlay app."); return; }
+        try {
+          toast(await invoke("store_connect_code", { store: "gog", code: input.value }));
+          await rescanStores();
+        } catch (e) { toast(`GOG sign-in failed: ${e}`); }
+      };
+      card.appendChild(row);
+    }
     const button = document.createElement("button");
     button.type = "button";
-    if (store.action === "backend-login") {
-      button.textContent = `Connect ${store.label}`;
+    if (store.action === "install-backend") {
+      button.textContent = `Install & connect`;
+      button.onclick = () => installAndConnect(store, button);
+    } else if (store.action === "backend-login") {
+      button.textContent = `Connect`;
       button.onclick = () => connectStore(store);
     } else if (store.action === "add-manual") {
       button.textContent = "Add a game below";
       button.onclick = () => document.getElementById("manual-title").focus();
-    } else if (store.state === "backend-missing") {
-      button.textContent = "Rescan after installing";
-      button.onclick = () => rescanStores();
     } else {
-      button.textContent = `Rescan ${store.label}`;
+      button.textContent = `Rescan`;
       button.onclick = () => rescanStores();
     }
     card.appendChild(button);
@@ -749,6 +892,35 @@ async function rescanStores() {
   renderStores();
   toast(`Scan done: ${games.length} game(s) in your library.`);
 }
+
+async function installAndConnect(store, button) {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) {
+    toast("Backend engines are downloaded by the installed OmniPlay app, not in the browser demo.");
+    return;
+  }
+  button.disabled = true;
+  button.textContent = `Downloading ${store.backend_tool || "engine"}…`;
+  try {
+    toast(await invoke("install_backend", { store: store.id }));
+    toast(await invoke("store_connect", { store: store.id }));
+    await rescanStores();
+  } catch (e) {
+    toast(`Could not install the ${store.label} engine: ${e}`);
+    button.disabled = false;
+    button.textContent = "Install & connect";
+  }
+}
+
+window.__TAURI__?.event?.listen("backend-progress", (event) => {
+  const { store, downloaded, total } = event.payload || {};
+  const status = document.getElementById("stores-status");
+  if (!status) return;
+  const mb = (n) => (n / 1048576).toFixed(1);
+  status.textContent = total > 0
+    ? `Downloading ${store} engine… ${Math.round((downloaded * 100) / total)}% (${mb(downloaded)} / ${mb(total)} MB)`
+    : `Downloading ${store} engine… ${mb(downloaded)} MB`;
+});
 
 async function connectStore(store) {
   const invoke = window.__TAURI__?.core?.invoke;

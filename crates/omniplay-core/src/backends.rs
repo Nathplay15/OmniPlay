@@ -60,7 +60,7 @@ impl BackendConnector {
         Self::new(
             Store::Epic,
             "legendary",
-            "https://github.com/derrod/legendary",
+            "https://github.com/legendary-gl/legendary",
         )
     }
     pub fn gog() -> Self {
@@ -83,6 +83,12 @@ impl BackendConnector {
     }
 
     pub fn tool_path(&self) -> Option<PathBuf> {
+        // OmniPlay-managed engine first (downloaded by the Stores
+        // screen into the data folder), then a system install.
+        let managed = crate::backend_install::managed_path(self.tool);
+        if managed.exists() {
+            return Some(managed);
+        }
         if let Some(paths) = std::env::var_os("PATH") {
             for dir in std::env::split_paths(&paths) {
                 for name in [self.tool.to_string(), format!("{}.exe", self.tool)] {
@@ -93,8 +99,7 @@ impl BackendConnector {
                 }
             }
         }
-        let local = self.config_dir.join("tools").join(self.tool);
-        local.exists().then_some(local)
+        None
     }
 
     fn cmd(&self, args: &[&str]) -> BackendCommand {
@@ -189,10 +194,9 @@ impl BackendConnector {
     fn require_tool(&self) -> ConnectorResult<PathBuf> {
         self.tool_path().ok_or_else(|| {
             ConnectorError::NotFound(format!(
-                "{} backend tool ({}) is not installed yet; get it from {}",
+                "{} engine ({}) is not installed yet; press Install & connect in Stores and OmniPlay downloads it automatically",
                 self.store.label(),
-                self.tool,
-                self.upstream
+                self.tool
             ))
         })
     }
@@ -213,7 +217,10 @@ pub fn parse_legendary_tsv(text: &str, installed: bool) -> Vec<Game> {
         let mut game = Game::new(Store::Epic, app, title);
         game.installed = installed;
         game.launch = LaunchKind::Command {
-            program: "legendary".to_string(),
+            program: BackendConnector::epic()
+                .tool_path()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "legendary".to_string()),
             args: vec!["launch".to_string(), app.to_string()],
         };
         games.push(game);
@@ -251,7 +258,10 @@ pub fn parse_nile_library(text: &str) -> Vec<Game> {
         let mut game = Game::new(Store::Amazon, &id, &title);
         game.installed = installed;
         game.launch = LaunchKind::Command {
-            program: "nile".to_string(),
+            program: BackendConnector::amazon()
+                .tool_path()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "nile".to_string()),
             args: vec!["launch".to_string(), id.clone()],
         };
         games.push(game);

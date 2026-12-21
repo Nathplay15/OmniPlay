@@ -21,7 +21,7 @@ fn usage() {
          omniplay stores                   Show store integration levels\n  \
          omniplay export <file.html>       Export a shareable library page\n  \
          omniplay update check [--channel stable|prerelease]  Check for an OmniPlay update\n  \
-         omniplay backend <epic|gog|amazon> status|login|install <id>|launch <id>\n  \
+         omniplay backend <epic|gog|amazon> status|install-engine|login|install <id>|launch <id>\n  \
          omniplay proton ge-check|ge-install   GE-Proton latest / install\n  \
          omniplay protondb <appid>             ProtonDB rating for a Steam game\n  \
          omniplay cover <title>                SteamGridDB cover (OMNIPLAY_STEAMGRIDDB_KEY)"
@@ -189,13 +189,32 @@ fn cmd_backend(args: &[String]) -> ExitCode {
             match connector.tool_path() {
                 Some(path) => println!("{} backend: {}", connector.store.label(), path.display()),
                 None => println!(
-                    "{} backend ({}) not installed; get it from {}",
+                    "{} engine ({}) not installed; run: omniplay backend {} install-engine",
                     connector.store.label(),
                     connector.tool,
-                    connector.upstream
+                    args[0]
                 ),
             }
             ExitCode::SUCCESS
+        }
+        Some("install-engine") => {
+            match omniplay_core::backend_install::install_backend(
+                connector.store,
+                &mut |downloaded, total| {
+                    if let Some(percent) = (downloaded * 100).checked_div(total) {
+                        eprint!("\rDownloading {} engine… {percent}%", connector.tool);
+                    }
+                },
+            ) {
+                Ok(path) => {
+                    println!("\n{} engine installed: {}", connector.tool, path.display());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
         }
         Some("login") => {
             let command = connector.login_command(args.get(2).map(String::as_str));

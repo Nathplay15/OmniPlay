@@ -7,6 +7,14 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="ambient" aria-hidden="true"></div>
+<nav id="guide" aria-label="Guide">
+  <button id="guide-home" type="button" title="Home">⌂<span>Home</span></button>
+  <button id="guide-stores" type="button" title="Stores">▦<span>Stores</span></button>
+  <button id="guide-add" type="button" title="Add a game">＋<span>Add</span></button>
+  <button id="guide-updates" type="button" title="Updates">↻<span>Updates</span></button>
+  <button id="guide-advanced" type="button" title="Advanced">⚙<span>Advanced</span></button>
+</nav>
 <header>
   <h1>OmniPlay</h1>
   <nav id="sections" aria-label="Library sections"></nav>
@@ -17,6 +25,7 @@
     <button id="updates-toggle" type="button">Updates</button>
     <button id="mode-toggle" type="button">Advanced</button>
     <button id="text-size" type="button" aria-label="Text size">A</button>
+    <span id="clock" aria-hidden="true"></span>
   </div>
 </header>
 <div id="update-banner" hidden role="status">
@@ -57,7 +66,7 @@
 <div id="toast" role="alert" hidden></div>
 <section id="stores" hidden aria-label="Stores and accounts">
   <h2>Stores &amp; accounts</h2>
-  <p>Connect a store once; its games join this library. Detect-only stores have no public library API, so OmniPlay lists their installed games and hands off to the official client.</p>
+  <p class="stores-intro">One launcher for everything. Connect once — engines install themselves, games install and launch from here.</p>
   <div class="update-row">
     <button id="stores-rescan" type="button">Rescan all stores</button>
     <button id="stores-close" type="button">Close</button>
@@ -151,15 +160,28 @@
   </div>
 </section>
 <main>
+  <section id="hero" aria-label="Focused game" hidden>
+    <div id="hero-bg" aria-hidden="true"></div>
+    <div id="hero-shade" aria-hidden="true"></div>
+    <div id="hero-content">
+      <p id="hero-store" class="hero-chip"></p>
+      <h2 id="hero-title"></h2>
+      <p id="hero-meta"></p>
+      <div class="hero-actions">
+        <button id="hero-play" type="button">▶ Play</button>
+        <button id="hero-fav" type="button">★ Favorite</button>
+        <button id="hero-settings" type="button">Game settings</button>
+      </div>
+    </div>
+  </section>
   <section id="grid" aria-label="Game library"></section>
   <p id="empty" hidden>No games here yet. <button id="empty-stores" type="button">Connect a store or add a game</button></p>
 </main>
 <footer>
-  <span><kbd>A</kbd> / <kbd>Enter</kbd> Play</span>
-  <span><kbd>B</kbd> / <kbd>Esc</kbd> Back</span>
-  <span><kbd>X</kbd> Favorite</span>
-  <span><kbd>S</kbd> Game settings</span>
-  <span><kbd>Y</kbd> Game settings</span>
+  <span><kbd class="xb xb-a">A</kbd> Play</span>
+  <span><kbd class="xb xb-b">B</kbd> Back</span>
+  <span><kbd class="xb xb-x">X</kbd> Favorite</span>
+  <span><kbd class="xb xb-y">Y</kbd> Game settings</span>
   <span>Navigate with the D-pad, left stick or arrow keys</span>
 </footer>
 <div id="firstrun" hidden role="dialog" aria-label="Welcome">

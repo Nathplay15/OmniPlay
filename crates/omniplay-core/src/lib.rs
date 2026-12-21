@@ -4,6 +4,7 @@
 
 pub mod ambience;
 pub mod anticheat;
+pub mod backend_install;
 pub mod backends;
 pub mod cleanup;
 pub mod collections;

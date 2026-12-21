@@ -22,10 +22,15 @@ Notes:
 
 - Steam owned-but-not-installed games need the Steam Web API with a
   user key; the local scan covers installed games with no account.
-- Epic/GOG/Amazon login, install, update and cloud saves are
-  implemented by their backend tools; OmniPlay wires them into the
-  unified library per store (see roadmap). Until a store's wiring
-  lands, its connector reports that plainly instead of faking data.
+- Epic/GOG/Amazon engines (Legendary, gogdl, Nile — all GPL-3.0,
+  credited) are **installed automatically**: "Install & connect"
+  in Stores downloads the official upstream release binary for
+  this OS/architecture into OmniPlay's data folder
+  (`<config>/tools/`), verifies the SHA-256 digest GitHub
+  publishes for the asset, and runs it as a separate process.
+  A system-installed copy on PATH is used as fallback. Login,
+  install, update and cloud saves are implemented by those
+  engines; OmniPlay wires them into the unified library.
 - itch.io installs/updates still happen in the official app;
   OmniPlay scans what is installed, launches it directly, and lists
   the owned library when the user provides their own API key
