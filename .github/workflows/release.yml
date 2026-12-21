@@ -9,6 +9,9 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Packages (${{ matrix.platform }})
@@ -34,8 +37,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: src-tauri
-          tagName: ${{ github.ref_name }}
-          releaseName: "OmniPlay ${{ github.ref_name }}"
+          tagName: v__VERSION__
+          releaseName: "OmniPlay v__VERSION__"
           releaseBody: "See CHANGELOG.md. Unsigned builds: verify the SHA-256 checksums."
-          releaseDraft: true
+          releaseDraft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
+          includeUpdaterJson: true
