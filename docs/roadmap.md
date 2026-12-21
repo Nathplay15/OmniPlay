@@ -43,6 +43,9 @@ or platform wiring remains.
       library via API with user key; installs via butlerd later
 - [ ] Steam owned-games import via Web API (user key)
 - [ ] GE-Proton download/update from upstream releases
+- [x] Signed OTA self-updates (tauri-plugin-updater, stable /
+      prerelease channels; first signed release still pending,
+      see docs/updates.md)
 - [ ] Cover art and metadata fetching (Steam CDN done; IGDB or
       SteamGridDB for manual entries)
 - [ ] Per-game settings UI (Proton build, launch options, prefix)

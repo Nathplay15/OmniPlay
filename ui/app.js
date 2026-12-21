@@ -289,3 +289,149 @@ function pollGamepad() {
 
 loadLibrary().then(render);
 requestAnimationFrame(pollGamepad);
+
+
+// --- Automatic updates (OTA) -------------------------------------
+// Signed updates from GitHub Releases via tauri-plugin-updater in
+// the shell; the channel decision (stable/prerelease, no
+// downgrades) is made by the Rust core (`check_update`). In a
+// plain browser there is nothing to update, so the section says
+// so instead of pretending.
+const updateChannel = document.getElementById("update-channel");
+const updateAuto = document.getElementById("update-auto");
+const updateStatus = document.getElementById("update-status");
+const updateInstall = document.getElementById("update-install");
+const updateProgress = document.getElementById("update-progress");
+const updateNotes = document.getElementById("update-notes");
+updateChannel.value = localStorage.getItem("omniplay-update-channel") || "stable";
+updateAuto.checked = localStorage.getItem("omniplay-update-auto") !== "0";
+updateChannel.addEventListener("change", () => {
+  localStorage.setItem("omniplay-update-channel", updateChannel.value);
+  updateInstall.hidden = true;
+});
+updateAuto.addEventListener("change", () => {
+  localStorage.setItem("omniplay-update-auto", updateAuto.checked ? "1" : "0");
+});
+document.getElementById("updates-toggle").addEventListener("click", () => {
+  const section = document.getElementById("updates");
+  section.hidden = !section.hidden;
+  if (!section.hidden) section.scrollIntoView({ block: "nearest" });
+});
+
+function showUpdateBanner(text) {
+  document.getElementById("update-banner-text").textContent = text;
+  document.getElementById("update-banner").hidden = false;
+}
+document.getElementById("update-banner-dismiss").addEventListener("click", () => {
+  document.getElementById("update-banner").hidden = true;
+});
+document.getElementById("update-banner-open").addEventListener("click", () => {
+  document.getElementById("update-banner").hidden = true;
+  const section = document.getElementById("updates");
+  section.hidden = false;
+  section.scrollIntoView({ block: "nearest" });
+});
+
+async function checkForUpdates(announce) {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) {
+    if (announce) updateStatus.textContent = "Updates run in the installed OmniPlay app, not in the browser demo.";
+    return;
+  }
+  if (announce) updateStatus.textContent = "Checking for updates…";
+  try {
+    const version = await invoke("app_version");
+    document.getElementById("update-current").textContent =
+      `Current version: ${version} (${updateChannel.value} channel)`;
+    const decision = await invoke("check_update", { channel: updateChannel.value });
+    if (decision.status === "update_available") {
+      updateStatus.textContent = `OmniPlay ${decision.version} is available${decision.prerelease ? " (prerelease)" : ""}.`;
+      updateNotes.hidden = !decision.notes;
+      updateNotes.textContent = decision.notes || "";
+      updateInstall.hidden = false;
+      updateInstall.textContent = `Install ${decision.version} and restart`;
+      showUpdateBanner(`OmniPlay ${decision.version} is available.`);
+    } else if (decision.status === "manual_only") {
+      updateStatus.textContent = `OmniPlay ${decision.version} is out, but it has no signed updater package. Download it from the release page: ${decision.release_url}`;
+      updateInstall.hidden = true;
+      if (announce) showUpdateBanner(`OmniPlay ${decision.version} is available (manual download).`);
+    } else {
+      updateStatus.textContent = "OmniPlay is up to date.";
+      updateInstall.hidden = true;
+    }
+  } catch (e) {
+    if (announce) updateStatus.textContent = `Update check failed: ${e}`;
+    console.warn("update check failed", e);
+  }
+}
+document.getElementById("update-check").addEventListener("click", () => checkForUpdates(true));
+
+updateInstall.addEventListener("click", async () => {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) return;
+  updateInstall.disabled = true;
+  updateProgress.hidden = false;
+  updateProgress.value = 0;
+  updateStatus.textContent = "Downloading and verifying the update…";
+  try {
+    // Resolves only if installation fails; on success the shell
+    // restarts OmniPlay into the new version.
+    await invoke("install_update", { channel: updateChannel.value });
+  } catch (e) {
+    updateStatus.textContent = `Update failed: ${e}`;
+    updateInstall.disabled = false;
+    updateProgress.hidden = true;
+  }
+});
+
+// Download progress events emitted by the shell during install.
+window.__TAURI__?.event?.listen("update-progress", (event) => {
+  const { downloaded, total, finished } = event.payload;
+  if (finished) {
+    updateProgress.value = 100;
+    updateStatus.textContent = "Update installed. Restarting OmniPlay…";
+  } else if (total) {
+    updateProgress.value = Math.min(100, Math.round((downloaded / total) * 100));
+    updateStatus.textContent = `Downloading update… ${updateProgress.value}%`;
+  }
+});
+
+// Quiet startup check (banner only when something is available),
+// unless the user turned it off in Settings → Updates.
+if (updateAuto.checked) checkForUpdates(false);
+
+
+// --- Start at sign-in (autostart) --------------------------------
+// Windows: per-user Run registry entry via tauri-plugin-autostart;
+// the window opens fullscreen Big Screen either way. This is the
+// clean alternative to the Xbox launcher at boot — the Xbox/Guide
+// button itself stays reserved by Windows (docs/windows-xbox.md).
+const autostartToggle = document.getElementById("autostart-toggle");
+const autostartStatus = document.getElementById("autostart-status");
+async function refreshAutostart() {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) {
+    autostartToggle.disabled = true;
+    autostartStatus.textContent = "Startup options run in the installed OmniPlay app, not in the browser demo.";
+    return;
+  }
+  try {
+    autostartToggle.checked = await invoke("autostart_status");
+  } catch (e) {
+    autostartStatus.textContent = `Could not read the startup setting: ${e}`;
+  }
+}
+autostartToggle.addEventListener("change", async () => {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) return;
+  try {
+    autostartToggle.checked = await invoke("autostart_set", { enabled: autostartToggle.checked });
+    autostartStatus.textContent = autostartToggle.checked
+      ? "OmniPlay will start fullscreen when you sign in."
+      : "OmniPlay will no longer start at sign-in.";
+  } catch (e) {
+    autostartStatus.textContent = `Could not change the startup setting: ${e}`;
+    refreshAutostart();
+  }
+});
+refreshAutostart();

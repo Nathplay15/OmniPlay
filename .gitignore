@@ -3,3 +3,6 @@ src-tauri/target/
 src-tauri/gen/
 *.log
 .DS_Store
+
+# Updater signing private keys must never be committed (docs/updates.md)
+*.key

@@ -5,6 +5,7 @@
 
 use omniplay_core::manual::{ManualEntry, ManualStore};
 use omniplay_core::model::Store;
+use omniplay_core::updates::{self, Channel, Decision};
 use omniplay_core::{config_dir, export, proton, scan_all, steam};
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -17,7 +18,8 @@ fn usage() {
          omniplay add <title> <exe> [--profile native|proton|umu|wine|mac-compat] [--proton <name>]\n  \
          omniplay proton list              List detected Proton builds (Linux)\n  \
          omniplay stores                   Show store integration levels\n  \
-         omniplay export <file.html>       Export a shareable library page"
+         omniplay export <file.html>       Export a shareable library page\n  \
+         omniplay update check [--channel stable|prerelease]  Check for an OmniPlay update"
     );
 }
 
@@ -29,6 +31,7 @@ fn main() -> ExitCode {
         Some("proton") => cmd_proton(&args[1..]),
         Some("stores") => cmd_stores(),
         Some("export") => cmd_export(&args[1..]),
+        Some("update") => cmd_update(&args[1..]),
         _ => {
             usage();
             ExitCode::from(2)
@@ -165,6 +168,48 @@ fn cmd_export(args: &[String]) -> ExitCode {
     match std::fs::write(path, html) {
         Ok(()) => {
             println!("Exported {} game(s) to {path}", library.games.len());
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn cmd_update(args: &[String]) -> ExitCode {
+    if args.first().map(String::as_str) != Some("check") {
+        usage();
+        return ExitCode::from(2);
+    }
+    let mut channel = Channel::Stable;
+    let mut i = 1;
+    while i < args.len() {
+        if args[i] == "--channel" && i + 1 < args.len() {
+            channel = Channel::parse(&args[i + 1]);
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    let current = env!("CARGO_PKG_VERSION");
+    println!("OmniPlay {current} ({} channel)", channel.as_str());
+    match updates::check(current, channel) {
+        Ok(Decision::UpToDate { .. }) => {
+            println!("Up to date.");
+            ExitCode::SUCCESS
+        }
+        Ok(Decision::UpdateAvailable { version, .. }) => {
+            println!("Update available: {version}. Install it from Settings \u{2192} Updates in the launcher.");
+            ExitCode::SUCCESS
+        }
+        Ok(Decision::ManualOnly {
+            version,
+            release_url,
+            ..
+        }) => {
+            println!("Version {version} is out, but it has no signed updater manifest.");
+            println!("Download it manually: {release_url}");
             ExitCode::SUCCESS
         }
         Err(e) => {

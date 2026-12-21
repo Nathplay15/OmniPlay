@@ -12,10 +12,46 @@
   <nav id="sections" aria-label="Library sections"></nav>
   <div class="header-tools">
     <input id="search" type="search" placeholder="Search games" aria-label="Search games">
+    <button id="updates-toggle" type="button">Updates</button>
     <button id="mode-toggle" type="button">Advanced</button>
     <button id="text-size" type="button" aria-label="Text size">A</button>
   </div>
 </header>
+<div id="update-banner" hidden role="status">
+  <span id="update-banner-text"></span>
+  <button id="update-banner-open" type="button">View update</button>
+  <button id="update-banner-dismiss" type="button">Later</button>
+</div>
+<section id="updates" hidden aria-label="Settings, updates">
+  <h2>Settings &rarr; Updates</h2>
+  <p id="update-current">Current version: &hellip;</p>
+  <div class="update-row">
+    <label for="update-channel">Channel</label>
+    <select id="update-channel">
+      <option value="stable">Stable</option>
+      <option value="prerelease">Prerelease</option>
+    </select>
+    <label class="update-auto">
+      <input id="update-auto" type="checkbox" checked>
+      Check automatically at startup
+    </label>
+  </div>
+  <div class="update-row">
+    <button id="update-check" type="button">Check now</button>
+    <button id="update-install" type="button" hidden>Install update</button>
+  </div>
+  <p id="update-status" role="status">Updates are downloaded from GitHub Releases and verified with OmniPlay's signing key before installing.</p>
+  <progress id="update-progress" max="100" value="0" hidden></progress>
+  <p id="update-notes" hidden></p>
+  <h3>Startup</h3>
+  <div class="update-row">
+    <label class="update-auto">
+      <input id="autostart-toggle" type="checkbox">
+      Start OmniPlay when I sign in, straight into fullscreen Big Screen
+    </label>
+  </div>
+  <p id="autostart-status">On Windows this uses the standard per-user startup entry; turn it off here any time.</p>
+</section>
 <nav id="filters" aria-label="Store filters" hidden></nav>
 <section id="advanced" hidden aria-label="Advanced features">
   <h2>Advanced</h2>

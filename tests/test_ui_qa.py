@@ -55,6 +55,15 @@ check("omniplay-welcomed" in js, "first-run shown-once missing")
 check('id="search"' in html, "search missing")
 check("escapeHtml" in js, "titles not escaped")
 
+# Updates: banner, Settings section, channel + auto-check persisted.
+check('id="update-banner"' in html, "update banner missing")
+check('id="updates"' in html and 'id="update-channel"' in html, "updates settings missing")
+check('id="update-progress"' in html, "update progress missing")
+check("omniplay-update-channel" in js, "update channel not persisted")
+check("check_update" in js and "install_update" in js, "update commands not wired")
+check('id="autostart-toggle"' in html, "autostart toggle missing")
+check("autostart_set" in js, "autostart not wired")
+
 if failures:
     print("UI QA failures:")
     for failure in failures:

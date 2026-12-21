@@ -190,3 +190,48 @@ kbd {
   .card { transition: none; }
   .card.focused { transform: none; }
 }
+
+/* Updates: banner + Settings section, same safe margins and focus
+   rules as the rest of the interface. */
+#update-banner {
+  margin: 0.8rem var(--safe-x) 0;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  border-radius: 14px;
+  padding: 0.8rem 1.2rem;
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#update-banner[hidden] { display: none; }
+#update-banner-text { overflow-wrap: anywhere; min-width: 0; }
+#updates {
+  margin: 0.8rem var(--safe-x) 0;
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 1rem 1.2rem;
+}
+#updates h2 { margin: 0 0 0.3rem; font-size: 1.2rem; }
+#updates p { color: var(--muted); overflow-wrap: anywhere; }
+.update-row {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0.6rem 0;
+}
+.update-row select, .update-row button, #update-banner button {
+  background: var(--bg);
+  color: var(--text);
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  padding: 0.45rem 1.1rem;
+  font-size: 1rem;
+  cursor: pointer;
+  max-width: 100%;
+}
+#update-install { background: var(--accent); color: #fff; }
+#update-progress { width: 100%; height: 1rem; }
+#update-notes { white-space: pre-wrap; max-height: 10rem; overflow-y: auto; }
+select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
