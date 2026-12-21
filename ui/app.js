@@ -19,52 +19,109 @@ const DEMO_GAMES = [
   { id: "manual:demo", title: "My DRM-free game", store: "manual", installed: true },
 ];
 
+const DEMO_STORES = [
+  { id: "steam", label: "Steam", integration: "full", state: "ready", detail: "Demo data in the browser; the installed app detects your real stores.", games: 1, action: "rescan" },
+  { id: "epic", label: "Epic Games", integration: "full", state: "backend-missing", detail: "Needs the free legendary tool.", games: 1, backend_tool: "legendary", backend_url: "https://github.com/derrod/legendary", action: "none" },
+  { id: "manual", label: "Manual", integration: "full", state: "manual", detail: "Add any executable yourself.", games: 1, action: "add-manual" },
+];
+
 const STORE_LABELS = {
   steam: "Steam", epic: "Epic Games", gog: "GOG", amazon: "Amazon",
   itch: "itch.io", ea: "EA app", ubisoft: "Ubisoft", xbox: "Xbox",
   battlenet: "Battle.net", manual: "Manual",
 };
 
-// Advanced sections, plain labels, grouped. Logic lives in the Rust
-// core (docs/features.md); this list is where it will surface.
-const ADVANCED_SECTIONS = [
-  "Couch mode: pick together with two controllers",
-  "Up next queue",
-  "Never launched and refund check",
-  "Wishlist release calendar",
-  "Price history and lowest-price alerts",
-  "Graphics backup before driver updates",
-  "Kids mode (installed, age-appropriate)",
-  "Transfer saves between Ally and PC",
-  "Animated covers and retro UI sounds",
-  "Controller stats",
-  "Friend challenges on shared games",
-  "Clean orphan Proton prefixes",
-  "Import from Playnite or Heroic",
-  "Resume widget",
-  "Offline travel mode",
-  "Store backends: Epic, GOG, Amazon sign-in",
-  "GE-Proton download and updates",
-  "Cover art search",
-  "Save sync with my NAS",
-  "Graphics recommendations",
-  "Playtime and achievements",
-  "Profiles and kids mode",
-  "Downloads and updates",
-  "Mods",
-  "Stream to my handheld",
-  "Wishlist prices and free games",
-  "Handheld battery and performance",
-  "Emulators",
-  "Controller remapping",
-  "FPS overlay",
-  "LAN party and family library",
-  "Dedicated servers on my NAS",
-  "Disk cleanup",
-  "Themes",
+// Every feature module in the Rust core, surfaced in Advanced
+// mode with its honest state. "working" = usable end to end here;
+// "logic" = tested core logic, platform transport still wiring.
+// Nothing is a dead label: each entry opens its panel, and entries
+// with an action jump to the real screen.
+const FEATURE_GROUPS = [
+  ["Stores and library", [
+    ["Stores & accounts", "stores", "working", "Connect Steam, Epic, GOG, Amazon, itch.io; EA, Ubisoft, Xbox and Battle.net are detect-only (no public API).", "stores"],
+    ["Add a game manually", "manual", "working", "Any executable: DRM-free, emulators, recompiled titles, with launch profiles.", "add"],
+    ["Steam library", "steam", "working", "Installed games detected locally; Play hands off to Steam via its URI handler."],
+    ["Steam owned games", "steam_owned", "logic", "Owned-but-not-installed import needs your Steam Web API key + SteamID (environment variables for now)."],
+    ["Epic / GOG / Amazon backends", "backends", "working", "Legendary, gogdl and Nile wiring: sign-in, library, install, launch. Connect from the Stores screen.", "stores"],
+    ["itch.io library", "itch", "working", "Installed games read from the official app; owned library with your API key."],
+    ["Detect-only stores", "detect", "working", "EA, Ubisoft, Xbox, Battle.net: installed games detected, official client hand-off."],
+    ["Cover art search", "metadata", "logic", "SteamGridDB with your key, IGDB parsing; Steam covers are automatic."],
+    ["Smart collections & duplicates", "collections", "logic", "Auto collections and multi-store duplicate detection."],
+    ["Edition comparison", "editions", "logic", "Compare editions across stores before buying twice."],
+    ["Library page export", "export", "logic", "Shareable HTML library page and release reminders (CLI export)."],
+    ["Import Playnite / Heroic", "extras", "logic", "Import parsers for Playnite and Heroic libraries."],
+  ]],
+  ["Playing", [
+    ["Play / launch profiles", "launch", "working", "Native, store URI hand-off, Proton/umu, Wine and macOS wrapper profiles."],
+    ["Per-game settings & upscaling", "upscale", "working", "FSR via gamescope, vkBasalt, OptiScaler DLSS-to-FSR/XeSS with anti-cheat warning, Lossless Scaling detection. Press S or Y on a game.", "settings"],
+    ["Proton builds", "proton", "working", "Steam and custom builds detected, GE-Proton preferred, umu-launcher when present."],
+    ["GE-Proton download", "geproton", "logic", "Latest GE-Proton check, download and checksum install (CLI today)."],
+    ["Proton health / rollback", "proton_health", "logic", "Repeated crashes on a new Proton build trigger rollback to the working one."],
+    ["Anti-cheat status", "anticheat", "logic", "Linux anti-cheat compatibility shown before launch; never circumvention."],
+    ["Community fixes", "fixes", "logic", "Reversible FPS unlocks, ultrawide and Proton tweaks."],
+    ["FPS overlay", "overlay", "logic", "MangoHud config on Linux, RTSS route on Windows, session average and 1%-low history."],
+    ["Game mode & captures", "gamemode", "logic", "Notification silencing while playing, captures and clips gallery."],
+    ["Instant resume", "suspend", "logic", "Honest per platform: suspend on Linux handhelds, relaunch-only on Windows/macOS."],
+    ["Guides & maps overlay", "guides", "logic", "Your bookmarks and guide files, ordered for the overlay."],
+    ["Spectator mode", "spectator", "logic", "Watch-only guests, promotable to co-op input."],
+    ["Emulators", "emulators", "logic", "ROM folder scan, system detection, suggested cores. No ROMs or BIOS are ever shipped."],
+    ["Controller remapping", "controllers", "logic", "Per-game remapping, deadzone, axis inversion, virtual pads for guests."],
+    ["Graphics recommendations", "graphics", "logic", "Recommended settings per game and machine."],
+    ["Graphics backup", "extras", "logic", "Back up per-game graphics settings before driver updates."],
+  ]],
+  ["Saves, sync and streaming", [
+    ["Save sync with my NAS", "savesync", "logic", "Snapshot diff, conflicts, history and rollback; SMB/NFS transport is wiring in progress."],
+    ["Transfer between Ally and PC", "transfer", "logic", "Resume-aware LAN transfer planning; files move, licenses never do."],
+    ["Stream to my handheld", "streaming", "logic", "Sunshine/Moonlight configuration, bitrate advice, Wake-on-LAN, remote co-op rules."],
+    ["Dedicated servers on my NAS", "servers", "logic", "Docker Compose generation for Minecraft, Valheim, Terraria, Factorio, Palworld; NAS deploy is wiring."],
+    ["LAN party & family library", "lanparty", "logic", "Common games across peers ranked by readiness; mDNS discovery is wiring."],
+    ["Downloads & updates queue", "downloads", "logic", "Priorities, bandwidth cap, pause while playing, night window."],
+    ["Mods", "mods", "logic", "Workshop/Nexus/manual tracking, load order, file-conflict detection."],
+  ]],
+  ["Profiles, stats and fun", [
+    ["Profiles & kids mode", "profiles", "logic", "Living-room profiles, kids mode (installed, age-appropriate), screen-time limits."],
+    ["Playtime & achievements", "stats", "working", "Store playtime merged with local launches; Recent ordering by last played."],
+    ["Playtime tracking", "playtime", "working", "Local launch history per game."],
+    ["Couch mode: pick together", "extras", "logic", "Two controllers vote on the next game."],
+    ["Up next queue", "extras", "logic", "Your next-games queue, Netflix-style."],
+    ["Never launched & refund check", "extras", "logic", "Games never launched, with Steam refund-window estimate."],
+    ["Wishlist, prices & free games", "wishlist", "logic", "Best price, historical low, alerts, free-game claim deadlines; price fetching is wiring."],
+    ["Wishlist release calendar", "extras", "logic", "Upcoming releases from your wishlist."],
+    ["Price history alerts", "extras", "logic", "Alert when a price beats its historical low."],
+    ["Random pick & backlog plan", "shuffle", "logic", "Pick by time available, weekly friend challenges, pile-of-shame planning."],
+    ["Friend challenges", "extras", "logic", "Challenges on games you and friends both own."],
+    ["Gaming journal", "journal", "logic", "Sessions, notes, streaks, Markdown export. Local only."],
+    ["Annual Wrapped recap", "wrapped", "logic", "Your year in games, plus community translation pack validation."],
+    ["Soundtracks & artbooks", "media_extras", "logic", "Extras grouped per game."],
+    ["Ambient lighting & phone screen", "ambience", "logic", "Hue/WLED/Nanoleaf color logic and phone second-screen model; transports are wiring."],
+    ["Animated covers & retro sounds", "extras", "logic", "Animated cover art and retro UI sounds."],
+    ["Controller stats", "extras", "logic", "Playtime per controller used."],
+    ["Resume widget", "extras", "logic", "Desktop widget data to jump back into your last game."],
+    ["Offline travel mode", "extras", "logic", "Prepare installed games before a trip."],
+  ]],
+  ["System", [
+    ["Handheld battery & performance", "handheld", "logic", "Battery/thermals, per-game Eco/Balanced/Turbo profiles, travel checklist."],
+    ["Disk cleanup", "cleanup", "logic", "Safe regenerable data first; saves are never touched."],
+    ["Clean orphan Proton prefixes", "extras", "logic", "Find prefixes whose game is gone."],
+    ["Themes", "themes", "logic", "Data-only community themes, WCAG contrast checked."],
+    ["Automatic updates", "updates", "working", "Signed OTA updates from GitHub Releases, stable/prerelease channels.", "updates"],
+    ["Start at sign-in", "updates", "working", "Fullscreen Big Screen at sign-in; the clean Xbox-launcher alternative on Windows.", "updates"],
+  ]],
 ];
 
 let games = [];
+let storeStatuses = [];
+let scanErrors = [];
+
+let toastTimer = null;
+function toast(message) {
+  const box = document.getElementById("toast");
+  box.textContent = message;
+  box.hidden = false;
+  box.scrollIntoView({ block: "nearest" });
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.hidden = true; }, 9000);
+}
 let section = "recent"; // recent | favorites | all
 let filter = "all";
 let searchText = "";
@@ -83,14 +140,21 @@ async function loadLibrary() {
   const invoke = window.__TAURI__?.core?.invoke;
   if (invoke) {
     try {
-      const library = await invoke("scan_library");
-      games = library.games;
+      const report = await invoke("scan_report");
+      games = report.games;
+      storeStatuses = report.stores;
+      scanErrors = report.errors;
       return;
     } catch (e) {
-      console.warn("scan_library failed, using demo data", e);
+      // In the real app, a failed scan must say so — never silently
+      // swap in demo games the user cannot play.
+      games = [];
+      toast(`Library scan failed: ${e}. Open Stores and press Rescan.`);
+      return;
     }
   }
   games = DEMO_GAMES;
+  storeStatuses = DEMO_STORES;
 }
 
 function visibleGames() {
@@ -143,11 +207,51 @@ function renderAdvanced() {
   document.getElementById("mode-toggle").textContent = advanced ? "Simple" : "Advanced";
   const list = document.getElementById("advanced-list");
   list.innerHTML = "";
-  for (const label of ADVANCED_SECTIONS) {
-    const item = document.createElement("li");
-    item.textContent = label;
-    list.appendChild(item);
+  for (const [group, features] of FEATURE_GROUPS) {
+    const section = document.createElement("div");
+    section.className = "feature-group";
+    const heading = document.createElement("h3");
+    heading.textContent = group;
+    section.appendChild(heading);
+    const grid = document.createElement("div");
+    grid.className = "feature-grid";
+    for (const [label, module, state, detail, action] of features) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.module = module;
+      button.innerHTML = `${escapeHtml(label)}<span class="feature-state">${state === "working" ? "Working" : "Logic ready, wiring in progress"}</span>`;
+      button.onclick = () => openFeature(label, state, detail, action);
+      grid.appendChild(button);
+    }
+    section.appendChild(grid);
+    list.appendChild(section);
   }
+}
+
+function openFeature(label, state, detail, action) {
+  document.getElementById("feature-title").textContent = label;
+  document.getElementById("feature-status").textContent =
+    state === "working" ? "Working in this version" : "Tested core logic; platform wiring in progress";
+  document.getElementById("feature-detail").textContent = detail;
+  const button = document.getElementById("feature-action");
+  const actions = {
+    stores: ["Open Stores", () => openStores()],
+    add: ["Add a game", () => openStores(true)],
+    settings: ["Open game settings", () => openGameSettings()],
+    updates: ["Open Updates", () => document.getElementById("updates-toggle").click()],
+  };
+  if (action && actions[action]) {
+    button.hidden = false;
+    button.textContent = actions[action][0];
+    button.onclick = actions[action][1];
+  } else {
+    button.hidden = true;
+    button.onclick = null;
+  }
+  const panel = document.getElementById("feature-panel");
+  panel.hidden = false;
+  panel.scrollIntoView({ block: "nearest" });
+  document.getElementById("feature-close").focus();
 }
 
 function render() {
@@ -171,8 +275,14 @@ function render() {
       <div class="meta">
         <div class="title">${escapeHtml(game.title)} ${favorites.has(game.id) ? '<span class="fav">★</span>' : ""}</div>
         <div class="store">${escapeHtml(STORE_LABELS[game.store] || game.store)}${game.installed ? "" : " · not installed"}</div>
-      </div>`;
+      </div>
+      <button class="play-button" type="button">▶ Play</button>`;
     card.onclick = () => { focusIndex = index; render(); playFocused(); };
+    card.querySelector(".play-button").onclick = (event) => {
+      event.stopPropagation();
+      focusIndex = index;
+      playFocused();
+    };
     grid.appendChild(card);
   });
   grid.children[focusIndex]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -201,6 +311,19 @@ function move(dx, dy) {
 async function playFocused() {
   const game = visibleGames()[focusIndex];
   if (!game) return;
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) {
+    toast(`Browser demo: ${game.title} would launch in the installed OmniPlay app.`);
+    return;
+  }
+  toast(`Launching ${game.title}…`);
+  try {
+    const message = await invoke("launch_game", { id: game.id });
+    toast(message);
+  } catch (e) {
+    toast(`Could not launch ${game.title}: ${e}`);
+    return;
+  }
   const updated = [game.id, ...recent.filter((id) => id !== game.id)].slice(0, 50);
   recent.length = 0;
   recent.push(...updated);
@@ -211,12 +334,7 @@ async function playFocused() {
   record.lastPlayed = Date.now();
   play[game.id] = record;
   localStorage.setItem("omniplay-local-play", JSON.stringify(play));
-  const invoke = window.__TAURI__?.core?.invoke;
-  if (invoke) {
-    await invoke("launch_game", { id: game.id });
-  } else {
-    console.log("Would launch", game.id);
-  }
+  render();
 }
 
 function toggleFavorite() {
@@ -274,11 +392,24 @@ if (!localStorage.getItem("omniplay-welcomed")) {
     localStorage.setItem("omniplay-welcomed", "1");
   };
   document.getElementById("firstrun-skip").addEventListener("click", dismiss);
-  document.getElementById("firstrun-connect").addEventListener("click", dismiss);
+  document.getElementById("firstrun-connect").addEventListener("click", () => {
+    dismiss();
+    openStores();
+  });
 }
 
 document.addEventListener("keydown", (event) => {
-  if (event.target.id === "search" && event.key !== "Escape") return;
+  const tag = event.target.tagName;
+  const typing = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+  if (typing && event.key !== "Escape") return;
+  if (!document.getElementById("stores").hidden || !document.getElementById("feature-panel").hidden) {
+    if (event.key === "Escape") {
+      document.getElementById("stores").hidden = true;
+      document.getElementById("feature-panel").hidden = true;
+      event.preventDefault();
+    }
+    return; // buttons keep native Tab/Enter focus in panels
+  }
   switch (event.key) {
     case "ArrowLeft": move(-1, 0); break;
     case "ArrowRight": move(1, 0); break;
@@ -295,6 +426,7 @@ document.addEventListener("keydown", (event) => {
 
 // Gamepad polling: D-pad + left stick to move, A play, B back, X favorite.
 let lastPadState = [];
+let lastStickMove = 0;
 function pollGamepad() {
   const pad = navigator.getGamepads?.().find(Boolean);
   if (pad) {
@@ -306,7 +438,18 @@ function pollGamepad() {
     if (edge(13)) move(0, 1);        // D-pad down
     if (edge(0)) playFocused();      // A
     if (edge(2)) toggleFavorite();   // X
+    if (edge(3)) openGameSettings(); // Y
     if (edge(1)) back();             // B
+    // Left stick with a repeat delay, as the footer promises.
+    const now = performance.now();
+    if (now - lastStickMove > 220) {
+      const x = pad.axes[0] || 0;
+      const y = pad.axes[1] || 0;
+      if (x < -0.5) { move(-1, 0); lastStickMove = now; }
+      else if (x > 0.5) { move(1, 0); lastStickMove = now; }
+      else if (y < -0.5) { move(0, -1); lastStickMove = now; }
+      else if (y > 0.5) { move(0, 1); lastStickMove = now; }
+    }
     lastPadState = pressed;
   }
   requestAnimationFrame(pollGamepad);
@@ -531,6 +674,7 @@ document.getElementById("settings-save").addEventListener("click", () => {
   };
   localStorage.setItem("omniplay-game-settings", JSON.stringify(gameSettings));
   document.getElementById("game-settings").hidden = true;
+  toast("Game settings saved.");
 });
 document.getElementById("settings-close").addEventListener("click", () => {
   document.getElementById("game-settings").hidden = true;
@@ -539,4 +683,123 @@ document.getElementById("settings-close").addEventListener("click", () => {
 document.getElementById("settings-upscaler").addEventListener("change", (event) => {
   document.getElementById("settings-upscale-warning").hidden =
     event.target.value !== "optiscaler";
+});
+
+
+// --- Stores & accounts ------------------------------------------
+// Visible from the header in both modes: connect a store, rescan,
+// or add a game manually. States come from the core scan report.
+const STATE_LABELS = {
+  ready: "Ready",
+  "backend-missing": "Backend tool missing",
+  "not-detected": "Not detected",
+  "detect-only": "Detect-only (no public API)",
+  manual: "Manual",
+};
+
+function openStores(focusManual = false) {
+  const section = document.getElementById("stores");
+  section.hidden = false;
+  renderStores();
+  section.scrollIntoView({ block: "start" });
+  if (focusManual) document.getElementById("manual-title").focus();
+  else document.getElementById("stores-rescan").focus();
+}
+
+function renderStores() {
+  const list = document.getElementById("stores-list");
+  list.innerHTML = "";
+  for (const store of storeStatuses) {
+    const card = document.createElement("article");
+    card.className = "store-card";
+    const count = store.games === 1 ? "1 game" : `${store.games} games`;
+    card.innerHTML = `
+      <h3>${escapeHtml(store.label)}</h3>
+      <p class="store-state">${escapeHtml(STATE_LABELS[store.state] || store.state)} · ${count}</p>
+      <p>${escapeHtml(store.detail)}</p>
+      ${store.error ? `<p>Last scan: ${escapeHtml(store.error)}</p>` : ""}
+      ${store.backend_url ? `<p>Backend: ${escapeHtml(store.backend_tool || "")} — ${escapeHtml(store.backend_url)}</p>` : ""}`;
+    const button = document.createElement("button");
+    button.type = "button";
+    if (store.action === "backend-login") {
+      button.textContent = `Connect ${store.label}`;
+      button.onclick = () => connectStore(store);
+    } else if (store.action === "add-manual") {
+      button.textContent = "Add a game below";
+      button.onclick = () => document.getElementById("manual-title").focus();
+    } else if (store.state === "backend-missing") {
+      button.textContent = "Rescan after installing";
+      button.onclick = () => rescanStores();
+    } else {
+      button.textContent = `Rescan ${store.label}`;
+      button.onclick = () => rescanStores();
+    }
+    card.appendChild(button);
+    list.appendChild(card);
+  }
+  document.getElementById("stores-status").textContent = scanErrors.length
+    ? `Scan notes: ${scanErrors.join(" · ")}`
+    : "All detected stores scanned cleanly.";
+}
+
+async function rescanStores() {
+  document.getElementById("stores-status").textContent = "Scanning stores…";
+  await loadLibrary();
+  render();
+  renderStores();
+  toast(`Scan done: ${games.length} game(s) in your library.`);
+}
+
+async function connectStore(store) {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) {
+    toast("Store sign-in runs in the installed OmniPlay app, not in the browser demo.");
+    return;
+  }
+  try {
+    toast(await invoke("store_connect", { store: store.id }));
+  } catch (e) {
+    toast(`Could not connect ${store.label}: ${e}`);
+  }
+}
+
+document.getElementById("stores-toggle").addEventListener("click", () => {
+  const section = document.getElementById("stores");
+  if (section.hidden) openStores();
+  else section.hidden = true;
+});
+document.getElementById("add-game-toggle").addEventListener("click", () => openStores(true));
+document.getElementById("stores-close").addEventListener("click", () => {
+  document.getElementById("stores").hidden = true;
+});
+document.getElementById("stores-rescan").addEventListener("click", rescanStores);
+document.getElementById("empty-stores").addEventListener("click", () => openStores());
+document.getElementById("feature-close").addEventListener("click", () => {
+  document.getElementById("feature-panel").hidden = true;
+});
+
+document.getElementById("manual-add").addEventListener("click", async () => {
+  const title = document.getElementById("manual-title").value.trim();
+  const executable = document.getElementById("manual-executable").value.trim();
+  const profile = document.getElementById("manual-profile").value;
+  const status = document.getElementById("manual-status");
+  if (!title || !executable) {
+    status.textContent = "Give the game a title and the path to its executable.";
+    return;
+  }
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (!invoke) {
+    status.textContent = "Manual games are added in the installed OmniPlay app, not in the browser demo.";
+    return;
+  }
+  try {
+    const message = await invoke("add_manual_game", { title, executable, profile });
+    status.textContent = message;
+    toast(message);
+    await loadLibrary();
+    render();
+    renderStores();
+  } catch (e) {
+    status.textContent = `Could not add the game: ${e}`;
+  }
 });

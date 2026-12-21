@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.2.1
+
+Fixes from the first real install (Steam library shown, games did
+not launch, no way to add a store, features invisible):
+
+- **Launch fixed**: store URIs (`steam://rungameid/...`) were
+  spawned as if they were programs, so nothing started. They now go
+  through the OS handler (`cmd /C start` on Windows, `open` on
+  macOS, `xdg-open` on Linux). Epic/Amazon backend launches
+  (`legendary launch`, `nile launch`) are real commands now too.
+- **Errors are shown**: launching, scanning, connecting a store and
+  adding a game report success or the exact failure in a toast;
+  nothing is swallowed, and a failed scan no longer swaps in demo
+  games. Visible Play button on the focused game.
+- **Stores & accounts screen** in the header (both modes): Steam,
+  Epic, GOG, Amazon, itch.io, EA, Ubisoft, Xbox, Battle.net and
+  Manual, each with its honest state (ready, backend tool missing
+  with install link, not detected, detect-only), game count, scan
+  notes, Connect (backend sign-in in a terminal) and Rescan.
+  Manual game addition lives there too.
+- **Every feature visible**: Advanced mode is now a grouped catalog
+  of all core modules; each entry opens a panel with its honest
+  state (working vs tested logic with wiring in progress) and a
+  jump to the real screen where one exists. UI QA fails if a core
+  module is missing from the catalog or the UI invokes a shell
+  command that does not exist.
+- Keyboard shortcuts no longer hijack typing in settings fields;
+  left-stick navigation and Y-button game settings actually wired,
+  as the footer always promised.
+
 ## 0.2.0
 
 First signed release. Honest scope: parsers and command wiring are

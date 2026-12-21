@@ -10,7 +10,9 @@
 
 use omniplay_core::model::Library;
 use omniplay_core::updates::{Channel, Decision};
-use omniplay_core::{launch, proton, scan_all, steam, updates};
+use omniplay_core::manual::{ManualEntry, ManualStore};
+use omniplay_core::stores::StoreStatus;
+use omniplay_core::{launch, proton, scan_all, steam, stores, updates};
 use serde::Serialize;
 use tauri::Emitter;
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
@@ -22,6 +24,118 @@ fn scan_library() -> Library {
     library
 }
 
+#[derive(Serialize)]
+struct ScanReport {
+    games: Vec<omniplay_core::model::Game>,
+    /// Per-store scan problems, shown in the Stores screen instead
+    /// of being swallowed.
+    errors: Vec<String>,
+    stores: Vec<StoreStatus>,
+}
+
+/// Library + store states + scan errors in one call, so the UI can
+/// show exactly what connected and what did not.
+#[tauri::command]
+fn scan_report() -> ScanReport {
+    let (library, errors) = scan_all();
+    ScanReport {
+        stores: stores::store_statuses(&library, &errors),
+        errors: errors
+            .iter()
+            .map(|(store, e)| format!("{}: {e}", store.label()))
+            .collect(),
+        games: library.games,
+    }
+}
+
+/// Add a manual game (any executable) from the Stores screen.
+#[tauri::command]
+fn add_manual_game(title: String, executable: String, profile: String) -> Result<String, String> {
+    let title = title.trim().to_string();
+    let executable = executable.trim().to_string();
+    if title.is_empty() || executable.is_empty() {
+        return Err("Give the game a title and the path to its executable.".to_string());
+    }
+    let path = std::path::PathBuf::from(&executable);
+    if !path.exists() {
+        return Err(format!("No file at {executable} — check the path."));
+    }
+    let store = ManualStore::new(omniplay_core::config_dir().join("manual.json"));
+    store
+        .add(ManualEntry {
+            title: title.clone(),
+            executable: path,
+            arguments: vec![],
+            working_dir: None,
+            cover: None,
+            description: None,
+            categories: vec![],
+            profile: if profile.is_empty() {
+                "native".to_string()
+            } else {
+                profile
+            },
+            proton: None,
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(format!("{title} added to your library."))
+}
+
+/// Open a backend tool's sign-in (Legendary/gogdl/Nile) in a
+/// terminal, since those flows are interactive. Returns the exact
+/// command so the UI can show it when no terminal could be opened.
+#[tauri::command]
+fn store_connect(store: String) -> Result<String, String> {
+    let command = stores::backend_login_command(&store).ok_or_else(|| {
+        "This store has no backend sign-in here; use Rescan, or install its backend tool first (see the store card)."
+            .to_string()
+    })?;
+    let display = command.display();
+    let spawned = spawn_in_terminal(&command.program, &command.args);
+    match spawned {
+        Ok(()) => Ok(format!(
+            "Sign-in opened in a terminal ({display}). Finish there, then press Rescan."
+        )),
+        Err(e) => Err(format!(
+            "Could not open a terminal ({e}). Run this yourself, then press Rescan: {display}"
+        )),
+    }
+}
+
+fn spawn_in_terminal(program: &str, args: &[String]) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = std::process::Command::new("cmd");
+        cmd.args(["/C", "start", "", program]).args(args);
+        cmd.spawn().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let script = format!(
+            "tell application \"Terminal\" to do script \"{} {}\"",
+            program,
+            args.join(" ")
+        );
+        std::process::Command::new("osascript")
+            .args(["-e", &script])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        for terminal in ["x-terminal-emulator", "gnome-terminal", "konsole", "xterm"] {
+            let mut cmd = std::process::Command::new(terminal);
+            cmd.arg("-e").arg(program).args(args);
+            if cmd.spawn().is_ok() {
+                return Ok(());
+            }
+        }
+        Err("no terminal emulator found".to_string())
+    }
+}
+
 #[tauri::command]
 fn proton_builds() -> Vec<proton::ProtonBuild> {
     let roots = steam::SteamConnector::detect_roots();
@@ -29,7 +143,7 @@ fn proton_builds() -> Vec<proton::ProtonBuild> {
 }
 
 #[tauri::command]
-fn launch_game(id: String) -> Result<(), String> {
+fn launch_game(id: String) -> Result<String, String> {
     let (library, _errors) = scan_all();
     let game = library
         .games
@@ -42,7 +156,12 @@ fn launch_game(id: String) -> Result<(), String> {
         .join("prefixes")
         .join(game.id.replace(':', "-"));
     let command = launch::build_command(game, &builds, proton::umu_available(), Some(compat))
-        .ok_or_else(|| "no launch command for this game on this platform".to_string())?;
+        .ok_or_else(|| {
+            format!(
+                "OmniPlay does not know how to launch {} on this platform yet.",
+                game.title
+            )
+        })?;
     let mut cmd = std::process::Command::new(&command.program);
     cmd.args(&command.args);
     if let Some(dir) = &command.working_dir {
@@ -51,8 +170,15 @@ fn launch_game(id: String) -> Result<(), String> {
     for (key, value) in &command.env {
         cmd.env(key, value);
     }
-    cmd.spawn().map_err(|e| e.to_string())?;
-    Ok(())
+    cmd.spawn().map_err(|e| {
+        format!(
+            "Could not start {} ({} {}): {e}",
+            game.title,
+            command.program,
+            command.args.join(" ")
+        )
+    })?;
+    Ok(format!("Launching {}…", game.title))
 }
 
 #[tauri::command]
@@ -175,6 +301,9 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![
             scan_library,
+            scan_report,
+            store_connect,
+            add_manual_game,
             proton_builds,
             launch_game,
             app_version,

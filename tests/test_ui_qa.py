@@ -64,6 +64,41 @@ check("check_update" in js and "install_update" in js, "update commands not wire
 check('id="autostart-toggle"' in html, "autostart toggle missing")
 check("autostart_set" in js, "autostart not wired")
 
+
+# --- 0.2.1 regression guardrails (real-user report) ---
+# Launch: Play button visible, errors toasted, never swallowed.
+check('play-button' in js and '▶ Play' in js, "visible Play button missing")
+check('id="toast"' in html and 'function toast' in js, "toast missing")
+check('Could not launch' in js, "launch errors not shown")
+check('scan_report' in js, "scan errors/stores not surfaced")
+check('DEMO_GAMES' in js and 'Library scan failed' in js, "demo fallback must be honest")
+
+# Stores screen reachable from header in both modes + manual add.
+for element in ["stores-toggle", "add-game-toggle", "stores", "stores-list",
+                "stores-rescan", "manual-title", "manual-executable", "manual-add"]:
+    check(f'id="{element}"' in html, f"stores element {element} missing")
+check('store_connect' in js and 'add_manual_game' in js, "store commands not wired")
+check('openStores' in js, "stores screen unreachable")
+
+# Every core module surfaces in the Advanced catalog.
+lib = (ROOT / "crates/omniplay-core/src/lib.rs").read_text()
+modules = re.findall(r"pub mod (\w+);", lib)
+for module in modules:
+    if module in ("connector", "model", "vdf"):
+        continue  # internal plumbing, not a user feature
+    check(f'"{module}"' in js, f"core module {module} missing from Advanced catalog")
+check('feature-panel' in html and 'openFeature' in js, "feature panels missing")
+
+# Every invoke() in the UI exists in the Tauri shell handler.
+shell = (ROOT / "src-tauri/src/main.rs").read_text()
+for command in sorted(set(re.findall(r'invoke\("(\w+)"', js))):
+    check(command in shell, f"UI invokes unknown shell command {command}")
+
+# Typing in fields must not trigger game shortcuts; stick + Y wired.
+check('tag === "INPUT"' in js, "keyboard shortcuts hijack typing")
+check('lastStickMove' in js, "left stick navigation missing")
+check('edge(3)' in js, "Y button game settings missing")
+
 if failures:
     print("UI QA failures:")
     for failure in failures:

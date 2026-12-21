@@ -33,11 +33,11 @@ pub fn build_command(
                 env: vec![],
             })
         }
-        LaunchKind::StoreUri { uri } => Some(LaunchCommand {
-            // The OS URI handler routes steam://, epicgames://, etc.
-            program: uri.clone(),
-            args: vec![],
-            working_dir: None,
+        LaunchKind::StoreUri { uri } => Some(uri_command(uri)),
+        LaunchKind::Command { program, args } => Some(LaunchCommand {
+            program: program.clone(),
+            args: args.clone(),
+            working_dir: game.install_dir.clone(),
             env: vec![],
         }),
         LaunchKind::Proton { proton } | LaunchKind::Umu { proton } => {
@@ -104,6 +104,39 @@ pub fn build_command(
     }
 }
 
+/// Command that hands a URI (steam://, epicgames://...) to the OS
+/// handler. Spawning the URI itself as a program never works: no
+/// such executable exists, which is exactly why Steam games did
+/// not launch in 0.2.0.
+pub fn uri_command(uri: &str) -> LaunchCommand {
+    uri_command_for(uri, std::env::consts::OS)
+}
+
+/// `uri_command` with an explicit OS name, for tests.
+pub fn uri_command_for(uri: &str, os: &str) -> LaunchCommand {
+    let (program, args): (&str, Vec<String>) = match os {
+        // `start` is a cmd builtin; the empty string is the window
+        // title argument, without it start treats the URI as title.
+        "windows" => (
+            "cmd",
+            vec![
+                "/C".to_string(),
+                "start".to_string(),
+                String::new(),
+                uri.to_string(),
+            ],
+        ),
+        "macos" => ("open", vec![uri.to_string()]),
+        _ => ("xdg-open", vec![uri.to_string()]),
+    };
+    LaunchCommand {
+        program: program.to_string(),
+        args,
+        working_dir: None,
+        env: vec![],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,6 +179,35 @@ mod tests {
             .replace('\\', "/")
             .ends_with("GE-Proton9-20/proton"));
         assert_eq!(cmd.args[0], "run");
+    }
+
+    #[test]
+    fn store_uri_goes_through_os_handler() {
+        let win = uri_command_for("steam://rungameid/570", "windows");
+        assert_eq!(win.program, "cmd");
+        assert_eq!(win.args, vec!["/C", "start", "", "steam://rungameid/570"]);
+        let mac = uri_command_for("steam://rungameid/570", "macos");
+        assert_eq!(mac.program, "open");
+        assert_eq!(mac.args, vec!["steam://rungameid/570"]);
+        let linux = uri_command_for("steam://rungameid/570", "linux");
+        assert_eq!(linux.program, "xdg-open");
+        assert_eq!(linux.args, vec!["steam://rungameid/570"]);
+        // Regression: the URI itself must never be the program.
+        for cmd in [win, mac, linux] {
+            assert!(!cmd.program.contains("://"));
+        }
+    }
+
+    #[test]
+    fn backend_command_launch() {
+        let mut game = Game::new(Store::Epic, "app", "Epic game");
+        game.launch = LaunchKind::Command {
+            program: "legendary".to_string(),
+            args: vec!["launch".to_string(), "app".to_string()],
+        };
+        let cmd = build_command(&game, &[], false, None).unwrap();
+        assert_eq!(cmd.program, "legendary");
+        assert_eq!(cmd.args, vec!["launch", "app"]);
     }
 
     #[test]

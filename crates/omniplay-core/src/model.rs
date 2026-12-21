@@ -71,6 +71,8 @@ pub enum LaunchKind {
     Native,
     /// Hand off to a store client URI, e.g. `steam://rungameid/<id>`.
     StoreUri { uri: String },
+    /// Run a backend tool command, e.g. `legendary launch <app>`.
+    Command { program: String, args: Vec<String> },
     /// Run a Windows executable through a Proton build on Linux.
     /// `proton` is the name of a detected build (see proton.rs);
     /// `None` means "use the default Proton".

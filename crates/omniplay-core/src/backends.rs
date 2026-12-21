@@ -212,8 +212,9 @@ pub fn parse_legendary_tsv(text: &str, installed: bool) -> Vec<Game> {
         }
         let mut game = Game::new(Store::Epic, app, title);
         game.installed = installed;
-        game.launch = LaunchKind::StoreUri {
-            uri: format!("legendary launch {app}"),
+        game.launch = LaunchKind::Command {
+            program: "legendary".to_string(),
+            args: vec!["launch".to_string(), app.to_string()],
         };
         games.push(game);
     }
@@ -249,8 +250,9 @@ pub fn parse_nile_library(text: &str) -> Vec<Game> {
         }
         let mut game = Game::new(Store::Amazon, &id, &title);
         game.installed = installed;
-        game.launch = LaunchKind::StoreUri {
-            uri: format!("nile launch {id}"),
+        game.launch = LaunchKind::Command {
+            program: "nile".to_string(),
+            args: vec!["launch".to_string(), id.clone()],
         };
         games.push(game);
     }

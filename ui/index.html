@@ -12,6 +12,8 @@
   <nav id="sections" aria-label="Library sections"></nav>
   <div class="header-tools">
     <input id="search" type="search" placeholder="Search games" aria-label="Search games">
+    <button id="stores-toggle" type="button">Stores</button>
+    <button id="add-game-toggle" type="button">Add a game</button>
     <button id="updates-toggle" type="button">Updates</button>
     <button id="mode-toggle" type="button">Advanced</button>
     <button id="text-size" type="button" aria-label="Text size">A</button>
@@ -52,11 +54,49 @@
   </div>
   <p id="autostart-status">On Windows this uses the standard per-user startup entry; turn it off here any time.</p>
 </section>
+<div id="toast" role="alert" hidden></div>
+<section id="stores" hidden aria-label="Stores and accounts">
+  <h2>Stores &amp; accounts</h2>
+  <p>Connect a store once; its games join this library. Detect-only stores have no public library API, so OmniPlay lists their installed games and hands off to the official client.</p>
+  <div class="update-row">
+    <button id="stores-rescan" type="button">Rescan all stores</button>
+    <button id="stores-close" type="button">Close</button>
+  </div>
+  <p id="stores-status" role="status"></p>
+  <div id="stores-list"></div>
+  <h3>Add a game manually</h3>
+  <p>Any executable: DRM-free games, emulators, recompiled titles.</p>
+  <div class="update-row">
+    <label for="manual-title">Title</label>
+    <input id="manual-title" type="text" placeholder="My game">
+    <label for="manual-executable">Executable path</label>
+    <input id="manual-executable" type="text" placeholder="C:\Games\mygame.exe or /home/you/games/mygame">
+    <label for="manual-profile">Launch profile</label>
+    <select id="manual-profile">
+      <option value="native">Native</option>
+      <option value="proton">Proton (Linux)</option>
+      <option value="umu">umu + Proton (Linux)</option>
+      <option value="wine">Wine</option>
+      <option value="mac-compat">macOS wrapper</option>
+    </select>
+    <button id="manual-add" type="button">Add game</button>
+  </div>
+  <p id="manual-status" role="status"></p>
+</section>
 <nav id="filters" aria-label="Store filters" hidden></nav>
 <section id="advanced" hidden aria-label="Advanced features">
   <h2>Advanced</h2>
   <p>Everything below is optional. Simple mode stays one click away.</p>
-  <ul id="advanced-list"></ul>
+  <div id="advanced-list"></div>
+  <section id="feature-panel" hidden aria-label="Feature details">
+    <h3 id="feature-title"></h3>
+    <p id="feature-status"></p>
+    <p id="feature-detail"></p>
+    <div class="update-row">
+      <button id="feature-action" type="button" hidden></button>
+      <button id="feature-close" type="button">Close</button>
+    </div>
+  </section>
 </section>
 <section id="game-settings" hidden aria-label="Game settings">
   <h2 id="settings-title">Game settings</h2>
@@ -112,13 +152,14 @@
 </section>
 <main>
   <section id="grid" aria-label="Game library"></section>
-  <p id="empty" hidden>No games here yet. Connect a store or add a game manually.</p>
+  <p id="empty" hidden>No games here yet. <button id="empty-stores" type="button">Connect a store or add a game</button></p>
 </main>
 <footer>
   <span><kbd>A</kbd> / <kbd>Enter</kbd> Play</span>
   <span><kbd>B</kbd> / <kbd>Esc</kbd> Back</span>
   <span><kbd>X</kbd> Favorite</span>
   <span><kbd>S</kbd> Game settings</span>
+  <span><kbd>Y</kbd> Game settings</span>
   <span>Navigate with the D-pad, left stick or arrow keys</span>
 </footer>
 <div id="firstrun" hidden role="dialog" aria-label="Welcome">
@@ -131,7 +172,7 @@
       <li>Advanced features live behind the Advanced button, never in your way.</li>
     </ol>
     <div class="firstrun-actions">
-      <button id="firstrun-connect" type="button">Connect stores later</button>
+      <button id="firstrun-connect" type="button">Connect my stores</button>
       <button id="firstrun-skip" type="button">Skip, show my games</button>
     </div>
   </div>

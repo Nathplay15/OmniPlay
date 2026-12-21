@@ -235,3 +235,82 @@ kbd {
 #update-progress { width: 100%; height: 1rem; }
 #update-notes { white-space: pre-wrap; max-height: 10rem; overflow-y: auto; }
 select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Stores screen, feature catalog, toast, Play button (0.2.1). */
+#toast {
+  margin: 0.8rem var(--safe-x) 0;
+  background: #2a3358;
+  border: 2px solid var(--focus);
+  border-radius: 12px;
+  padding: 0.7rem 1rem;
+  overflow-wrap: anywhere;
+}
+#stores {
+  margin: 0.8rem var(--safe-x) 0;
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 1rem 1.2rem;
+}
+#stores-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.store-card {
+  background: #101623;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+}
+.store-card h3 { margin: 0 0 0.3rem; }
+.store-card p { color: var(--muted); margin: 0.3rem 0; overflow-wrap: anywhere; }
+.store-state { color: var(--focus); font-weight: 600; }
+.store-card button, #stores button, #feature-panel button, #empty button {
+  background: var(--accent);
+  color: #fff;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  padding: 0.45rem 1.1rem;
+  font-size: 1rem;
+  cursor: pointer;
+  max-width: 100%;
+}
+#advanced-list { columns: auto; }
+.feature-group h3 { margin: 1rem 0 0.4rem; }
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 0.6rem;
+}
+.feature-grid button {
+  background: #101623;
+  color: var(--text);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.95rem;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.feature-grid button .feature-state { display: block; color: var(--muted); font-size: 0.85rem; }
+#feature-panel {
+  margin-top: 1rem;
+  background: #101623;
+  border-radius: 12px;
+  padding: 1rem;
+}
+#feature-status { color: var(--focus); font-weight: 600; }
+.card .play-button {
+  display: none;
+  width: 100%;
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  padding: 0.55rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.card.focused .play-button { display: block; }
