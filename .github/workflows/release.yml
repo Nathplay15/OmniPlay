@@ -43,3 +43,26 @@ jobs:
           releaseDraft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
           includeUpdaterJson: true
+
+  flatpak:
+    name: Flatpak bundle
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install flatpak-builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Build Flatpak
+        run: |
+          flatpak-builder --user --force-clean --disable-rofiles-fuse \
+            --install-deps-from=flathub --repo=flatpak-repo build-dir \
+            packaging/flatpak/io.github.Nathplay15.OmniPlay.yml
+          VERSION="${GITHUB_REF_NAME#v}"
+          flatpak build-bundle flatpak-repo "OmniPlay-${VERSION}.flatpak" \
+            io.github.Nathplay15.OmniPlay
+      - name: Upload Flatpak to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${GITHUB_REF_NAME}" OmniPlay-*.flatpak --clobber
