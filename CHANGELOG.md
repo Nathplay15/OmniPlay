@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0
+
+Real Epic Games direct launcher fix, Big Picture Console default mode, authentic store brand icons, and complete 14-language UI translation:
+
+- **Fixed Epic Games & Windows game launching (Hob and all Epic/GOG/Amazon titles)**:
+  - Replaced fire-and-forget `legendary launch` (`subprocess.Popen(..., shell=True)`) with **`legendary launch --skip-version-check --json`** (`DirectLaunchPlan`) so OmniPlay spawns the real game executable directly with its exact working directory, Epic auth tokens, and real process tracking.
+  - Removed `CREATE_NO_WINDOW` when spawning game processes (`BackendCommand::command_visible()`) so Windows GUI / DirectX / Unreal games are never suppressed or closed on launch.
+- **Console-first Big Picture by default (`F10`)**:
+  - OmniPlay now opens directly in immersive **Big Picture** console mode by default, with a 1-click **Desktop / Big Picture** toggle (`F10`).
+  - Crisp, recognizable vector brand logos & official colors for **Steam**, **Epic Games**, **GOG**, **Amazon Prime**, **itch.io**, **EA**, **Ubisoft**, **Xbox**, and **Battle.net**.
+  - Clean icon-only store badge on game cards — zero text overlap over artwork.
+- **100% localized modals & screens (14 languages)**:
+  - Translated the **Quit OmniPlay** dialog (*Quitter OmniPlay ? / Rester / Quitter*), **Welcome** screen, **Stores** cards & buttons, **Game Settings**, and **Footer** across all 14 languages.
+
 ## 0.5.1
 
 - **Fixed in-app auto-updater**: `checkForUpdates()` now reads `decision.status === "update_available"` (matching Rust's `#[serde(tag = "status", rename_all = "snake_case")]`) instead of `decision.kind`, unlocking the 1-click **Install update** button and update banner.

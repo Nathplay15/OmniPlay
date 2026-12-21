@@ -19,29 +19,29 @@ const STORE_LABELS = {
 };
 
 const STORE_COLORS = {
-  steam: "#1b4965",
-  epic: "#2b2d42",
-  gog: "#7c3aed",
-  amazon: "#0ea5e9",
-  itch: "#e11d48",
-  ea: "#dc2626",
-  ubisoft: "#2563eb",
-  xbox: "#15803d",
-  battlenet: "#0284c7",
+  steam: "#1b2838",
+  epic: "#202020",
+  gog: "#7b2cbf",
+  amazon: "#00a8e1",
+  itch: "#fa5c5c",
+  ea: "#ff4747",
+  ubisoft: "#0070ff",
+  xbox: "#107c10",
+  battlenet: "#00aeff",
   manual: "#6366f1",
 };
 
 const STORE_SVGS = {
-  steam: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-9.9 8.6l5.3 2.2a2.9 2.9 0 0 1 1.6-.5l2.4-3.5v-.1a3.8 3.8 0 1 1 3.8 3.8h-.1l-3.4 2.4a2.9 2.9 0 0 1-5.8.2l-3.7-1.5A10 10 0 1 0 12 2zm3.2 4.9a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 0 0 0-4.2zM8.8 14.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z"/></svg>`,
-  epic: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v14.2L12 21l-8-3.8V3zm3.2 3.2v9.6l4.8 2.2 4.8-2.2V6.2H7.2zm2 1.8h5.6v1.5h-4v1.7h3.5v1.4h-3.5v1.8h4.1v1.5H9.2V8z"/></svg>`,
-  gog: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm2.5 5.2A2.8 2.8 0 1 0 10 13.5v-1.8H8.2v1.2h.6a1.4 1.4 0 1 1-.3-2.5l.9-1a2.8 2.8 0 0 0-1.9-.2zm4.5 0a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zm0 1.4a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8zm4.8-1.4a2.8 2.8 0 1 0 2.2 4.5v-1.8h-1.8v1.2h.6a1.4 1.4 0 1 1-.3-2.5l.9-1a2.8 2.8 0 0 0-1.6-.4z"/></svg>`,
-  amazon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17.5c4.2 2.4 9.8 2.4 14.2-.2.5-.3.2-1-.4-.8-4 1.7-9 1.7-13.3-.2-.6-.2-1 .8-.5 1.2zm14.8-1.6c-.4-.5-2.6-.3-3.6-.1-.3 0-.4-.2-.1-.4 1.8-1.2 4.7-.9 5-.4.3.4-.1 3.3-1.8 4.7-.3.2-.5.1-.4-.2.4-.9 1.2-3.1.9-3.6zM12 4a4.5 4.5 0 0 0-4.5 4.5c0 2.5 2 4.5 4.5 4.5s4.5-2 4.5-4.5A4.5 4.5 0 0 0 12 4zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></svg>`,
-  itch: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5 3 9.5c0 1.4 1.1 2.4 2.4 2.4 1.1 0 2-.7 2.2-1.7.2 1 1.1 1.7 2.2 1.7s2-.7 2.2-1.7c.2 1 1.1 1.7 2.2 1.7s2-.7 2.2-1.7c.2 1 1.1 1.7 2.2 1.7 1.3 0 2.4-1 2.4-2.4L19.5 5h-15zM5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5h-2v2h-2v-2H9v2H7v-2H5z"/></svg>`,
-  ea: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16.5h7.2l1-2.2H6.1l1.1-2.1h4.6l1-2H8.1l.9-1.8h6.2L12.6 16.5h2.5l1.4-2.9h2.2l.4 2.9h2.4L19.4 7.5h-2.6l-1.5 3.1-1-3.1H6.6L3 16.5zm14.3-4.6 1.1-2.4.4 2.4h-1.5z"/></svg>`,
-  ubisoft: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 1 0 9.5 9.5A9.5 9.5 0 0 0 12 2.5zm0 2.6a6.9 6.9 0 0 1 6.7 5.3c-1.5-2-4-3.1-6.7-2.6-2.9.5-5 3-4.8 5.9a4.7 4.7 0 0 0 9.2 1.1 2.9 2.9 0 1 1-5.5-1.2 1.6 1.6 0 1 1 2.5 1.3 3.2 3.2 0 0 0 1.4-3.6 3.5 3.5 0 0 0-4.3-2.3 5.2 5.2 0 0 1 1.5-3.9z"/></svg>`,
-  xbox: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm4.8 3.6a7.7 7.7 0 0 1 2.5 9.7c-.8-2.3-2.6-4.7-5-6.6 1.1-1.3 2-2.4 2.5-3.1zm-9.6 0c.5.7 1.4 1.8 2.5 3.1-2.4 1.9-4.2 4.3-5 6.6a7.7 7.7 0 0 1 2.5-9.7zM12 10.6c2.6 2 4.6 4.7 5.3 7.3a7.8 7.8 0 0 1-10.6 0c.7-2.6 2.7-5.3 5.3-7.3z"/></svg>`,
-  battlenet: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-2.6 0-4.8 2.4-5.4 5.8-2.9 1.1-4.6 3-4.6 4.7 0 2.2 2.8 3.9 6.8 4.2 1.5 2.1 3.3 3.3 4.8 3.3 2.1 0 3.7-2.5 4.1-6.1 2.6-1.2 4.3-2.9 4.3-4.6 0-2.2-2.7-3.9-6.6-4.2C14.3 4.1 13.2 3 12 3zm0 5.4a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2z"/></svg>`,
-  manual: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zm7 4v3H8v2h3v3h2v-3h3v-2h-3v-3h-2z"/></svg>`,
+  steam: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.98 0C5.66 0 .48 4.91.03 11.12l6.43 2.66a3.4 3.4 0 0 1 1.93-.6l2.86-4.14v-.06a4.54 4.54 0 1 1 4.54 4.54h-.11l-4.07 2.91a3.42 3.42 0 0 1-6.8.3L.16 14.8A12 12 0 1 0 11.98 0zm3.81 5.95a3.03 3.03 0 1 0 0 6.06 3.03 3.03 0 0 0 0-6.06zm0 1.07a1.96 1.96 0 1 1 0 3.92 1.96 1.96 0 0 1 0-3.92zM8.1 14.37a2.55 2.55 0 0 0-1.1.25l1.46.6a1.88 1.88 0 1 1-1.44 3.47l-1.4-.58a2.55 2.55 0 1 0 2.48-3.74z"/></svg>`,
+  epic: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.54 1.5h16.92c.86 0 1.54.68 1.54 1.54v14.8c0 .62-.36 1.18-.92 1.43l-8.46 3.58a1.6 1.6 0 0 1-1.24 0L2.92 19.27A1.55 1.55 0 0 1 2 17.84V3.04C2 2.18 2.68 1.5 3.54 1.5zm1.96 2v13.86l6.5 2.75 6.5-2.75V3.5H5.5zm2.2 2h8.6v1.9h-6.3v2.3h5.4v1.8h-5.4v2.5h6.5v1.9H7.7V5.5z"/></svg>`,
+  gog: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 2h15.6A2.2 2.2 0 0 1 22 4.2v15.6a2.2 2.2 0 0 1-2.2 2.2H4.2A2.2 2.2 0 0 1 2 19.8V4.2A2.2 2.2 0 0 1 4.2 2zm1.8 6.8a3.2 3.2 0 1 0 2.8 4.7V11.2H6.7v1.4h.9a1.8 1.8 0 1 1-.4-3l1.1-1.1a3.2 3.2 0 0 0-2.3.3zm6 0a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zm0 1.6a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zm5.6-1.6a3.2 3.2 0 1 0 2.6 5.1V11.2h-2.1v1.4h.9a1.8 1.8 0 1 1-.4-3l1.1-1.1a3.2 3.2 0 0 0-2.1-.3z"/></svg>`,
+  amazon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.96 13.72c0 .93.02 1.7-.45 2.52-.38.67-.98 1.08-1.65 1.08-.92 0-1.45-.7-1.45-1.73 0-2.03 1.82-2.4 3.55-2.4v.53zm2.4 5.83c-.16.14-.39.15-.57.06-.8-.67-.94-.98-1.38-1.61-1.32 1.35-2.26 1.75-3.97 1.75-2.03 0-3.61-1.25-3.61-3.76 0-1.96 1.06-3.29 2.57-3.94 1.31-.58 3.14-.68 4.54-.84v-.31c0-.58.04-1.26-.3-1.76-.3-.45-.86-.63-1.36-.63-.92 0-1.74.47-1.94 1.45-.04.22-.2.43-.42.44l-2.35-.25c-.2-.04-.42-.2-.36-.5C8.08 7.5 10.3 6.5 12.26 6.5c1.1 0 2.54.29 3.41 1.13 1.1 1.03 1 2.4 1 3.9v3.53c0 1.06.44 1.53.85 2.1.15.2.18.45-.01.6-.46.39-1.29 1.11-1.74 1.51l.59.28zM20.2 19.6c-2.33 1.72-5.7 2.63-8.6 2.63-4.07 0-7.74-1.5-10.51-4-.22-.2-.02-.47.24-.32 3 1.75 6.72 2.8 10.55 2.8 2.58 0 5.42-.54 8.03-1.64.39-.17.72.26.29.53zm.98-1.12c-.3-.38-1.97-.18-2.72-.09-.23.03-.26-.17-.06-.32 1.33-.93 3.51-.66 3.76-.35.25.31-.07 2.5-1.31 3.54-.19.16-.37.07-.29-.14.28-.7.91-2.26.62-2.64z"/></svg>`,
+  itch: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.13 1.34C2.08 1.96.02 4.32 0 4.95v1.03c0 1.3 1.22 2.45 2.33 2.45 1.33 0 2.44-1.1 2.44-2.41 0 1.31 1.07 2.41 2.4 2.41 1.33 0 2.35-1.1 2.35-2.41 0 1.31 1.12 2.41 2.45 2.41h.06c1.33 0 2.45-1.1 2.45-2.41 0 1.31 1.02 2.41 2.35 2.41 1.33 0 2.4-1.1 2.4-2.41 0 1.31 1.11 2.41 2.44 2.41 1.11 0 2.33-1.15 2.33-2.45V4.95c-.02-.63-2.08-2.99-3.13-3.61C17.18 1.19 14.59 1.17 12 1.17s-5.18.02-8.87.17zM2.16 10.6c-.12 2.68-.18 7.5.14 9.57.27 1.72 1.85 2.66 4.7 2.66h10c2.85 0 4.43-.94 4.7-2.66.32-2.07.26-6.89.14-9.57-.6.38-1.26.58-1.94.58-1.08 0-2.06-.49-2.74-1.29-.68.8-1.66 1.29-2.74 1.29-1.09 0-2.07-.49-2.75-1.3-.68.81-1.66 1.3-2.75 1.3-1.08 0-2.06-.49-2.74-1.29-.68.8-1.66 1.29-2.74 1.29-.68 0-1.34-.2-1.94-.58zm5.34 2.4 2.2 2.2H14.3l2.2-2.2 2.2 2.2-1.2 1.2v3.6h-2.5v-2.4h-6v2.4H6.5v-3.6l-1.2-1.2 2.2-2.2z"/></svg>`,
+  ea: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 16.5h9.6l1.2-2.2H5.8l1.2-2.1h5.6l1.2-2.1H8.2l1.1-2h7.4L13.1 16.5h2.9l1.8-3.3h2.8l.5 3.3H23L20.7 6.8h-3.1l-1.9 3.6-1.2-3.6H6.9L1.5 16.5zm17.1-5.2 1.3-2.7.5 2.7h-1.8z"/></svg>`,
+  ubisoft: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5C6.2 1.5 1.5 6.2 1.5 12S6.2 22.5 12 22.5 22.5 17.8 22.5 12 17.8 1.5 12 1.5zm1.1 2.7c3.9.4 6.9 3.6 7.1 7.5-1.8-2.9-5.1-4.6-8.6-4-3.7.6-6.4 3.9-6.2 7.6.2 3.3 2.9 5.9 6.2 6 3.5.1 6.3-2.5 6.5-5.9.2-2.8-1.8-5.3-4.6-5.7-2.6-.4-5 1.3-5.5 3.9-.4 2.1.9 4.1 3 4.6 1.8.4 3.6-.7 4-2.5.4-1.5-.6-3-2.1-3.3-1.2-.2-2.3.5-2.6 1.7-.2.9.4 1.8 1.3 2 .7.2 1.4-.3 1.6-1 .1-.5-.2-1-.7-1.1-.4-.1-.8.2-.9.6-.1-.8.4-1.6 1.2-1.8 1.1-.3 2.2.4 2.5 1.5.4 1.4-.5 2.9-1.9 3.3-1.8.5-3.7-.6-4.2-2.4-.6-2.2.7-4.5 2.9-5.1 2.7-.7 5.5.9 6.2 3.6.8 3.2-1.1 6.5-4.3 7.3-3.7 1-7.5-1.2-8.5-4.9C3.2 9.4 5.7 5.1 10 4.2c1-.2 2.1-.2 3.1 0z"/></svg>`,
+  xbox: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5A10.5 10.5 0 1 0 22.5 12 10.51 10.51 0 0 0 12 1.5zm5.82 3.84a8.9 8.9 0 0 1 2.48 11.4c-.98-2.68-3.04-5.44-5.75-7.68 1.36-1.52 2.6-2.88 3.27-3.72zM6.18 5.34c.67.84 1.91 2.2 3.27 3.72-2.71 2.24-4.77 5-5.75 7.68a8.9 8.9 0 0 1 2.48-11.4zM12 3.22c1.48 0 2.88.36 4.12 1-.94.74-2.34 1.96-4.12 3.64-1.78-1.68-3.18-2.9-4.12-3.64a8.7 8.7 0 0 1 4.12-1zm0 7.7c3.1 2.44 5.52 5.66 6.22 8.6a8.88 8.88 0 0 1-12.44 0c.7-2.94 3.12-6.16 6.22-8.6z"/></svg>`,
+  battlenet: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2c-3 0-5.4 2.5-6.1 6.2-3.3 1.2-5.1 3.3-5.1 5.3 0 2.5 3.1 4.4 7.5 4.8 1.7 2.4 3.7 3.7 5.4 3.7 2.4 0 4.3-2.7 4.7-6.8 2.9-1.3 4.4-3.2 4.4-5.1 0-2.4-3-4.3-7.3-4.7C14.7 3.1 13.5 2 12.2 2zm-.2 6.2a3.8 3.8 0 1 1 0 7.6 3.8 3.8 0 0 1 0-7.6z"/></svg>`,
+  manual: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6h11A4.5 4.5 0 0 1 22 10.5v2.2a4.8 4.8 0 0 1-4.8 4.8c-1.5 0-2.8-.7-3.7-1.8h-3c-.9 1.1-2.2 1.8-3.7 1.8A4.8 4.8 0 0 1 2 12.7v-2.2A4.5 4.5 0 0 1 6.5 6zm.5 3.5v2H5v1.5h2v2h1.5v-2h2V11.5h-2v-2H7zm9.5.8a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2zm2.2 2.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></svg>`,
 };
 
 function storeLogoSvg(id) {
@@ -485,9 +485,230 @@ const I18N = {
   },
 };
 
+const I18N_EXTRA = {
+  en: {
+    nav_desktop: "Desktop", btn_uninstall: "Uninstall",
+    quit_title: "Quit OmniPlay?", quit_stay: "Stay",
+    quit_msg_saved: "Your library and settings are saved.",
+    quit_msg_dl: "A download is in progress. Quitting now will stop active downloads.",
+    welcome_title: "Welcome to OmniPlay",
+    welcome_sub: "Every store, one Big Screen console library. Sign in right inside OmniPlay, install and play.",
+    welcome_step1: "Connect Epic, GOG, Amazon, Steam or itch.io in one click — no terminal needed.",
+    welcome_step2: "Your installed and owned games appear together with cover art.",
+    welcome_step3: "Press Play or Install directly from your controller or keyboard.",
+    welcome_connect: "Connect my stores", welcome_skip: "Skip, show my games",
+    store_connected: "Connected", store_connect: "Connect", store_disconnect: "Disconnect",
+    store_install_connect: "Install & connect", store_oneclick: "One-click setup",
+    store_ready_signin: "Ready to sign in", store_local: "Local detect", store_not_detected: "Not detected",
+    store_games_count: "games in library", btn_rescan_short: "Rescan",
+  },
+  fr: {
+    nav_desktop: "Bureau", btn_uninstall: "Désinstaller",
+    quit_title: "Quitter OmniPlay ?", quit_stay: "Rester",
+    quit_msg_saved: "Votre bibliothèque et vos paramètres sont enregistrés.",
+    quit_msg_dl: "Un téléchargement est en cours. Quitter maintenant l'interrompra.",
+    welcome_title: "Bienvenue dans OmniPlay",
+    welcome_sub: "Tous vos stores dans une seule console Big Screen. Connectez-vous ici, installez et jouez.",
+    welcome_step1: "Connectez Epic, GOG, Amazon, Steam ou itch.io en un clic — sans terminal.",
+    welcome_step2: "Vos jeux installés et possédés apparaissent ensemble avec leurs jaquettes.",
+    welcome_step3: "Appuyez sur Jouer ou Installer directement à la manette ou au clavier.",
+    welcome_connect: "Connecter mes stores", welcome_skip: "Passer, voir mes jeux",
+    store_connected: "Connecté", store_connect: "Connecter", store_disconnect: "Déconnecter",
+    store_install_connect: "Installer et connecter", store_oneclick: "Installation 1 clic",
+    store_ready_signin: "Prêt à se connecter", store_local: "Détection locale", store_not_detected: "Non détecté",
+    store_games_count: "jeux dans la bibliothèque", btn_rescan_short: "Actualiser",
+  },
+  es: {
+    nav_desktop: "Escritorio", btn_uninstall: "Desinstalar",
+    quit_title: "¿Salir de OmniPlay?", quit_stay: "Quedarse",
+    quit_msg_saved: "Tu biblioteca y ajustes están guardados.",
+    quit_msg_dl: "Hay una descarga en curso. Salir ahora la detendrá.",
+    welcome_title: "Bienvenido a OmniPlay", welcome_sub: "Todas tus tiendas en una sola consola Big Screen.",
+    welcome_step1: "Conecta Epic, GOG, Amazon, Steam o itch.io en un clic.",
+    welcome_step2: "Tus juegos instalados y comprados aparecen juntos con sus carátulas.",
+    welcome_step3: "Pulsa Jugar o Instalar directamente con tu mando o teclado.",
+    welcome_connect: "Conectar mis tiendas", welcome_skip: "Omitir, ver mis juegos",
+    store_connected: "Conectado", store_connect: "Conectar", store_disconnect: "Desconectar",
+    store_install_connect: "Instalar y conectar", store_oneclick: "Configuración 1 clic",
+    store_ready_signin: "Listo para iniciar sesión", store_local: "Detección local", store_not_detected: "No detectado",
+    store_games_count: "juegos en biblioteca", btn_rescan_short: "Actualizar",
+  },
+  de: {
+    nav_desktop: "Desktop", btn_uninstall: "Deinstallieren",
+    quit_title: "OmniPlay beenden?", quit_stay: "Bleiben",
+    quit_msg_saved: "Deine Bibliothek und Einstellungen sind gespeichert.",
+    quit_msg_dl: "Ein Download läuft. Beim Beenden wird er abgebrochen.",
+    welcome_title: "Willkommen bei OmniPlay", welcome_sub: "Alle Stores in einer Big-Screen-Konsole.",
+    welcome_step1: "Verbinde Epic, GOG, Amazon, Steam oder itch.io mit einem Klick.",
+    welcome_step2: "Deine installierten und gekauften Spiele erscheinen gemeinsam mit Covern.",
+    welcome_step3: "Starte oder installiere direkt mit Controller oder Tastatur.",
+    welcome_connect: "Stores verbinden", welcome_skip: "Überspringen",
+    store_connected: "Verbunden", store_connect: "Verbinden", store_disconnect: "Trennen",
+    store_install_connect: "Installieren & verbinden", store_oneclick: "1-Klick-Setup",
+    store_ready_signin: "Bereit zur Anmeldung", store_local: "Lokal erkannt", store_not_detected: "Nicht erkannt",
+    store_games_count: "Spiele in Bibliothek", btn_rescan_short: "Aktualisieren",
+  },
+  it: {
+    nav_desktop: "Desktop", btn_uninstall: "Disinstalla",
+    quit_title: "Uscire da OmniPlay?", quit_stay: "Resta",
+    quit_msg_saved: "Libreria e impostazioni sono salvate.",
+    quit_msg_dl: "Download in corso. Uscendo ora verrà interrotto.",
+    welcome_title: "Benvenuto su OmniPlay", welcome_sub: "Tutti i tuoi store in un'unica console Big Screen.",
+    welcome_step1: "Collega Epic, GOG, Amazon, Steam o itch.io in un clic.",
+    welcome_step2: "I tuoi giochi installati e posseduti appaiono insieme con le copertine.",
+    welcome_step3: "Premi Gioca o Installa dal controller o dalla tastiera.",
+    welcome_connect: "Collega i miei store", welcome_skip: "Salta, mostra i giochi",
+    store_connected: "Connesso", store_connect: "Connetti", store_disconnect: "Disconnetti",
+    store_install_connect: "Installa e connetti", store_oneclick: "Configurazione 1 clic",
+    store_ready_signin: "Pronto per accedere", store_local: "Rilevamento locale", store_not_detected: "Non rilevato",
+    store_games_count: "giochi in libreria", btn_rescan_short: "Aggiorna",
+  },
+  pt: {
+    nav_desktop: "Desktop", btn_uninstall: "Desinstalar",
+    quit_title: "Sair do OmniPlay?", quit_stay: "Ficar",
+    quit_msg_saved: "Sua biblioteca e definições estão salvas.",
+    quit_msg_dl: "Um download está em andamento. Sair agora irá interrompê-lo.",
+    welcome_title: "Bem-vindo ao OmniPlay", welcome_sub: "Todas as suas lojas em um console Big Screen.",
+    welcome_step1: "Conecte Epic, GOG, Amazon, Steam ou itch.io em um clique.",
+    welcome_step2: "Seus jogos instalados e comprados aparecem juntos com capas.",
+    welcome_step3: "Pressione Jogar ou Instalar pelo controle ou teclado.",
+    welcome_connect: "Conectar minhas lojas", welcome_skip: "Pular, ver meus jogos",
+    store_connected: "Conectado", store_connect: "Conectar", store_disconnect: "Desconectar",
+    store_install_connect: "Instalar e conectar", store_oneclick: "Setup 1 clique",
+    store_ready_signin: "Pronto para entrar", store_local: "Detecção local", store_not_detected: "Não detectado",
+    store_games_count: "jogos na biblioteca", btn_rescan_short: "Atualizar",
+  },
+  nl: {
+    nav_desktop: "Bureaublad", btn_uninstall: "Verwijderen",
+    quit_title: "OmniPlay sluiten?", quit_stay: "Blijven",
+    quit_msg_saved: "Je bibliotheek en instellingen zijn opgeslagen.",
+    quit_msg_dl: "Er loopt een download. Sluiten stopt deze download.",
+    welcome_title: "Welkom bij OmniPlay", welcome_sub: "Alle winkels in één Big Screen-console.",
+    welcome_step1: "Verbind Epic, GOG, Amazon, Steam of itch.io met één klik.",
+    welcome_step2: "Je geïnstalleerde en gekochte games verschijnen samen met hoezen.",
+    welcome_step3: "Druk op Spelen of Installeren met controller of toetsenbord.",
+    welcome_connect: "Winkels verbinden", welcome_skip: "Overslaan",
+    store_connected: "Verbonden", store_connect: "Verbinden", store_disconnect: "Ontkoppelen",
+    store_install_connect: "Installeren & verbinden", store_oneclick: "1-klik setup",
+    store_ready_signin: "Klaar om in te loggen", store_local: "Lokaal gedetecteerd", store_not_detected: "Niet gevonden",
+    store_games_count: "games in bibliotheek", btn_rescan_short: "Vernieuwen",
+  },
+  pl: {
+    nav_desktop: "Pulpit", btn_uninstall: "Odinstaluj",
+    quit_title: "Wyjść z OmniPlay?", quit_stay: "Zostań",
+    quit_msg_saved: "Twoja biblioteka i ustawienia są zapisane.",
+    quit_msg_dl: "Trwa pobieranie. Wyjście przerwie aktywne pobieranie.",
+    welcome_title: "Witaj w OmniPlay", welcome_sub: "Wszystkie sklepy w jednej konsoli Big Screen.",
+    welcome_step1: "Połącz Epic, GOG, Amazon, Steam lub itch.io jednym kliknięciem.",
+    welcome_step2: "Zainstalowane i posiadane gry pojawiają się razem z okładkami.",
+    welcome_step3: "Naciśnij Graj lub Zainstaluj padem albo klawiaturą.",
+    welcome_connect: "Połącz sklepy", welcome_skip: "Pomiń",
+    store_connected: "Połączono", store_connect: "Połącz", store_disconnect: "Rozłącz",
+    store_install_connect: "Zainstaluj i połącz", store_oneclick: "Konfiguracja 1 klik",
+    store_ready_signin: "Gotowe do logowania", store_local: "Lokalnie", store_not_detected: "Nie wykryto",
+    store_games_count: "gier w bibliotece", btn_rescan_short: "Odśwież",
+  },
+  ru: {
+    nav_desktop: "Рабочий стол", btn_uninstall: "Удалить",
+    quit_title: "Выйти из OmniPlay?", quit_stay: "Остаться",
+    quit_msg_saved: "Библиотека и настройки сохранены.",
+    quit_msg_dl: "Идёт загрузка. Выход остановит активные загрузки.",
+    welcome_title: "Добро пожаловать в OmniPlay", welcome_sub: "Все магазины в одной консоли Big Screen.",
+    welcome_step1: "Подключите Epic, GOG, Amazon, Steam или itch.io в один клик.",
+    welcome_step2: "Установленные и купленные игры отображаются вместе с обложками.",
+    welcome_step3: "Нажмите Играть или Установить с геймпада или клавиатуры.",
+    welcome_connect: "Подключить магазины", welcome_skip: "Пропустить",
+    store_connected: "Подключено", store_connect: "Подключить", store_disconnect: "Отключить",
+    store_install_connect: "Установить и войти", store_oneclick: "Установка в 1 клик",
+    store_ready_signin: "Готово ко входу", store_local: "Локально", store_not_detected: "Не найдено",
+    store_games_count: "игр в библиотеке", btn_rescan_short: "Обновить",
+  },
+  ja: {
+    nav_desktop: "デスクトップ", btn_uninstall: "アンインストール",
+    quit_title: "OmniPlayを終了しますか？", quit_stay: "キャンセル",
+    quit_msg_saved: "ライブラリと設定は保存されています。",
+    quit_msg_dl: "ダウンロード中です。終了すると中断されます。",
+    welcome_title: "OmniPlayへようこそ", welcome_sub: "すべてのストアを1つのコンソール画面に統合。",
+    welcome_step1: "Epic、GOG、Amazon、Steam、itch.ioをワンクリックで連携。",
+    welcome_step2: "所有・インストール済みのゲームをアートワーク付きで一覧表示。",
+    welcome_step3: "コントローラーやキーボードからそのままプレイ・インストール。",
+    welcome_connect: "ストアを連携", welcome_skip: "スキップ",
+    store_connected: "連携済み", store_connect: "連携する", store_disconnect: "連携解除",
+    store_install_connect: "導入して連携", store_oneclick: "ワンクリック設定",
+    store_ready_signin: "サインイン可能", store_local: "ローカル検出", store_not_detected: "未検出",
+    store_games_count: "本のゲーム", btn_rescan_short: "再スキャン",
+  },
+  ko: {
+    nav_desktop: "데스크톱", btn_uninstall: "제거",
+    quit_title: "OmniPlay를 종료할까요?", quit_stay: "머무르기",
+    quit_msg_saved: "라이브러리와 설정이 저장되었습니다.",
+    quit_msg_dl: "다운로드가 진행 중입니다. 종료하면 중단됩니다.",
+    welcome_title: "OmniPlay에 오신 것을 환영합니다", welcome_sub: "모든 스토어를 하나의 콘솔 라이브러리에.",
+    welcome_step1: "Epic, GOG, Amazon, Steam, itch.io를 원클릭으로 연결하세요.",
+    welcome_step2: "설치된 게임과 보유한 게임이 표지와 함께 표시됩니다.",
+    welcome_step3: "컨트롤러나 키보드로 바로 플레이 또는 설치하세요.",
+    welcome_connect: "스토어 연결", welcome_skip: "건너뛰기",
+    store_connected: "연결됨", store_connect: "연결", store_disconnect: "연결 해제",
+    store_install_connect: "설치 및 연결", store_oneclick: "원클릭 설정",
+    store_ready_signin: "로그인 준비됨", store_local: "로컬 감지", store_not_detected: "감지 안 됨",
+    store_games_count: "개의 게임", btn_rescan_short: "새로고침",
+  },
+  zh: {
+    nav_desktop: "桌面模式", btn_uninstall: "卸载",
+    quit_title: "退出 OmniPlay？", quit_stay: "留下",
+    quit_msg_saved: "您的游戏库和设置已保存。",
+    quit_msg_dl: "正在下载游戏，现在退出将中断下载。",
+    welcome_title: "欢迎使用 OmniPlay", welcome_sub: "将所有商店汇聚于一个大屏主机界面。",
+    welcome_step1: "一键连接 Epic、GOG、Amazon、Steam 或 itch.io。",
+    welcome_step2: "已安装和已拥有的游戏将附带封面集中展示。",
+    welcome_step3: "直接使用手柄或键盘启动或安装游戏。",
+    welcome_connect: "连接我的商店", welcome_skip: "跳过，查看游戏",
+    store_connected: "已连接", store_connect: "连接", store_disconnect: "断开",
+    store_install_connect: "安装并连接", store_oneclick: "一键配置",
+    store_ready_signin: "可登录", store_local: "本地检测", store_not_detected: "未检测到",
+    store_games_count: "款游戏", btn_rescan_short: "刷新",
+  },
+  tr: {
+    nav_desktop: "Masaüstü", btn_uninstall: "Kaldır",
+    quit_title: "OmniPlay kapatılsın mı?", quit_stay: "Kal",
+    quit_msg_saved: "Kütüphanen ve ayarların kaydedildi.",
+    quit_msg_dl: "Bir indirme sürüyor. Şimdi kapatmak indirmeyi durdurur.",
+    welcome_title: "OmniPlay'e Hoş Geldin", welcome_sub: "Tüm mağazalar tek bir konsol arayüzünde.",
+    welcome_step1: "Epic, GOG, Amazon, Steam veya itch.io hesaplarını tek tıkla bağla.",
+    welcome_step2: "Yüklü ve sahip olduğun oyunlar kapaklarıyla birlikte görünür.",
+    welcome_step3: "Kontrolcü veya klavyeyle doğrudan Oyna veya Yükle.",
+    welcome_connect: "Mağazalarımı bağla", welcome_skip: "Atla, oyunları göster",
+    store_connected: "Bağlı", store_connect: "Bağlan", store_disconnect: "Bağlantıyı kes",
+    store_install_connect: "Kur ve bağlan", store_oneclick: "Tek tık kurulum",
+    store_ready_signin: "Giriş hazır", store_local: "Yerel algılama", store_not_detected: "Bulunamadı",
+    store_games_count: "oyun", btn_rescan_short: "Yenile",
+  },
+  ar: {
+    nav_desktop: "سطح المكتب", btn_uninstall: "إلغاء التثبيت",
+    quit_title: "الخروج من OmniPlay؟", quit_stay: "البقاء",
+    quit_msg_saved: "تم حفظ مكتبتك وإعداداتك.",
+    quit_msg_dl: "هناك تنزيل قيد التقدم. سيؤدي الخروج الآن إلى إيقافه.",
+    welcome_title: "مرحباً بك في OmniPlay", welcome_sub: "كل متاجرك في واجهة جهاز ألعاب واحدة.",
+    welcome_step1: "اربط Epic أو GOG أو Amazon أو Steam أو itch.io بنقرة واحدة.",
+    welcome_step2: "تظهر ألعابك المثبتة والمملوكة مع أغلفتها.",
+    welcome_step3: "اضغط العب أو تثبيت مباشرة بذراع التحكم أو لوحة المفاتيح.",
+    welcome_connect: "ربط متاجري", welcome_skip: "تخطي، عرض ألعابي",
+    store_connected: "متصل", store_connect: "اتصال", store_disconnect: "قطع الاتصال",
+    store_install_connect: "تثبيت واتصال", store_oneclick: "إعداد بنقرة واحدة",
+    store_ready_signin: "جاهز لتسجيل الدخول", store_local: "كشف محلي", store_not_detected: "غير مكتشف",
+    store_games_count: "ألعاب في المكتبة", btn_rescan_short: "تحديث",
+  },
+};
+
 function t(key) {
-  const dict = I18N[settings?.language] || I18N.en;
-  return dict[key] || I18N.en[key] || key;
+  const lang = settings?.language || "en";
+  return (
+    I18N[lang]?.[key] ||
+    I18N_EXTRA[lang]?.[key] ||
+    I18N.en[key] ||
+    I18N_EXTRA.en[key] ||
+    key
+  );
 }
 
 const DEMO_GAMES = [
@@ -663,7 +884,7 @@ const DEFAULT_LANG = I18N[_navLang] ? _navLang : "en";
 
 const SETTINGS_DEFAULTS = {
   language: DEFAULT_LANG,
-  bigPicture: false,
+  bigPicture: true,
   startFullscreen: true,
   confirmQuit: true,
   advancedDefault: false,
@@ -1085,7 +1306,7 @@ function cardHtml(item, focused, rowIdx, idx) {
             ? `<img src="${escapeHtml(art)}" alt="" loading="lazy">`
             : `<div class="card-fallback">${escapeHtml(item.title)}</div>`
         }
-        <span class="store-badge" style="background:${tint}">${storeLogoSvg(item.store)}${escapeHtml(STORE_LABELS[item.store] || item.store)}</span>
+        <span class="store-badge icon-only" style="background:${tint}" title="${escapeHtml(STORE_LABELS[item.store] || item.store)}">${storeLogoSvg(item.store)}</span>
         <span class="card-state ${stateClass}">${escapeHtml(stateLabel)}</span>
         ${isDl ? `<div class="card-dl-strip"><span style="width:${Math.min(100, dl.percent || 0)}%"></span></div>` : ""}
       </div>
@@ -1326,28 +1547,28 @@ function renderStores() {
       const pillText =
         s.state === "connected"
           ? s.username
-            ? `Connected · ${s.username}`
-            : "Connected"
+            ? `${t("store_connected")} · ${s.username}`
+            : t("store_connected")
           : s.state === "backend-missing"
-            ? "One-click setup"
+            ? t("store_oneclick")
             : s.state === "ready"
-              ? "Ready to sign in"
+              ? t("store_ready_signin")
               : s.state === "detect-only"
-                ? "Local detect"
+                ? t("store_local")
                 : s.state === "manual"
                   ? "Manual"
-                  : "Not detected";
+                  : t("store_not_detected");
 
       let primaryBtn = "";
       if (s.action === "connect") {
-        const label = s.state === "backend-missing" ? "Install & connect" : "Connect";
+        const label = s.state === "backend-missing" ? t("store_install_connect") : t("store_connect");
         primaryBtn = `<button type="button" class="btn-primary store-primary" data-store="${s.id}" data-action="${s.state === "backend-missing" ? "install-backend" : "connect"}">${label}</button>`;
       } else if (s.action === "disconnect") {
-        primaryBtn = `<button type="button" class="btn-ghost store-primary" data-store="${s.id}" data-action="disconnect">Disconnect</button>`;
+        primaryBtn = `<button type="button" class="btn-ghost store-primary" data-store="${s.id}" data-action="disconnect">${t("store_disconnect")}</button>`;
       } else if (s.action === "add-manual") {
-        primaryBtn = `<button type="button" class="btn-primary store-primary" data-store="${s.id}" data-action="add-manual">Add a game</button>`;
+        primaryBtn = `<button type="button" class="btn-primary store-primary" data-store="${s.id}" data-action="add-manual">${t("btn_add_game")}</button>`;
       } else {
-        primaryBtn = `<button type="button" class="btn-ghost store-primary" data-store="${s.id}" data-action="rescan">Rescan</button>`;
+        primaryBtn = `<button type="button" class="btn-ghost store-primary" data-store="${s.id}" data-action="rescan">${t("btn_rescan_short")}</button>`;
       }
 
       const apiKeySection = s.supports_api_key
@@ -1730,6 +1951,7 @@ function applySettings() {
   document.body.classList.toggle("no-anim", !settings.animations);
   document.getElementById("clock").hidden = !settings.showClock;
   applyI18n();
+  if (typeof syncBigPictureButton === "function") syncBigPictureButton();
 }
 
 function applyTextScale() {
@@ -1835,9 +2057,7 @@ function requestQuit() {
 
 function openQuitDialog() {
   const msg = document.getElementById("quit-message");
-  msg.textContent = downloadsInProgress()
-    ? "A download is in progress. Quitting now will stop active downloads."
-    : "Your library and settings are saved.";
+  msg.textContent = downloadsInProgress() ? t("quit_msg_dl") : t("quit_msg_saved");
   document.getElementById("quit-dialog").hidden = false;
   document.getElementById("quit-cancel").focus();
 }
@@ -2582,11 +2802,20 @@ document.getElementById("art-browse-btn").addEventListener("click", async () => 
 
 let gamingModeActive = false;
 
+function syncBigPictureButton() {
+  const btn = document.getElementById("bigpicture-toggle");
+  if (!btn) return;
+  btn.innerHTML = settings.bigPicture
+    ? `🖥️ <span>${escapeHtml(t("nav_desktop"))}</span>`
+    : `🎮 <span>${escapeHtml(t("nav_bigpicture"))}</span>`;
+}
+
 function toggleBigPicture(force) {
   const next = typeof force === "boolean" ? force : !settings.bigPicture;
   settings.bigPicture = next;
   saveSettings();
   document.body.classList.toggle("big-picture", next);
+  syncBigPictureButton();
   if (invoke) {
     invoke("window_set_fullscreen", { fullscreen: next }).catch(() => {});
   }

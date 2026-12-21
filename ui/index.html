@@ -507,11 +507,11 @@
 <!-- Quit confirmation dialog -->
 <div id="quit-dialog" hidden role="dialog" aria-modal="true" aria-label="Quit OmniPlay">
   <div class="dialog-card">
-    <h2>Quit OmniPlay?</h2>
-    <p id="quit-message">Your library and settings are saved.</p>
+    <h2 data-i18n="quit_title">Quit OmniPlay?</h2>
+    <p id="quit-message" data-i18n="quit_msg_saved">Your library and settings are saved.</p>
     <div class="dialog-actions">
-      <button id="quit-cancel" type="button" class="btn-ghost">Stay</button>
-      <button id="quit-confirm" type="button" class="danger">Quit</button>
+      <button id="quit-cancel" type="button" class="btn-ghost" data-i18n="quit_stay">Stay</button>
+      <button id="quit-confirm" type="button" class="danger" data-i18n="nav_quit">Quit</button>
     </div>
   </div>
 </div>
@@ -597,10 +597,10 @@
 <section id="game-settings" class="panel" hidden aria-label="Game settings">
   <div class="panel-head">
     <div>
-      <h2 id="settings-title">Game settings</h2>
+      <h2 id="settings-title" data-i18n="btn_game_settings">Game settings</h2>
       <p id="settings-subtitle" class="panel-sub"></p>
     </div>
-    <button id="settings-close" type="button" class="btn-ghost">Close</button>
+    <button id="settings-close" type="button" class="btn-ghost" data-i18n="btn_close">Close</button>
   </div>
   <div class="gs-grid">
     <div class="gs-group">
@@ -682,8 +682,8 @@
     </div>
   </div>
   <div class="gs-footer">
-    <button id="settings-save" type="button" class="btn-primary">Save</button>
-    <button id="settings-uninstall" type="button" class="btn-danger" hidden>Uninstall</button>
+    <button id="settings-save" type="button" class="btn-primary" data-i18n="btn_save">Save</button>
+    <button id="settings-uninstall" type="button" class="btn-danger" hidden data-i18n="btn_uninstall">Uninstall</button>
   </div>
 </section>
 
@@ -738,16 +738,16 @@
 <div id="firstrun" hidden role="dialog" aria-label="Welcome">
   <div class="firstrun-card">
     <div class="firstrun-badge"><span class="brand-ring"></span></div>
-    <h2>Welcome to OmniPlay</h2>
-    <p>Every store, one Big Screen library. Sign in right inside OmniPlay, install and play.</p>
+    <h2 data-i18n="welcome_title">Welcome to OmniPlay</h2>
+    <p data-i18n="welcome_sub">Every store, one Big Screen console library. Sign in right inside OmniPlay, install and play.</p>
     <ol>
-      <li>Connect Epic, GOG, Amazon, Steam or itch.io in one click — no terminal needed.</li>
-      <li>Your installed and owned games appear together with cover art.</li>
-      <li>Press <strong>Play</strong> or <strong>Install</strong> directly from your controller or keyboard.</li>
+      <li data-i18n="welcome_step1">Connect Epic, GOG, Amazon, Steam or itch.io in one click — no terminal needed.</li>
+      <li data-i18n="welcome_step2">Your installed and owned games appear together with cover art.</li>
+      <li data-i18n="welcome_step3">Press Play or Install directly from your controller or keyboard.</li>
     </ol>
     <div class="firstrun-actions">
-      <button id="firstrun-connect" type="button" class="btn-primary">Connect my stores</button>
-      <button id="firstrun-skip" type="button" class="btn-ghost">Skip, show my games</button>
+      <button id="firstrun-connect" type="button" class="btn-primary" data-i18n="welcome_connect">Connect my stores</button>
+      <button id="firstrun-skip" type="button" class="btn-ghost" data-i18n="welcome_skip">Skip, show my games</button>
     </div>
   </div>
 </div>

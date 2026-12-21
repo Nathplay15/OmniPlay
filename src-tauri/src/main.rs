@@ -1068,6 +1068,80 @@ fn launch_game(
                         .into(),
                 );
             }
+
+            // Epic Games: ask Legendary for exact launch parameters (`--json`)
+            // and spawn the real game executable directly. Legendary's own
+            // `launch` subcommand fires `subprocess.Popen(..., shell=True)` and
+            // exits immediately, which broke Windows GUI launches and session tracking.
+            if game.store == Store::Epic {
+                if let Some(store_id) = game.store_id.as_deref() {
+                    let plan = connector
+                        .legendary_launch_plan(store_id, options.offline)
+                        .map_err(|e| format!("Could not prepare {}: {e}", game.title))?;
+                    if !plan.executable.exists() {
+                        return Err(format!(
+                            "Game executable not found: {}",
+                            plan.executable.display()
+                        ));
+                    }
+                    let (compat_wrapper, compat_env) = compat.wrapper_and_env(&game.id);
+                    let mut prefix_cmd: Vec<String> = options.wrappers();
+                    if let Compat::Wine { prefix } = &compat {
+                        prefix_cmd.push("wine".into());
+                        let _ = prefix;
+                    } else {
+                        prefix_cmd.extend(compat_wrapper);
+                    }
+                    let (program, mut full_args) = if prefix_cmd.is_empty() {
+                        (plan.executable.display().to_string(), Vec::new())
+                    } else {
+                        let first = prefix_cmd.remove(0);
+                        prefix_cmd.push(plan.executable.display().to_string());
+                        (first, prefix_cmd)
+                    };
+                    full_args.extend(plan.args);
+                    full_args.extend(options.arg_list());
+
+                    let mut auto_gm = false;
+                    if cfg.gaming_mode.auto_on_launch {
+                        if let Ok(mut gm) = state.gaming_mode.lock() {
+                            if !gm.active {
+                                gm.activate(&cfg.gaming_mode);
+                                auto_gm = true;
+                                let _ = app.emit("gaming-mode", true);
+                            }
+                        }
+                    }
+
+                    let mut proc = std::process::Command::new(&program);
+                    proc.args(&full_args);
+                    if plan.working_dir.exists() {
+                        proc.current_dir(&plan.working_dir);
+                    }
+                    if let Compat::Wine { prefix } = &compat {
+                        proc.env("WINEPREFIX", prefix);
+                    }
+                    for (k, v) in compat_env {
+                        proc.env(k, v);
+                    }
+                    for (k, v) in plan.env {
+                        proc.env(k, v);
+                    }
+                    for (k, v) in options.env_pairs() {
+                        proc.env(k, v);
+                    }
+                    proc.stderr(Stdio::piped());
+                    let child = proc
+                        .spawn()
+                        .map_err(|e| format!("Could not start {} ({program}): {e}", game.title))?;
+                    if let Ok(mut rg) = state.running_game.lock() {
+                        *rg = Some(game.title.clone());
+                    }
+                    watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
+                    return Ok(format!("Launching {}…", game.title));
+                }
+            }
+
             if let Some(bcmd) = connector.launch_command(&game, &compat, &options) {
                 let mut auto_gm = false;
                 if cfg.gaming_mode.auto_on_launch {
@@ -1079,7 +1153,7 @@ fn launch_game(
                         }
                     }
                 }
-                let mut proc = bcmd.command();
+                let mut proc = bcmd.command_visible();
                 proc.stderr(Stdio::piped());
                 let child = proc.spawn().map_err(|e| {
                     format!("Could not start {} ({}): {e}", game.title, bcmd.display())

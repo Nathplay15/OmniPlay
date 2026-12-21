@@ -54,12 +54,19 @@ impl BackendCommand {
     }
 
     pub fn command(&self) -> Command {
+        let mut cmd = self.command_visible();
+        hide_console(&mut cmd);
+        cmd
+    }
+
+    /// Build a `Command` without `CREATE_NO_WINDOW` (used when spawning
+    /// actual games so Windows GUI / DirectX windows are never suppressed).
+    pub fn command_visible(&self) -> Command {
         let mut cmd = Command::new(&self.program);
         cmd.args(&self.args);
         for (k, v) in &self.env {
             cmd.env(k, v);
         }
-        hide_console(&mut cmd);
         cmd
     }
 
@@ -654,6 +661,41 @@ impl BackendConnector {
         cmd.env.extend(compat_env);
         cmd.env.extend(options.env_pairs());
         Some(cmd)
+    }
+
+    /// Ask Legendary for exact launch parameters (`legendary launch --json`)
+    /// so OmniPlay can spawn the game executable directly (with the real
+    /// working directory, Epic auth tokens, and proper process tracking)
+    /// instead of going through Legendary's fire-and-forget `Popen(..., shell=True)`.
+    pub fn legendary_launch_plan(
+        &self,
+        store_id: &str,
+        offline: bool,
+    ) -> ConnectorResult<DirectLaunchPlan> {
+        self.require_tool()?;
+        let mut args = vec!["launch", store_id, "--skip-version-check", "--json"];
+        if cfg!(not(target_os = "windows")) {
+            args.push("--no-wine");
+        }
+        if offline {
+            args.push("--offline");
+        }
+        let (ok, stdout, stderr) = self.cmd(&args).run_raw()?;
+        if !ok {
+            let err = last_error_line(&stderr);
+            let msg = if err == "unknown error" {
+                last_error_line(&stdout)
+            } else {
+                err
+            };
+            return Err(ConnectorError::Parse(msg));
+        }
+        parse_legendary_launch_json(&stdout).ok_or_else(|| {
+            ConnectorError::Parse(format!(
+                "Legendary returned no launch parameters ({})",
+                last_error_line(&stderr)
+            ))
+        })
     }
 
     // ---- library ---------------------------------------------------
@@ -1253,6 +1295,65 @@ pub fn parse_progress(line: &str) -> Option<Progress> {
     None
 }
 
+/// Exact executable, working directory, arguments, and environment
+/// returned by `legendary launch <app> --json` so OmniPlay can spawn
+/// the game directly (tracking the real game PID and never inheriting
+/// `CREATE_NO_WINDOW` or `cmd.exe /c`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DirectLaunchPlan {
+    pub executable: PathBuf,
+    pub working_dir: PathBuf,
+    pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
+}
+
+pub fn parse_legendary_launch_json(json_text: &str) -> Option<DirectLaunchPlan> {
+    let v: Value = serde_json::from_str(json_text.trim()).ok()?;
+    let game_dir = v.get("game_directory").and_then(Value::as_str)?;
+    let game_exe = v.get("game_executable").and_then(Value::as_str)?;
+    if game_dir.is_empty() || game_exe.is_empty() {
+        return None;
+    }
+    let dir_path = PathBuf::from(game_dir);
+    let exe_rel = PathBuf::from(game_exe);
+    let executable = if exe_rel.is_absolute() {
+        exe_rel
+    } else {
+        dir_path.join(exe_rel)
+    };
+    let working_dir = v
+        .get("working_directory")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| executable.parent().unwrap_or(&dir_path).to_path_buf());
+
+    let mut args = Vec::new();
+    for key in ["game_parameters", "user_parameters", "egl_parameters"] {
+        if let Some(arr) = v.get(key).and_then(Value::as_array) {
+            for item in arr {
+                if let Some(s) = item.as_str() {
+                    args.push(s.to_string());
+                }
+            }
+        }
+    }
+    let mut env = Vec::new();
+    if let Some(map) = v.get("environment").and_then(Value::as_object) {
+        for (k, val) in map {
+            if let Some(s) = val.as_str() {
+                env.push((k.clone(), s.to_string()));
+            }
+        }
+    }
+    Some(DirectLaunchPlan {
+        executable,
+        working_dir,
+        args,
+        env,
+    })
+}
+
 impl Connector for BackendConnector {
     fn store(&self) -> Store {
         self.store
@@ -1462,5 +1563,25 @@ mod tests {
             .contains(&root.join("GOG").display().to_string()));
         let amazon = BackendConnector::amazon().install_command("amzn1", root);
         assert!(amazon.env.iter().any(|(k, _)| k == "NILE_CONFIG_PATH"));
+    }
+
+    #[test]
+    fn legendary_launch_json_parses() {
+        let sample = r#"{
+          "game_directory": "C:\\Games\\Epic\\Hob",
+          "game_executable": "Hob.exe",
+          "working_directory": "C:\\Games\\Epic\\Hob",
+          "game_parameters": ["-fullscreen"],
+          "user_parameters": [],
+          "egl_parameters": ["-AUTH_LOGIN=unused", "-epicapp=Hob"],
+          "environment": {"EPIC_TEST": "1"}
+        }"#;
+        let plan = parse_legendary_launch_json(sample).unwrap();
+        assert!(plan.executable.to_string_lossy().ends_with("Hob.exe"));
+        assert_eq!(
+            plan.args,
+            vec!["-fullscreen", "-AUTH_LOGIN=unused", "-epicapp=Hob"]
+        );
+        assert_eq!(plan.env, vec![("EPIC_TEST".into(), "1".into())]);
     }
 }
