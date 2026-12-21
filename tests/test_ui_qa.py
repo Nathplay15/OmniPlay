@@ -164,6 +164,12 @@ check("--share=network" in manifest, "flatpak build cannot fetch crates")
 runtime = re.search(r"runtime-version:\s*'(\d+)'", manifest)
 check(runtime is not None and int(runtime.group(1)) >= 49,
       "flatpak runtime too old for dependency rustc")
+# Old flatpak-builder runs legacy appstream-compose inside the SDK,
+# where it no longer exists; compose must stay off for bundles.
+check("appstream-compose: false" in manifest,
+      "flatpak appstream-compose breaks bundle cleanup")
+check("/app/share/metainfo/io.github.Nathplay15.OmniPlay.metainfo.xml"
+      in manifest, "flatpak metainfo not installed")
 # cfg!(unix) is runtime-only: Unix-only imports behind it still
 # compile (and fail) on Windows. They must sit behind #[cfg].
 check("cfg!(unix)" not in shell,

@@ -27,6 +27,16 @@ runtime: org.gnome.Platform
 # No Node extension: the frontend is static files, cargo only.
 runtime-version: '49'
 sdk: org.gnome.Sdk
+# The flatpak-builder on the release runner is old enough to run
+# the legacy appstream-compose in the SDK sandbox, but that tool
+# was removed from recent GNOME runtimes, so the cleanup phase
+# failed with "bwrap: execvp appstream-compose: No such file or
+# directory" after the binary had already compiled. The metainfo
+# is still installed to share/metainfo below; compose only builds
+# repository catalog metadata, which a downloadable bundle does
+# not need. Re-enable for a Flathub submission, whose builder is
+# current and runs appstreamcli compose instead.
+appstream-compose: false
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
 command: omniplay
