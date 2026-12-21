@@ -26,3 +26,32 @@ jobs:
         run: cargo test
       - name: Interface JavaScript syntax
         run: node --check ui/app.js
+      - name: UI QA guardrails
+        run: python3 tests/test_ui_qa.py
+        if: runner.os != 'Windows'
+      - name: UI QA guardrails (Windows)
+        run: python tests/test_ui_qa.py
+        if: runner.os == 'Windows'
+
+  shell:
+    name: Tauri shell (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Linux webview dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
+            librsvg2-dev patchelf
+      - name: Shell format check
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+      - name: Shell clippy
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings

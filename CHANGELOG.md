@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0
+
+Major overhaul of store connections, in-app downloads, persisted options, and the Big Screen interface:
+
+- **One-click in-app store sign-in**: Epic Games, GOG, and Amazon Prime Gaming now sign in inside a dedicated OmniPlay WebView window that captures the OAuth redirect automatically — no terminal popups, no manual code copying. Includes engine auto-install, account display name, and one-click Disconnect.
+- **In-app API keys for Steam & itch.io**: save your Steam Web API key (with automatic `SteamID64` detection) and itch.io API key directly in Stores to unlock your full owned libraries.
+- **Real libraries with artwork**: full JSON parsing with cover/banner/hero art for Epic (`legendary list --json`), GOG (owned games via GOG API + installed scan), Amazon (`nile`), and Steam (canonicalized roots + CDN art).
+- **In-app downloads & uninstall**: Epic, GOG, and Amazon games download directly inside OmniPlay with live progress (`%`, speed, ETA), a dedicated Downloads panel, Cancel, and Uninstall.
+- **Persisted Rust configuration & real per-game options**: install folder, default Proton, extra scan folders, and per-game launch options (Proton build, `umu-run`, Feral GameMode, MangoHud, gamescope FSR, launch args, env vars, offline mode) are persisted on disk and applied when launching.
+- **GE-Proton installer & ProtonDB**: one-click download of the latest GE-Proton in Settings → Proton, plus live ProtonDB ratings in Game Settings.
+- **Big Screen UI redesign**: collapsible SVG navigation rail, cinematic full-bleed Hero with dynamic ambient backdrop, 16:10 game cards with progress strips, revamped Stores & Accounts screen, FR/EN interface translation, and full keyboard/gamepad navigation.
+- **Stronger CI**: CI now validates UI QA guardrails and checks the Tauri shell (`rustfmt` + `clippy -D warnings`) on Linux, Windows, and macOS.
+
 ## 0.2.3
 
 A real launcher finish, from the first real installs:
