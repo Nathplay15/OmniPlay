@@ -9,9 +9,9 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-css = (ROOT / "ui/style.css").read_text()
-html = (ROOT / "ui/index.html").read_text()
-js = (ROOT / "ui/app.js").read_text()
+css = (ROOT / "ui/style.css").read_text(encoding="utf-8")
+html = (ROOT / "ui/index.html").read_text(encoding="utf-8")
+js = (ROOT / "ui/app.js").read_text(encoding="utf-8")
 
 failures = []
 
@@ -81,7 +81,7 @@ check('store_connect' in js and 'add_manual_game' in js, "store commands not wir
 check('openStores' in js, "stores screen unreachable")
 
 # Every core module surfaces in the Advanced catalog.
-lib = (ROOT / "crates/omniplay-core/src/lib.rs").read_text()
+lib = (ROOT / "crates/omniplay-core/src/lib.rs").read_text(encoding="utf-8")
 modules = re.findall(r"pub mod (\w+);", lib)
 for module in modules:
     if module in ("connector", "model", "vdf"):
@@ -90,7 +90,7 @@ for module in modules:
 check('feature-panel' in html and 'openFeature' in js, "feature panels missing")
 
 # Every invoke() in the UI exists in the Tauri shell handler.
-shell = (ROOT / "src-tauri/src/main.rs").read_text()
+shell = (ROOT / "src-tauri/src/main.rs").read_text(encoding="utf-8")
 for command in sorted(set(re.findall(r'invoke\("(\w+)"', js))):
     check(command in shell, f"UI invokes unknown shell command {command}")
 
@@ -156,7 +156,7 @@ check('input[type="checkbox"]' in css and "appearance: none" in css,
 check(".window-controls" in css and "#settings-nav" in css
       and ".dialog-card" in css, "0.2.3 chrome unstyled")
 # Flatpak bundle: icon installed, network build for crates.
-manifest = (ROOT / "packaging/flatpak/io.github.Nathplay15.OmniPlay.yml").read_text()
+manifest = (ROOT / "packaging/flatpak/io.github.Nathplay15.OmniPlay.yml").read_text(encoding="utf-8")
 check("hicolor/512x512/apps" in manifest, "flatpak icon not installed")
 check("--share=network" in manifest, "flatpak build cannot fetch crates")
 # GNOME 47's rust-stable is rustc 1.89, below the 1.92 our locked
