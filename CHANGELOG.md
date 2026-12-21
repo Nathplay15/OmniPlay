@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- **Fixed in-app auto-updater**: `checkForUpdates()` now reads `decision.status === "update_available"` (matching Rust's `#[serde(tag = "status", rename_all = "snake_case")]`) instead of `decision.kind`, unlocking the 1-click **Install update** button and update banner.
+- **Direct update installation in Settings**: added an **Install update** button and live progress bar directly inside **Settings → Updates**.
+- **Automatic GitHub Release notes**: releases now automatically populate their description from `CHANGELOG.md`.
+
 ## 0.5.0
 
 Major launch reliability fix, console-grade UI/UX overhaul, true Big Picture Mode, interactive Gaming Mode slide-over drawer, and 14-language localization:

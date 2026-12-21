@@ -1873,6 +1873,8 @@ function showUpdateBanner(text) {
 async function checkForUpdates(announce) {
   const statusEl = document.getElementById("update-status");
   const setStatus = document.getElementById("set-update-status");
+  const installBtn = document.getElementById("update-install");
+  const setInstallBtn = document.getElementById("set-update-install");
   if (!invoke) {
     if (announce) toast("Demo mode: updates run in the installed app.");
     return;
@@ -1881,25 +1883,32 @@ async function checkForUpdates(announce) {
     const version = await invoke("app_version");
     document.getElementById("update-current").textContent = `Current version: v${version}`;
     const decision = await invoke("check_update", { channel: updateChannel.value });
-    if (decision.kind === "update-available") {
-      const text = `OmniPlay ${decision.version} is available.`;
+    const kind = decision.status || decision.kind;
+    if (kind === "update_available" || kind === "update-available") {
+      const text = `OmniPlay v${decision.version} is available!`;
       statusEl.textContent = text;
       setStatus.textContent = text;
-      document.getElementById("update-install").hidden = false;
+      installBtn.hidden = false;
+      if (setInstallBtn) setInstallBtn.hidden = false;
       showUpdateBanner(text);
-    } else if (decision.kind === "up-to-date") {
+      if (announce) toast(text);
+    } else if (kind === "up_to_date" || kind === "up-to-date") {
       const text = `OmniPlay v${version} is up to date.`;
       statusEl.textContent = text;
       setStatus.textContent = text;
+      installBtn.hidden = true;
+      if (setInstallBtn) setInstallBtn.hidden = true;
       if (announce) toast(text);
     } else {
-      const text = `New release ${decision.version} available on GitHub Releases.`;
+      const text = `New release v${decision.version || ""} available on GitHub Releases.`;
       statusEl.textContent = text;
       setStatus.textContent = text;
+      installBtn.hidden = true;
+      if (setInstallBtn) setInstallBtn.hidden = true;
       if (announce) toast(text);
     }
   } catch (e) {
-    if (announce) toast(`Update check failed: ${e}`);
+    if (announce) toast(`Update check failed: ${e}`, true);
   }
 }
 
@@ -2252,15 +2261,23 @@ document.getElementById("set-update-auto").addEventListener("change", (e) => {
 
 document.getElementById("update-check").addEventListener("click", () => checkForUpdates(true));
 document.getElementById("set-update-check").addEventListener("click", () => checkForUpdates(true));
-document.getElementById("update-install").addEventListener("click", async () => {
+async function runInstallUpdate() {
   if (!invoke) return;
+  const bar1 = document.getElementById("update-progress");
+  const bar2 = document.getElementById("set-update-progress");
+  if (bar1) bar1.hidden = false;
+  if (bar2) bar2.hidden = false;
   try {
-    document.getElementById("update-progress").hidden = false;
+    toast("Downloading & installing update…");
     await invoke("install_update", { channel: updateChannel.value });
   } catch (e) {
-    toast(`Update install failed: ${e}`);
+    toast(`Update install failed: ${e}`, true);
   }
-});
+}
+
+document.getElementById("update-install").addEventListener("click", runInstallUpdate);
+const setUpdateInstallBtn = document.getElementById("set-update-install");
+if (setUpdateInstallBtn) setUpdateInstallBtn.addEventListener("click", runInstallUpdate);
 document.getElementById("update-banner-open").addEventListener("click", () => showOnlyPanel("updates", "guide-updates"));
 document.getElementById("update-banner-dismiss").addEventListener("click", () => {
   document.getElementById("update-banner").hidden = true;
@@ -2319,10 +2336,13 @@ if (listen) {
 
   listen("update-progress", (event) => {
     const { downloaded, total, finished } = event.payload || {};
-    const bar = document.getElementById("update-progress");
-    bar.hidden = false;
-    if (finished) bar.value = 100;
-    else if (total) bar.value = Math.round((downloaded * 100) / total);
+    for (const id of ["update-progress", "set-update-progress"]) {
+      const bar = document.getElementById(id);
+      if (!bar) continue;
+      bar.hidden = false;
+      if (finished) bar.value = 100;
+      else if (total) bar.value = Math.round((downloaded * 100) / total);
+    }
   });
 }
 

@@ -293,8 +293,14 @@
         <div class="setting-row"><label for="set-update-channel">Update channel</label>
           <select id="set-update-channel"><option value="stable">Stable</option><option value="prerelease">Prerelease</option></select></div>
         <div class="setting-row"><label><input id="set-update-auto" type="checkbox" checked> Check automatically at startup</label></div>
-        <div class="setting-row"><button id="set-update-check" type="button" class="btn-primary">Check for updates now</button>
-          <span id="set-update-status" class="setting-hint"></span></div>
+        <div class="setting-row inline-actions">
+          <button id="set-update-check" type="button" class="btn-primary">Check for updates now</button>
+          <button id="set-update-install" type="button" class="btn-play" hidden>Install update</button>
+        </div>
+        <div class="setting-row">
+          <span id="set-update-status" class="setting-hint"></span>
+          <progress id="set-update-progress" max="100" value="0" hidden></progress>
+        </div>
       </div>
       <div class="settings-page" data-page="about" hidden>
         <p class="about-logo" aria-hidden="true"><span class="about-ring"></span></p>
