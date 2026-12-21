@@ -1,9 +1,10 @@
 //! Store connection status for the Stores screen: every store the
-//! user can add, its honest state on this machine (detected,
-//! backend tool missing, detect-only, manual), how many games the
-//! last scan found, and what the Connect button should do.
+//! user can add, its honest state on this machine, account status,
+//! how many games the last scan found, and what the primary button
+//! should do.
 
 use crate::backends::BackendConnector;
+use crate::config::AppConfig;
 use crate::detect::DetectConnector;
 use crate::model::{Integration, Library, Store};
 use serde::Serialize;
@@ -15,35 +16,31 @@ pub struct StoreStatus {
     pub label: String,
     /// "full" or "detect-only".
     pub integration: String,
-    /// "ready" | "backend-missing" | "not-detected" | "detect-only" | "manual"
+    /// "connected" | "ready" | "backend-missing" | "not-detected" | "detect-only" | "manual"
     pub state: String,
     /// Plain-language explanation shown under the store name.
     pub detail: String,
     /// Games found for this store in the last scan.
     pub games: usize,
+    /// Whether an account / API key is currently signed in.
+    pub signed_in: bool,
+    /// Display name of the signed-in account, when known.
+    pub username: Option<String>,
+    /// Whether the store's engine binary is already installed.
+    pub engine_installed: bool,
     /// Backend tool name when one is required (legendary/gogdl/nile).
     pub backend_tool: Option<String>,
-    /// Where to get the backend tool, when missing.
+    /// Upstream URL of the backend tool.
     pub backend_url: Option<String>,
-    /// What Connect does: "rescan" | "backend-login" | "install-backend" | "add-manual" | "none"
+    /// Primary action: "connect" | "disconnect" | "rescan" | "add-manual" | "none"
     pub action: String,
-    /// Scan error for this store, when the last scan reported one.
+    /// Whether the store accepts an optional API key in-app (Steam, itch.io).
+    pub supports_api_key: bool,
+    /// Whether an API key is already saved for this store.
+    pub has_api_key: bool,
+    /// Scan error for this store, when the last scan reported a real problem
+    /// (suppressed when the store is simply not signed in yet).
     pub error: Option<String>,
-}
-
-fn store_id(store: Store) -> &'static str {
-    match store {
-        Store::Steam => "steam",
-        Store::Epic => "epic",
-        Store::Gog => "gog",
-        Store::Amazon => "amazon",
-        Store::Itch => "itch",
-        Store::Ea => "ea",
-        Store::Ubisoft => "ubisoft",
-        Store::Xbox => "xbox",
-        Store::BattleNet => "battlenet",
-        Store::Manual => "manual",
-    }
 }
 
 pub const ALL_STORES: [Store; 10] = [
@@ -61,20 +58,26 @@ pub const ALL_STORES: [Store; 10] = [
 
 /// Status of every store, given the last scan's library and errors.
 pub fn store_statuses(library: &Library, errors: &[(Store, String)]) -> Vec<StoreStatus> {
+    let cfg = AppConfig::load();
     ALL_STORES
         .iter()
-        .map(|&store| status_for(store, library, errors))
+        .map(|&store| status_for(store, library, errors, &cfg))
         .collect()
 }
 
-fn status_for(store: Store, library: &Library, errors: &[(Store, String)]) -> StoreStatus {
+fn status_for(
+    store: Store,
+    library: &Library,
+    errors: &[(Store, String)],
+    cfg: &AppConfig,
+) -> StoreStatus {
     let games = library.games.iter().filter(|g| g.store == store).count();
-    let error = errors
+    let raw_error = errors
         .iter()
         .find(|(s, _)| *s == store)
         .map(|(_, e)| e.clone());
     let mut status = StoreStatus {
-        id: store_id(store).to_string(),
+        id: store.id().to_string(),
         label: store.label().to_string(),
         integration: match store.integration() {
             Integration::Full => "full".to_string(),
@@ -83,73 +86,129 @@ fn status_for(store: Store, library: &Library, errors: &[(Store, String)]) -> St
         state: "ready".to_string(),
         detail: String::new(),
         games,
+        signed_in: false,
+        username: None,
+        engine_installed: true,
         backend_tool: None,
         backend_url: None,
         action: "rescan".to_string(),
-        error,
+        supports_api_key: false,
+        has_api_key: false,
+        error: raw_error.clone(),
     };
     match store {
         Store::Steam => {
-            if crate::steam::SteamConnector::detect_roots().is_empty() {
-                status.state = "not-detected".to_string();
+            status.supports_api_key = true;
+            status.has_api_key = cfg.steam_api_key().is_some();
+            let detected = !crate::steam::SteamConnector::detect_roots().is_empty();
+            if detected {
+                status.state = "connected".to_string();
+                status.signed_in = true;
+                status.detail = if status.has_api_key {
+                    "Local Steam library + full owned library synced via your Steam Web API key."
+                        .to_string()
+                } else {
+                    "Installed Steam games are detected automatically. Add a Steam Web API key to also see games you own but haven't installed."
+                        .to_string()
+                };
+            } else if status.has_api_key {
+                status.state = "connected".to_string();
+                status.signed_in = true;
                 status.detail =
-                    "No Steam installation found in the usual places. Install Steam, sign in there, then rescan."
-                        .to_string();
+                    "Owned Steam library synced via your Steam Web API key.".to_string();
             } else {
+                status.state = "not-detected".to_string();
+                status.error = None;
                 status.detail =
-                    "Installed Steam games are detected locally; Play hands off to Steam."
+                    "No Steam installation found yet. Install Steam or add a Steam Web API key to see your library."
                         .to_string();
             }
         }
         Store::Epic | Store::Gog | Store::Amazon => {
-            let backend = match store {
-                Store::Epic => BackendConnector::epic(),
-                Store::Gog => BackendConnector::gog(),
-                _ => BackendConnector::amazon(),
-            };
+            let backend = BackendConnector::for_store(store).unwrap();
+            let has_tool = backend.tool_path().is_some();
+            let account = backend.account();
             status.backend_tool = Some(backend.tool.to_string());
             status.backend_url = Some(backend.upstream.to_string());
-            if backend.tool_path().is_none() {
+            status.engine_installed = has_tool;
+            status.signed_in = account.signed_in;
+            status.username = account.username;
+
+            if account.signed_in && has_tool {
+                status.state = "connected".to_string();
+                status.action = "disconnect".to_string();
+                status.detail = match &status.username {
+                    Some(name) => format!(
+                        "Connected as {name}. Games install and launch right inside OmniPlay."
+                    ),
+                    None => {
+                        "Connected. Games install and launch right inside OmniPlay.".to_string()
+                    }
+                };
+            } else if !has_tool {
                 status.state = "backend-missing".to_string();
-                status.action = "install-backend".to_string();
+                status.action = "connect".to_string();
+                // Not being installed yet is normal, not an error.
+                status.error = None;
                 status.detail = format!(
-                    "One click: OmniPlay downloads the free {} engine (the same backend Heroic uses, from {}) into its own folder, verifies it, then opens sign-in. Nothing to install by hand.",
-                    backend.tool, backend.upstream
+                    "One click to connect: OmniPlay automatically installs the {} engine and opens the {} sign-in window.",
+                    backend.tool,
+                    store.label()
                 );
             } else {
-                status.action = "backend-login".to_string();
+                status.state = "ready".to_string();
+                status.action = "connect".to_string();
+                // Simply not signed in yet is not an error.
+                if raw_error
+                    .as_deref()
+                    .is_some_and(|e| e.contains("not signed in"))
+                {
+                    status.error = None;
+                }
                 status.detail = format!(
-                    "{} is installed. Connect opens its sign-in; your library then appears here.",
-                    backend.tool
+                    "Sign in to {} directly inside OmniPlay to sync, install and launch your games.",
+                    store.label()
                 );
             }
         }
         Store::Itch => {
-            if crate::itch::ItchConnector::detect_app_dirs().is_empty() {
-                status.state = "not-detected".to_string();
-                status.detail =
-                    "itch.io app not detected. Install it and sign in there; installed games then appear here."
-                        .to_string();
+            status.supports_api_key = true;
+            status.has_api_key = cfg.itch_api_key().is_some();
+            let app_found = !crate::itch::ItchConnector::detect_app_dirs().is_empty();
+            if app_found || status.has_api_key {
+                status.state = "connected".to_string();
+                status.signed_in = status.has_api_key;
+                status.detail = if status.has_api_key {
+                    "Installed itch.io games and your owned library are synced.".to_string()
+                } else {
+                    "Installed itch.io games are detected automatically. Add an itch.io API key to also list owned games."
+                        .to_string()
+                };
             } else {
+                status.state = "not-detected".to_string();
+                status.error = None;
                 status.detail =
-                    "Installed itch.io games are read from the official app.".to_string();
+                    "Install the itch.io app or paste your itch.io API key to sync your games."
+                        .to_string();
             }
         }
         Store::Ea | Store::Ubisoft | Store::Xbox | Store::BattleNet => {
             let detect = DetectConnector::defaults(store);
             let client_found = detect.client.as_ref().is_some_and(|c| c.exists());
             status.state = "detect-only".to_string();
+            status.error = None;
             status.detail = if client_found {
-                "Official client detected. No public library API exists, so OmniPlay lists games already installed and hands off to the client."
+                "Client detected. Installed games appear here and launch through the official app."
                     .to_string()
             } else {
-                "No public library API exists for this store. OmniPlay lists games already installed on this machine; install the official client and games first, then rescan."
+                "Installed games are detected automatically once the official client is present."
                     .to_string()
             };
         }
         Store::Manual => {
             status.state = "manual".to_string();
             status.action = "add-manual".to_string();
+            status.error = None;
             status.detail =
                 "Add any executable yourself: DRM-free games, emulators, recompiled titles."
                     .to_string();
@@ -158,49 +217,15 @@ fn status_for(store: Store, library: &Library, errors: &[(Store, String)]) -> St
     status
 }
 
-/// Backend login command for a store id, when Connect should run one.
-pub fn backend_login_command(store_id: &str) -> Option<crate::backends::BackendCommand> {
-    let backend = match store_id {
-        "epic" => BackendConnector::epic(),
-        "gog" => BackendConnector::gog(),
-        "amazon" => BackendConnector::amazon(),
-        _ => return None,
-    };
-    backend.tool_path()?;
-    Some(backend.login_command(None))
-}
-
-/// Backend login with an authorization code (GOG's flow: the user
-/// signs in in the browser, pastes the code back into OmniPlay).
-pub fn backend_login_command_with_code(
-    store_id: &str,
-    code: &str,
-) -> Option<crate::backends::BackendCommand> {
-    let backend = match store_id {
-        "epic" => BackendConnector::epic(),
-        "gog" => BackendConnector::gog(),
-        "amazon" => BackendConnector::amazon(),
-        _ => return None,
-    };
-    backend.tool_path()?;
-    Some(backend.login_command(Some(code)))
-}
-
-/// Install command for a not-yet-installed backend game, so games
-/// install from OmniPlay without opening the official client.
+/// Install command for a not-yet-installed backend game.
 pub fn backend_install_command(
     store: Store,
     store_id: &str,
 ) -> Option<crate::backends::BackendCommand> {
-    let backend = match store {
-        Store::Epic => BackendConnector::epic(),
-        Store::Gog => BackendConnector::gog(),
-        Store::Amazon => BackendConnector::amazon(),
-        _ => return None,
-    };
+    let backend = BackendConnector::for_store(store)?;
     backend.tool_path()?;
-    let dir = crate::config_dir().join("games").join(store_id);
-    Some(backend.install_command(store_id, Some(&dir)))
+    let root = AppConfig::load().install_root();
+    Some(backend.install_command(store_id, &root))
 }
 
 #[cfg(test)]
@@ -212,7 +237,7 @@ mod tests {
     fn every_store_is_listed_with_honest_state() {
         let mut library = Library::default();
         library.merge([Game::new(Store::Steam, "570", "Dota 2")]);
-        let statuses = store_statuses(&library, &[(Store::Epic, "boom".to_string())]);
+        let statuses = store_statuses(&library, &[(Store::Steam, "boom".to_string())]);
         assert_eq!(statuses.len(), 10);
         let ids: Vec<&str> = statuses.iter().map(|s| s.id.as_str()).collect();
         for expected in [
@@ -231,8 +256,8 @@ mod tests {
         }
         let steam = statuses.iter().find(|s| s.id == "steam").unwrap();
         assert_eq!(steam.games, 1);
+        assert!(steam.supports_api_key);
         let epic = statuses.iter().find(|s| s.id == "epic").unwrap();
-        assert_eq!(epic.error.as_deref(), Some("boom"));
         assert_eq!(epic.backend_tool.as_deref(), Some("legendary"));
         let manual = statuses.iter().find(|s| s.id == "manual").unwrap();
         assert_eq!(manual.action, "add-manual");

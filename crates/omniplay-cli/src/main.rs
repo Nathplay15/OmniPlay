@@ -217,16 +217,37 @@ fn cmd_backend(args: &[String]) -> ExitCode {
             }
         }
         Some("login") => {
-            let command = connector.login_command(args.get(2).map(String::as_str));
-            println!("Running: {}", command.display());
-            match command.run() {
-                Ok(out) => {
-                    print!("{out}");
-                    ExitCode::SUCCESS
+            if let Some(code) = args.get(2) {
+                match connector.finish_login(code, None) {
+                    Ok(acc) => {
+                        println!(
+                            "Signed in to {} ({}).",
+                            connector.store.label(),
+                            acc.username.as_deref().unwrap_or("ok")
+                        );
+                        ExitCode::SUCCESS
+                    }
+                    Err(e) => {
+                        eprintln!("error: {e}");
+                        ExitCode::FAILURE
+                    }
                 }
-                Err(e) => {
-                    eprintln!("error: {e}");
-                    ExitCode::FAILURE
+            } else {
+                let command = match connector.store {
+                    omniplay_core::model::Store::Epic => connector.cmd(&["auth"]),
+                    omniplay_core::model::Store::Amazon => connector.cmd(&["auth", "--login"]),
+                    _ => connector.cmd(&["auth"]),
+                };
+                println!("Running: {}", command.display());
+                match command.run() {
+                    Ok(out) => {
+                        print!("{out}");
+                        ExitCode::SUCCESS
+                    }
+                    Err(e) => {
+                        eprintln!("error: {e}");
+                        ExitCode::FAILURE
+                    }
                 }
             }
         }
@@ -235,10 +256,23 @@ fn cmd_backend(args: &[String]) -> ExitCode {
                 usage();
                 return ExitCode::from(2);
             };
+            let root = omniplay_core::config::AppConfig::load().install_root();
             let command = if args[1] == "install" {
-                connector.install_command(id, None)
+                connector.install_command(id, &root)
             } else {
-                connector.launch_command(id)
+                let mut game = omniplay_core::model::Game::new(connector.store, id, id);
+                game.installed = true;
+                match connector.launch_command(
+                    &game,
+                    &omniplay_core::backends::Compat::None,
+                    &Default::default(),
+                ) {
+                    Some(cmd) => cmd,
+                    None => {
+                        eprintln!("error: cannot build launch command for {id}");
+                        return ExitCode::FAILURE;
+                    }
+                }
             };
             println!("Running: {}", command.display());
             match command.run() {

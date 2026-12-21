@@ -22,6 +22,29 @@ pub enum Store {
 }
 
 impl Store {
+    /// Stable short id used by the UI and file names.
+    pub fn id(self) -> &'static str {
+        match self {
+            Store::Steam => "steam",
+            Store::Epic => "epic",
+            Store::Gog => "gog",
+            Store::Amazon => "amazon",
+            Store::Itch => "itch",
+            Store::Ea => "ea",
+            Store::Ubisoft => "ubisoft",
+            Store::Xbox => "xbox",
+            Store::BattleNet => "battlenet",
+            Store::Manual => "manual",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Store> {
+        crate::stores::ALL_STORES
+            .iter()
+            .copied()
+            .find(|s| s.id() == id)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Store::Steam => "Steam",
@@ -109,22 +132,29 @@ pub struct Game {
     pub favorite: bool,
     /// Total play time in minutes, when the store reports it.
     pub playtime_minutes: Option<u64>,
+    /// Wide capsule art (≈16:9), used for library tiles.
+    #[serde(default)]
+    pub banner: Option<String>,
+    /// Large background art for the hero / detail page.
+    #[serde(default)]
+    pub hero: Option<String>,
+    #[serde(default)]
+    pub developer: Option<String>,
+    /// Short honest note shown on the game page, e.g. "Requires the
+    /// EA app" for third-party-managed Epic titles.
+    #[serde(default)]
+    pub note: Option<String>,
+    /// Installed size in bytes, when the engine reports it.
+    #[serde(default)]
+    pub install_size: Option<u64>,
+    /// Unix time of the last launch from OmniPlay.
+    #[serde(default)]
+    pub last_played: Option<u64>,
 }
 
 impl Game {
     pub fn new(store: Store, store_id: &str, title: &str) -> Self {
-        let prefix = match store {
-            Store::Steam => "steam",
-            Store::Epic => "epic",
-            Store::Gog => "gog",
-            Store::Amazon => "amazon",
-            Store::Itch => "itch",
-            Store::Ea => "ea",
-            Store::Ubisoft => "ubisoft",
-            Store::Xbox => "xbox",
-            Store::BattleNet => "battlenet",
-            Store::Manual => "manual",
-        };
+        let prefix = store.id();
         Game {
             id: format!("{prefix}:{store_id}"),
             title: title.to_string(),
@@ -140,6 +170,12 @@ impl Game {
             categories: Vec::new(),
             favorite: false,
             playtime_minutes: None,
+            banner: None,
+            hero: None,
+            developer: None,
+            note: None,
+            install_size: None,
+            last_played: None,
         }
     }
 }

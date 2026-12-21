@@ -1,30 +1,55 @@
 //! OmniPlay Tauri shell: exposes the Rust core to the Big Screen UI.
 //!
-//! Commands: `scan_library` (unified library), `launch_game`,
-//! `proton_builds` (Linux), `app_version`, `check_update` and
-//! `install_update` (signed OTA updates, see docs/updates.md).
-//! The UI in ../ui is plain HTML/CSS/JS, no bundler, so the shell
-//! stays light on handhelds.
+//! Store sign-in happens inside a dedicated Tauri webview window
+//! (no external terminal popups), downloads stream live progress
+//! events directly into the UI, and per-game launch options / app
+//! configuration are persisted in Rust so they actually take effect.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use omniplay_core::backends::{self, BackendConnector, Compat, NileLogin};
+use omniplay_core::config::{AppConfig, GameOptions, GameOptionsStore};
 use omniplay_core::manual::{ManualEntry, ManualStore};
-use omniplay_core::model::Library;
+use omniplay_core::metadata::ProtonDbRating;
+use omniplay_core::model::{Game, LaunchKind, Library, Store};
+use omniplay_core::playtime::PlaytimeStore;
 use omniplay_core::stores::StoreStatus;
 use omniplay_core::updates::{Channel, Decision};
-use omniplay_core::{backend_install, launch, proton, scan_all, steam, stores, updates};
+use omniplay_core::{
+    backend_install, geproton, launch, metadata, proton, scan_all_with_refresh, steam, stores,
+    updates,
+};
 use serde::Serialize;
-use tauri::{Emitter, Manager};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_updater::UpdaterExt;
 
-/// Whether a file in an extra scan folder counts as a launchable
-/// game. Unix: regular file with any execute bit. Windows has no
-/// execute bit, and executables there are already matched by their
-/// `.exe` extension in the caller, so this only checks it is a
-/// regular file. Must stay behind `#[cfg]`: the cfg macro form
-/// is a runtime check and would still compile the Unix-only
-/// `PermissionsExt` import on Windows, breaking that build.
+struct AppState {
+    library: Mutex<Library>,
+    pending_nile: Mutex<Option<NileLogin>>,
+    /// Active download child processes keyed by game id -> child PID.
+    downloads: Mutex<HashMap<String, u32>>,
+    cancelled: Mutex<HashMap<String, bool>>,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        AppState {
+            library: Mutex::new(Library::default()),
+            pending_nile: Mutex::new(None),
+            downloads: Mutex::new(HashMap::new()),
+            cancelled: Mutex::new(HashMap::new()),
+        }
+    }
+}
+
 #[cfg(unix)]
 fn is_executable_file(path: &std::path::Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -35,8 +60,6 @@ fn is_executable_file(path: &std::path::Path) -> bool {
 
 #[cfg(not(unix))]
 fn is_executable_file(path: &std::path::Path) -> bool {
-    // No execute bit on Windows; `.exe` is matched by extension in
-    // the caller, so only regular files qualify here.
     path.is_file()
         && path
             .extension()
@@ -49,67 +72,156 @@ fn is_executable_file(path: &std::path::Path) -> bool {
             .unwrap_or(false)
 }
 
-#[tauri::command]
-fn scan_library() -> Library {
-    let (library, _errors) = scan_all();
-    library
+fn now_unix() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 #[derive(Serialize)]
 struct ScanReport {
-    games: Vec<omniplay_core::model::Game>,
-    /// Per-store scan problems, shown in the Stores screen instead
-    /// of being swallowed.
+    games: Vec<Game>,
     errors: Vec<String>,
     stores: Vec<StoreStatus>,
 }
 
-/// Library + store states + scan errors in one call, so the UI can
-/// show exactly what connected and what did not.
 #[tauri::command]
-fn scan_report(extra_folders: Option<Vec<String>>) -> ScanReport {
-    let (mut library, errors) = scan_all();
-    // Extra scan folders from Settings -> Library: executables found
-    // there join the library as manual games (one level deep).
-    for folder in extra_folders.unwrap_or_default() {
-        let Ok(entries) = std::fs::read_dir(&folder) else {
-            continue;
+async fn scan_library(state: State<'_, AppState>) -> Result<Library, String> {
+    let (library, _errors) = tauri::async_runtime::spawn_blocking(|| scan_all_with_refresh(false))
+        .await
+        .map_err(|e| e.to_string())?;
+    if let Ok(mut guard) = state.library.lock() {
+        *guard = Library {
+            games: library.games.clone(),
         };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let is_exe =
-                path.extension().map(|e| e == "exe").unwrap_or(false) || is_executable_file(&path);
-            if !is_exe {
-                continue;
-            }
-            let title = path
-                .file_stem()
-                .map(|t| t.to_string_lossy().to_string())
-                .unwrap_or_default();
-            if title.is_empty() || library.games.iter().any(|g| g.title == title) {
-                continue;
-            }
-            let mut game = omniplay_core::model::Game::new(
-                omniplay_core::model::Store::Manual,
-                &format!("folder:{}", path.display()),
-                &title,
-            );
-            game.installed = true;
-            game.executable = Some(path);
-            library.games.push(game);
-        }
     }
-    ScanReport {
-        stores: stores::store_statuses(&library, &errors),
-        errors: errors
+    Ok(library)
+}
+
+#[tauri::command]
+async fn scan_report(
+    state: State<'_, AppState>,
+    extra_folders: Option<Vec<String>>,
+    refresh: Option<bool>,
+) -> Result<ScanReport, String> {
+    let refresh = refresh.unwrap_or(false);
+    let report = tauri::async_runtime::spawn_blocking(move || {
+        let (mut library, errors) = scan_all_with_refresh(refresh);
+        let cfg = AppConfig::load();
+        let mut folders = cfg.extra_folders;
+        for f in extra_folders.unwrap_or_default() {
+            if !folders.contains(&f) {
+                folders.push(f);
+            }
+        }
+        for folder in folders {
+            let Ok(entries) = std::fs::read_dir(&folder) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let is_exe = path.extension().map(|e| e == "exe").unwrap_or(false)
+                    || is_executable_file(&path);
+                if !is_exe {
+                    continue;
+                }
+                let title = path
+                    .file_stem()
+                    .map(|t| t.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                if title.is_empty() || library.games.iter().any(|g| g.title == title) {
+                    continue;
+                }
+                let mut game =
+                    Game::new(Store::Manual, &format!("folder:{}", path.display()), &title);
+                game.installed = true;
+                game.executable = Some(path);
+                library.games.push(game);
+            }
+        }
+        let store_list = stores::store_statuses(&library, &errors);
+        let err_strings = errors
             .iter()
             .map(|(store, e)| format!("{}: {e}", store.label()))
-            .collect(),
+            .collect();
+        (library, store_list, err_strings)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    let (library, store_list, err_strings) = report;
+    if let Ok(mut guard) = state.library.lock() {
+        *guard = Library {
+            games: library.games.clone(),
+        };
+    }
+    Ok(ScanReport {
         games: library.games,
+        errors: err_strings,
+        stores: store_list,
+    })
+}
+
+// ---- App config & per-game options ---------------------------------
+
+#[tauri::command]
+fn get_config() -> AppConfig {
+    AppConfig::load()
+}
+
+#[tauri::command]
+fn save_config(config: AppConfig) -> Result<AppConfig, String> {
+    config.save().map_err(|e| e.to_string())?;
+    Ok(config)
+}
+
+#[tauri::command]
+fn save_store_key(store: String, key: String, steam_id: Option<String>) -> Result<String, String> {
+    let mut cfg = AppConfig::load();
+    let trimmed = key.trim().to_string();
+    let opt = (!trimmed.is_empty()).then_some(trimmed);
+    match store.as_str() {
+        "steam" => {
+            cfg.steam_api_key = opt.clone();
+            if let Some(id) = steam_id {
+                let id = id.trim().to_string();
+                cfg.steam_id = (!id.is_empty()).then_some(id);
+            }
+            cfg.save().map_err(|e| e.to_string())?;
+            if opt.is_some() {
+                Ok("Steam Web API key saved. Rescanning library…".into())
+            } else {
+                Ok("Steam Web API key cleared.".into())
+            }
+        }
+        "itch" => {
+            cfg.itch_api_key = opt.clone();
+            cfg.save().map_err(|e| e.to_string())?;
+            if opt.is_some() {
+                Ok("itch.io API key saved. Rescanning library…".into())
+            } else {
+                Ok("itch.io API key cleared.".into())
+            }
+        }
+        _ => Err(format!("{store} does not use an API key.")),
     }
 }
 
-/// Add a manual game (any executable) from the Stores screen.
+#[tauri::command]
+fn get_game_options(id: String) -> GameOptions {
+    GameOptionsStore::load().get(&id)
+}
+
+#[tauri::command]
+fn save_game_options(id: String, options: GameOptions) -> Result<String, String> {
+    let mut store = GameOptionsStore::load();
+    store.set(&id, options).map_err(|e| e.to_string())?;
+    Ok("Game options saved.".into())
+}
+
+// ---- Manual games --------------------------------------------------
+
 #[tauri::command]
 fn add_manual_game(title: String, executable: String, profile: String) -> Result<String, String> {
     let title = title.trim().to_string();
@@ -117,7 +229,7 @@ fn add_manual_game(title: String, executable: String, profile: String) -> Result
     if title.is_empty() || executable.is_empty() {
         return Err("Give the game a title and the path to its executable.".to_string());
     }
-    let path = std::path::PathBuf::from(&executable);
+    let path = PathBuf::from(&executable);
     if !path.exists() {
         return Err(format!("No file at {executable} — check the path."));
     }
@@ -142,92 +254,20 @@ fn add_manual_game(title: String, executable: String, profile: String) -> Result
     Ok(format!("{title} added to your library."))
 }
 
-/// Open a backend tool's sign-in (Legendary/gogdl/Nile) in a
-/// terminal, since those flows are interactive. Returns the exact
-/// command so the UI can show it when no terminal could be opened.
 #[tauri::command]
-fn store_connect(store: String) -> Result<String, String> {
-    let command = stores::backend_login_command(&store).ok_or_else(|| {
-        "This store has no backend sign-in here; use Rescan, or press Install & connect on its store card."
-            .to_string()
-    })?;
-    let display = command.display();
-    let spawned = spawn_in_terminal(&command.program, &command.args);
-    match spawned {
-        Ok(()) => Ok(format!(
-            "Sign-in opened in a terminal ({display}). Finish there, then press Rescan."
-        )),
-        Err(e) => Err(format!(
-            "Could not open a terminal ({e}). Run this yourself, then press Rescan: {display}"
-        )),
+fn remove_manual_game(title: String) -> Result<String, String> {
+    let store = ManualStore::new(omniplay_core::config_dir().join("manual.json"));
+    let mut entries = store.load().map_err(|e| e.to_string())?;
+    let before = entries.len();
+    entries.retain(|e| e.title != title);
+    if entries.len() == before {
+        return Err(format!("Manual game '{title}' not found."));
     }
+    store.save(&entries).map_err(|e| e.to_string())?;
+    Ok(format!("{title} removed from your library."))
 }
 
-/// GOG sign-in with the authorization code pasted into OmniPlay:
-/// runs gogdl auth directly, no terminal needed.
-#[tauri::command]
-async fn store_connect_code(store: String, code: String) -> Result<String, String> {
-    let code = code.trim().to_string();
-    if code.is_empty() {
-        return Err("Paste the authorization code from the GOG sign-in page first.".to_string());
-    }
-    let command = stores::backend_login_command_with_code(&store, &code).ok_or_else(|| {
-        "Install the store engine first (Install & connect), then paste the code.".to_string()
-    })?;
-    tauri::async_runtime::spawn_blocking(move || command.run().map_err(|e| e.to_string()))
-        .await
-        .map_err(|e| e.to_string())??;
-    Ok("Signed in. Press Rescan to load your library.".to_string())
-}
-
-/// Install a game from OmniPlay itself: backend stores download
-/// through their engine in a terminal (progress visible there);
-/// Steam installs through its own handler. No official client
-/// window is opened for Epic/GOG/Amazon.
-#[tauri::command]
-fn install_game(id: String) -> Result<String, String> {
-    let (library, _errors) = scan_all();
-    let game = library
-        .games
-        .iter()
-        .find(|g| g.id == id)
-        .ok_or_else(|| format!("unknown game: {id}"))?;
-    let store_id = game
-        .store_id
-        .clone()
-        .ok_or_else(|| format!("{} has no store id to install from", game.title))?;
-    match game.store {
-        omniplay_core::model::Store::Steam => {
-            let uri = format!("steam://install/{store_id}");
-            let command = launch::uri_command_for(&uri, std::env::consts::OS);
-            std::process::Command::new(&command.program)
-                .args(&command.args)
-                .spawn()
-                .map_err(|e| format!("Could not ask Steam to install {}: {e}", game.title))?;
-            Ok(format!("Steam is installing {}…", game.title))
-        }
-        omniplay_core::model::Store::Epic
-        | omniplay_core::model::Store::Gog
-        | omniplay_core::model::Store::Amazon => {
-            let command =
-                stores::backend_install_command(game.store, &store_id).ok_or_else(|| {
-                    "Install the store engine first (Stores → Install & connect).".to_string()
-                })?;
-            let display = command.display();
-            spawn_in_terminal(&command.program, &command.args).map_err(|e| {
-                format!("Could not open a terminal ({e}). Run this yourself: {display}")
-            })?;
-            Ok(format!(
-                "Installing {} through its engine — progress in the terminal, then Rescan.",
-                game.title
-            ))
-        }
-        _ => Err(format!(
-            "{} installs through its official app; OmniPlay launches it once installed.",
-            game.title
-        )),
-    }
-}
+// ---- In-app store connection (auto engine install + WebView login) -
 
 #[derive(Serialize, Clone)]
 struct BackendProgress {
@@ -236,10 +276,15 @@ struct BackendProgress {
     total: u64,
 }
 
-/// Download the store's backend engine (Legendary/gogdl/Nile)
-/// from its official upstream release into OmniPlay's data
-/// folder, checksum-verified. Progress is emitted as
-/// "backend-progress" events; the UI then opens sign-in.
+#[derive(Serialize, Clone)]
+struct StoreAuthEvent {
+    store: String,
+    /// "installing-engine" | "opening" | "finishing" | "connected" | "error"
+    status: String,
+    username: Option<String>,
+    message: String,
+}
+
 #[tauri::command]
 async fn install_backend(app: tauri::AppHandle, store: String) -> Result<String, String> {
     let spec = backend_install::spec_for_id(&store)
@@ -248,11 +293,7 @@ async fn install_backend(app: tauri::AppHandle, store: String) -> Result<String,
     let path = tauri::async_runtime::spawn_blocking(move || {
         let mut last_percent = u64::MAX;
         backend_install::install_backend(spec.store, &mut |downloaded, total| {
-            let percent = if total > 0 {
-                downloaded * 100 / total
-            } else {
-                0
-            };
+            let percent = (downloaded * 100).checked_div(total).unwrap_or(0);
             if percent != last_percent {
                 last_percent = percent;
                 let _ = app.emit(
@@ -270,45 +311,554 @@ async fn install_backend(app: tauri::AppHandle, store: String) -> Result<String,
     .map_err(|e| e.to_string())?
     .map_err(|e| e.to_string())?;
     Ok(format!(
-        "{} engine installed ({}). Opening sign-in…",
+        "{} engine installed ({}).",
         spec.tool,
         path.display()
     ))
 }
 
-fn spawn_in_terminal(program: &str, args: &[String]) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        let mut cmd = std::process::Command::new("cmd");
-        cmd.args(["/C", "start", "", program]).args(args);
-        cmd.spawn().map_err(|e| e.to_string())?;
-        Ok(())
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let script = format!(
-            "tell application \"Terminal\" to do script \"{} {}\"",
-            program,
-            args.join(" ")
+/// One-click store connect: installs the engine if needed, then opens
+/// an in-app sign-in window that automatically captures the OAuth code
+/// and completes login — no terminal, no copy-pasting.
+#[tauri::command]
+async fn store_connect(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    store: String,
+) -> Result<String, String> {
+    let connector = BackendConnector::for_id(&store)
+        .ok_or_else(|| format!("{store} does not support in-app sign-in."))?;
+    let store_enum = connector.store;
+
+    // 1. Ensure engine binary is installed.
+    if connector.tool_path().is_none() {
+        let _ = app.emit(
+            "store-auth",
+            StoreAuthEvent {
+                store: store.clone(),
+                status: "installing-engine".into(),
+                username: None,
+                message: format!("Installing {} engine…", connector.tool),
+            },
         );
-        std::process::Command::new("osascript")
-            .args(["-e", &script])
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        Ok(())
+        install_backend(app.clone(), store.clone()).await?;
     }
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    {
-        for terminal in ["x-terminal-emulator", "gnome-terminal", "konsole", "xterm"] {
-            let mut cmd = std::process::Command::new(terminal);
-            cmd.arg("-e").arg(program).args(args);
-            if cmd.spawn().is_ok() {
-                return Ok(());
-            }
+
+    // 2. Determine login URL (Amazon needs PKCE data from Nile).
+    let login_url_str = if store_enum == Store::Amazon {
+        let conn = connector.clone();
+        let nile = tauri::async_runtime::spawn_blocking(move || conn.nile_begin_login())
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+        let url = nile.url.clone();
+        if let Ok(mut guard) = state.pending_nile.lock() {
+            *guard = Some(nile);
         }
-        Err("no terminal emulator found".to_string())
+        url
+    } else {
+        connector
+            .login_url()
+            .ok_or_else(|| format!("No sign-in URL for {store}"))?
+            .to_string()
+    };
+
+    let parsed_url = tauri::Url::parse(&login_url_str).map_err(|e| e.to_string())?;
+
+    // 3. Close any previous sign-in window.
+    if let Some(existing) = app.get_webview_window("store-login") {
+        let _ = existing.close();
+    }
+
+    let _ = app.emit(
+        "store-auth",
+        StoreAuthEvent {
+            store: store.clone(),
+            status: "opening".into(),
+            username: None,
+            message: format!("Opening {} sign-in…", store_enum.label()),
+        },
+    );
+
+    let app_handle = app.clone();
+    let store_id = store.clone();
+    let handled = Arc::new(AtomicBool::new(false));
+    let mut builder =
+        WebviewWindowBuilder::new(&app, "store-login", WebviewUrl::External(parsed_url))
+            .title(format!("Sign in to {} — OmniPlay", store_enum.label()))
+            .inner_size(520.0, 720.0)
+            .resizable(true)
+            .center()
+            .focused(true);
+
+    if store_enum == Store::Epic {
+        builder = builder.initialization_script(backends::EPIC_LOGIN_SCRIPT);
+    }
+
+    builder
+        .on_navigation(move |nav_url| {
+            if let Some(code) = backends::extract_login_code(store_enum, nav_url.as_str()) {
+                if handled.swap(true, Ordering::SeqCst) {
+                    return false;
+                }
+                let app_for_task = app_handle.clone();
+                let store_for_task = store_id.clone();
+                let _ = app_for_task.emit(
+                    "store-auth",
+                    StoreAuthEvent {
+                        store: store_for_task.clone(),
+                        status: "finishing".into(),
+                        username: None,
+                        message: format!("Finishing {} sign-in…", store_enum.label()),
+                    },
+                );
+                if let Some(win) = app_for_task.get_webview_window("store-login") {
+                    let _ = win.close();
+                }
+                tauri::async_runtime::spawn(async move {
+                    let nile = app_for_task
+                        .state::<AppState>()
+                        .pending_nile
+                        .lock()
+                        .ok()
+                        .and_then(|mut g| g.take());
+                    let conn = BackendConnector::for_store(store_enum).unwrap();
+                    let result = tauri::async_runtime::spawn_blocking(move || {
+                        conn.finish_login(&code, nile.as_ref())
+                    })
+                    .await;
+                    match result {
+                        Ok(Ok(acc)) => {
+                            let label = match &acc.username {
+                                Some(u) => format!("Connected to {} as {u}!", store_enum.label()),
+                                None => format!("Connected to {}!", store_enum.label()),
+                            };
+                            let _ = app_for_task.emit(
+                                "store-auth",
+                                StoreAuthEvent {
+                                    store: store_for_task,
+                                    status: "connected".into(),
+                                    username: acc.username,
+                                    message: label,
+                                },
+                            );
+                        }
+                        Ok(Err(e)) => {
+                            let _ = app_for_task.emit(
+                                "store-auth",
+                                StoreAuthEvent {
+                                    store: store_for_task,
+                                    status: "error".into(),
+                                    username: None,
+                                    message: e.to_string(),
+                                },
+                            );
+                        }
+                        Err(e) => {
+                            let _ = app_for_task.emit(
+                                "store-auth",
+                                StoreAuthEvent {
+                                    store: store_for_task,
+                                    status: "error".into(),
+                                    username: None,
+                                    message: e.to_string(),
+                                },
+                            );
+                        }
+                    }
+                });
+                return false;
+            }
+            true
+        })
+        .build()
+        .map_err(|e| format!("Could not open sign-in window: {e}"))?;
+
+    Ok(format!(
+        "Sign in to {} in the window that just opened.",
+        store_enum.label()
+    ))
+}
+
+/// Fallback sign-in with an authorization code pasted directly.
+#[tauri::command]
+async fn store_connect_code(
+    state: State<'_, AppState>,
+    store: String,
+    code: String,
+) -> Result<String, String> {
+    let code = code.trim().to_string();
+    if code.is_empty() {
+        return Err("Paste the authorization code first.".to_string());
+    }
+    let connector = BackendConnector::for_id(&store)
+        .ok_or_else(|| format!("{store} does not support code sign-in."))?;
+    let nile = state.pending_nile.lock().ok().and_then(|mut g| g.take());
+    let acc =
+        tauri::async_runtime::spawn_blocking(move || connector.finish_login(&code, nile.as_ref()))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+    Ok(match acc.username {
+        Some(u) => format!("Signed in as {u}."),
+        None => "Signed in.".into(),
+    })
+}
+
+#[tauri::command]
+async fn store_disconnect(store: String) -> Result<String, String> {
+    let connector = BackendConnector::for_id(&store)
+        .ok_or_else(|| format!("{store} cannot be disconnected here."))?;
+    let label = connector.store.label().to_string();
+    tauri::async_runtime::spawn_blocking(move || connector.logout())
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    Ok(format!("Disconnected from {label}."))
+}
+
+// ---- In-app downloads / installs / uninstalls ----------------------
+
+#[derive(Serialize, Clone)]
+struct DownloadProgressEvent {
+    id: String,
+    title: String,
+    store: String,
+    /// "downloading" | "done" | "cancelled" | "error"
+    status: String,
+    percent: Option<f64>,
+    eta: Option<String>,
+    speed: Option<String>,
+    message: Option<String>,
+}
+
+fn find_game_in_state(state: &AppState, id: &str) -> Option<Game> {
+    if let Ok(guard) = state.library.lock() {
+        if let Some(g) = guard.games.iter().find(|g| g.id == id) {
+            return Some(g.clone());
+        }
+    }
+    let (lib, _) = scan_all_with_refresh(false);
+    lib.games.into_iter().find(|g| g.id == id)
+}
+
+#[tauri::command]
+async fn install_game(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<String, String> {
+    let game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
+    let store_id = game
+        .store_id
+        .clone()
+        .ok_or_else(|| format!("{} has no store id to install from.", game.title))?;
+
+    match game.store {
+        Store::Steam => {
+            let uri = format!("steam://install/{store_id}");
+            let command = launch::uri_command_for(&uri, std::env::consts::OS);
+            std::process::Command::new(&command.program)
+                .args(&command.args)
+                .spawn()
+                .map_err(|e| format!("Could not ask Steam to install {}: {e}", game.title))?;
+            Ok(format!("Steam is installing {}…", game.title))
+        }
+        Store::Epic | Store::Gog | Store::Amazon => {
+            if state
+                .downloads
+                .lock()
+                .map(|m| m.contains_key(&id))
+                .unwrap_or(false)
+            {
+                return Ok(format!("{} is already downloading.", game.title));
+            }
+            let connector = BackendConnector::for_store(game.store).unwrap();
+            if connector.tool_path().is_none() {
+                return Err("Connect this store first in Stores.".into());
+            }
+            let root = AppConfig::load().install_root();
+            let base = connector.install_base(&root);
+            std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
+            let bcmd = connector.install_command(&store_id, &root);
+
+            let mut cmd = bcmd.command();
+            cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+            let mut child = cmd
+                .spawn()
+                .map_err(|e| format!("Could not start download for {}: {e}", game.title))?;
+            let pid = child.id();
+
+            if let Ok(mut m) = state.downloads.lock() {
+                m.insert(id.clone(), pid);
+            }
+            if let Ok(mut c) = state.cancelled.lock() {
+                c.remove(&id);
+            }
+
+            let title = game.title.clone();
+            let store_str = game.store.id().to_string();
+            let _ = app.emit(
+                "download-progress",
+                DownloadProgressEvent {
+                    id: id.clone(),
+                    title: title.clone(),
+                    store: store_str.clone(),
+                    status: "downloading".into(),
+                    percent: Some(0.0),
+                    eta: None,
+                    speed: None,
+                    message: Some("Starting download…".into()),
+                },
+            );
+
+            let stdout = child.stdout.take();
+            let stderr = child.stderr.take();
+            let last_err = Arc::new(Mutex::new(String::new()));
+            let last_pct = Arc::new(Mutex::new(0.0_f64));
+            let last_speed = Arc::new(Mutex::new(None::<String>));
+
+            let spawn_reader =
+                |reader: Box<dyn std::io::Read + Send>,
+                 app_r: tauri::AppHandle,
+                 id_r: String,
+                 title_r: String,
+                 store_r: String,
+                 err_buf: Arc<Mutex<String>>,
+                 pct_ref: Arc<Mutex<f64>>,
+                 spd_ref: Arc<Mutex<Option<String>>>| {
+                    std::thread::spawn(move || {
+                        let buf = BufReader::new(reader);
+                        for line in buf.lines().map_while(Result::ok) {
+                            if let Some(p) = backends::parse_progress(&line) {
+                                let pct = if let Some(v) = p.percent {
+                                    if let Ok(mut g) = pct_ref.lock() {
+                                        *g = v;
+                                    }
+                                    Some(v)
+                                } else {
+                                    pct_ref.lock().ok().map(|g| *g)
+                                };
+                                let spd = if let Some(s) = p.speed {
+                                    if let Ok(mut g) = spd_ref.lock() {
+                                        *g = Some(s.clone());
+                                    }
+                                    Some(s)
+                                } else {
+                                    spd_ref.lock().ok().and_then(|g| g.clone())
+                                };
+                                let _ = app_r.emit(
+                                    "download-progress",
+                                    DownloadProgressEvent {
+                                        id: id_r.clone(),
+                                        title: title_r.clone(),
+                                        store: store_r.clone(),
+                                        status: "downloading".into(),
+                                        percent: pct,
+                                        eta: p.eta,
+                                        speed: spd,
+                                        message: None,
+                                    },
+                                );
+                            } else if !line.trim().is_empty() {
+                                if let Ok(mut g) = err_buf.lock() {
+                                    g.push_str(&line);
+                                    g.push('\n');
+                                }
+                            }
+                        }
+                    });
+                };
+
+            if let Some(out) = stdout {
+                spawn_reader(
+                    Box::new(out),
+                    app.clone(),
+                    id.clone(),
+                    title.clone(),
+                    store_str.clone(),
+                    last_err.clone(),
+                    last_pct.clone(),
+                    last_speed.clone(),
+                );
+            }
+            if let Some(err) = stderr {
+                spawn_reader(
+                    Box::new(err),
+                    app.clone(),
+                    id.clone(),
+                    title.clone(),
+                    store_str.clone(),
+                    last_err.clone(),
+                    last_pct.clone(),
+                    last_speed.clone(),
+                );
+            }
+
+            let app_wait = app.clone();
+            let id_wait = id.clone();
+            std::thread::spawn(move || {
+                let exit = child.wait();
+                let st = app_wait.state::<AppState>();
+                if let Ok(mut m) = st.downloads.lock() {
+                    m.remove(&id_wait);
+                }
+                let was_cancelled = st
+                    .cancelled
+                    .lock()
+                    .ok()
+                    .and_then(|mut c| c.remove(&id_wait))
+                    .unwrap_or(false);
+
+                let event = if was_cancelled {
+                    DownloadProgressEvent {
+                        id: id_wait,
+                        title: title.clone(),
+                        store: store_str,
+                        status: "cancelled".into(),
+                        percent: None,
+                        eta: None,
+                        speed: None,
+                        message: Some(format!("Cancelled {title}.")),
+                    }
+                } else {
+                    match exit {
+                        Ok(status) if status.success() => DownloadProgressEvent {
+                            id: id_wait,
+                            title: title.clone(),
+                            store: store_str,
+                            status: "done".into(),
+                            percent: Some(100.0),
+                            eta: None,
+                            speed: None,
+                            message: Some(format!("{title} is ready to play.")),
+                        },
+                        _ => {
+                            let log = last_err.lock().map(|g| g.clone()).unwrap_or_default();
+                            DownloadProgressEvent {
+                                id: id_wait,
+                                title: title.clone(),
+                                store: store_str,
+                                status: "error".into(),
+                                percent: None,
+                                eta: None,
+                                speed: None,
+                                message: Some(backends::last_error_line(&log)),
+                            }
+                        }
+                    }
+                };
+                let _ = app_wait.emit("download-progress", event);
+            });
+
+            Ok(format!("Downloading {}…", game.title))
+        }
+        _ => Err(format!(
+            "{} installs through its official app; OmniPlay launches it once installed.",
+            game.title
+        )),
     }
 }
+
+#[tauri::command]
+fn cancel_download(state: State<'_, AppState>, id: String) -> Result<String, String> {
+    let pid = state
+        .downloads
+        .lock()
+        .ok()
+        .and_then(|m| m.get(&id).copied())
+        .ok_or_else(|| "No active download for this game.".to_string())?;
+    if let Ok(mut c) = state.cancelled.lock() {
+        c.insert(id, true);
+    }
+    kill_pid(pid)?;
+    Ok("Download cancelled.".into())
+}
+
+#[cfg(unix)]
+fn kill_pid(pid: u32) -> Result<(), String> {
+    std::process::Command::new("kill")
+        .args(["-TERM", &pid.to_string()])
+        .status()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn kill_pid(pid: u32) -> Result<(), String> {
+    let mut cmd = std::process::Command::new("taskkill");
+    cmd.args(["/PID", &pid.to_string(), "/T", "/F"]);
+    backends::hide_console(&mut cmd);
+    cmd.status().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn uninstall_game(state: State<'_, AppState>, id: String) -> Result<String, String> {
+    let game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
+    match game.store {
+        Store::Steam => {
+            let store_id = game
+                .store_id
+                .as_deref()
+                .ok_or_else(|| "Missing Steam app id.".to_string())?;
+            let uri = format!("steam://uninstall/{store_id}");
+            let command = launch::uri_command_for(&uri, std::env::consts::OS);
+            std::process::Command::new(&command.program)
+                .args(&command.args)
+                .spawn()
+                .map_err(|e| e.to_string())?;
+            Ok(format!("Steam is uninstalling {}…", game.title))
+        }
+        Store::Epic | Store::Amazon => {
+            let store_id = game
+                .store_id
+                .clone()
+                .ok_or_else(|| "Missing store id.".to_string())?;
+            let connector = BackendConnector::for_store(game.store).unwrap();
+            let cmd = connector
+                .uninstall_command(&store_id)
+                .ok_or_else(|| "Uninstall is not supported for this store.".to_string())?;
+            let title = game.title.clone();
+            tauri::async_runtime::spawn_blocking(move || cmd.run())
+                .await
+                .map_err(|e| e.to_string())?
+                .map_err(|e| e.to_string())?;
+            Ok(format!("{title} uninstalled."))
+        }
+        Store::Gog => {
+            let dir = game
+                .install_dir
+                .clone()
+                .ok_or_else(|| "Install directory unknown.".to_string())?;
+            let has_marker = std::fs::read_dir(&dir)
+                .ok()
+                .map(|entries| {
+                    entries.flatten().any(|e| {
+                        let name = e.file_name().to_string_lossy().to_string();
+                        name.starts_with("goggame-") && name.ends_with(".info")
+                    })
+                })
+                .unwrap_or(false);
+            if !has_marker {
+                return Err("Refusing to remove folder without GOG game metadata.".into());
+            }
+            let title = game.title.clone();
+            tauri::async_runtime::spawn_blocking(move || std::fs::remove_dir_all(&dir))
+                .await
+                .map_err(|e| e.to_string())?
+                .map_err(|e| e.to_string())?;
+            Ok(format!("{title} uninstalled."))
+        }
+        Store::Manual => remove_manual_game(game.title),
+        _ => Err(format!(
+            "Uninstall {} from its official client.",
+            game.title
+        )),
+    }
+}
+
+// ---- Launching, Proton, ProtonDB -----------------------------------
 
 #[tauri::command]
 fn proton_builds() -> Vec<proton::ProtonBuild> {
@@ -317,25 +867,127 @@ fn proton_builds() -> Vec<proton::ProtonBuild> {
 }
 
 #[tauri::command]
-fn launch_game(id: String) -> Result<String, String> {
-    let (library, _errors) = scan_all();
-    let game = library
-        .games
-        .iter()
-        .find(|g| g.id == id)
-        .ok_or_else(|| format!("unknown game: {id}"))?;
+async fn install_ge_proton() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let roots = steam::SteamConnector::detect_roots();
+        let root = roots
+            .first()
+            .cloned()
+            .unwrap_or_else(|| omniplay_core::config_dir().join("steam"));
+        let release = geproton::fetch_latest_ge().map_err(|e| e.to_string())?;
+        let tag = release.tag.clone();
+        geproton::install_ge(&release, &root).map_err(|e| e.to_string())?;
+        Ok(format!("{tag} installed!"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn fetch_protondb(appid: u64) -> Result<ProtonDbRating, String> {
+    tauri::async_runtime::spawn_blocking(move || metadata::fetch_protondb(appid))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+fn build_linux_compat(
+    store: Store,
+    wanted_proton: Option<&str>,
+    prefix: PathBuf,
+    steam_roots: &[PathBuf],
+    builds: &[proton::ProtonBuild],
+) -> Compat {
+    if !cfg!(target_os = "linux") {
+        return Compat::None;
+    }
+    let chosen = proton::pick_proton(builds, wanted_proton);
+    if let Some(umu) = backends::find_on_path("umu-run") {
+        let store_tag = match store {
+            Store::Epic => "egs",
+            Store::Gog => "gog",
+            Store::Amazon => "amazon",
+            _ => "none",
+        };
+        return Compat::Umu {
+            umu,
+            proton_dir: chosen.map(|b| b.path.clone()),
+            prefix,
+            store: store_tag,
+        };
+    }
+    if let Some(build) = chosen {
+        return Compat::Proton {
+            proton: build.entry_point(),
+            steam_root: steam_roots.first().cloned(),
+            prefix,
+        };
+    }
+    Compat::Wine { prefix }
+}
+
+#[tauri::command]
+fn launch_game(state: State<'_, AppState>, id: String) -> Result<String, String> {
+    let mut game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
+    let cfg = AppConfig::load();
+    let options = GameOptionsStore::load().get(&id);
     let roots = steam::SteamConnector::detect_roots();
     let builds = proton::detect_proton_builds(&roots);
-    let compat = omniplay_core::config_dir()
+    let wanted_proton = options
+        .proton
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .or(cfg.default_proton.as_deref());
+    let compat_dir = omniplay_core::config_dir()
         .join("prefixes")
         .join(game.id.replace(':', "-"));
-    let command = launch::build_command(game, &builds, proton::umu_available(), Some(compat))
-        .ok_or_else(|| {
-            format!(
-                "OmniPlay does not know how to launch {} on this platform yet.",
-                game.title
-            )
-        })?;
+
+    // Record launch time immediately.
+    let mut pt = PlaytimeStore::load(omniplay_core::config_dir().join("playtime.json"));
+    pt.record_launch(&game.id, now_unix());
+    let _ = pt.save();
+
+    if let Some(connector) = BackendConnector::for_store(game.store) {
+        if connector.tool_path().is_some() {
+            let compat = build_linux_compat(
+                game.store,
+                wanted_proton,
+                compat_dir.clone(),
+                &roots,
+                &builds,
+            );
+            if let Some(bcmd) = connector.launch_command(&game, &compat, &options) {
+                bcmd.command().spawn().map_err(|e| {
+                    format!("Could not start {} ({}): {e}", game.title, bcmd.display())
+                })?;
+                return Ok(format!("Launching {}…", game.title));
+            }
+        }
+    }
+
+    // Apply per-game Proton override for Proton/umu games.
+    if let Some(p) = wanted_proton {
+        match &mut game.launch {
+            LaunchKind::Proton { proton } | LaunchKind::Umu { proton } => {
+                *proton = Some(p.to_string());
+            }
+            _ => {}
+        }
+    }
+
+    let mut command =
+        launch::build_command(&game, &builds, proton::umu_available(), Some(compat_dir))
+            .ok_or_else(|| {
+                format!(
+                    "OmniPlay does not know how to launch {} on this platform yet.",
+                    game.title
+                )
+            })?;
+
+    if !matches!(game.launch, LaunchKind::StoreUri { .. }) {
+        command.apply_options(&options);
+    }
+
     let mut cmd = std::process::Command::new(&command.program);
     cmd.args(&command.args);
     if let Some(dir) = &command.working_dir {
@@ -355,15 +1007,13 @@ fn launch_game(id: String) -> Result<String, String> {
     Ok(format!("Launching {}…", game.title))
 }
 
+// ---- Updates, autostart, window controls ---------------------------
+
 #[tauri::command]
 fn app_version(app: tauri::AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
-/// Ask the core whether a newer OmniPlay exists on the chosen
-/// channel. Pure decision logic lives in `omniplay_core::updates`;
-/// this only adds the running version and keeps the blocking
-/// network call off the async runtime.
 #[tauri::command]
 async fn check_update(app: tauri::AppHandle, channel: String) -> Result<Decision, String> {
     let current = app.package_info().version.to_string();
@@ -380,12 +1030,6 @@ struct UpdateProgress {
     finished: bool,
 }
 
-/// Download, signature-verify and install the update the core
-/// selected for this channel, then restart. The endpoint is the
-/// exact `latest.json` asset of the chosen release (stable or
-/// prerelease); the plugin refuses anything whose signature does
-/// not match the public key in tauri.conf.json, and the core has
-/// already refused downgrades before we get here.
 #[tauri::command]
 async fn install_update(app: tauri::AppHandle, channel: String) -> Result<(), String> {
     let decision = check_update(app.clone(), channel).await?;
@@ -443,12 +1087,6 @@ async fn install_update(app: tauri::AppHandle, channel: String) -> Result<(), St
     app.restart();
 }
 
-/// Whether OmniPlay starts with the system (Windows registry Run
-/// key, macOS LaunchAgent, Linux XDG autostart — handled by
-/// tauri-plugin-autostart). The window is fullscreen Big Screen
-/// either way; the `--big-screen` argument only marks the launch
-/// as a boot launch. See docs/windows-xbox.md for the honest
-/// limits around replacing the Xbox launcher on ROG Ally.
 #[tauri::command]
 fn autostart_status(app: tauri::AppHandle) -> Result<bool, String> {
     app.autolaunch().is_enabled().map_err(|e| e.to_string())
@@ -465,9 +1103,6 @@ fn autostart_set(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
     manager.is_enabled().map_err(|e| e.to_string())
 }
 
-/// Window controls for the Big Screen UI: the launcher is
-/// fullscreen by default, so closing/minimizing must be reachable
-/// from inside (guide + top bar), not only from the OS.
 fn main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, String> {
     app.get_webview_window("main")
         .ok_or_else(|| "main window not found".to_string())
@@ -509,6 +1144,7 @@ fn window_is_fullscreen(app: tauri::AppHandle) -> Result<bool, String> {
 
 fn main() {
     tauri::Builder::default()
+        .manage(AppState::default())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_autostart::Builder::new()
@@ -518,12 +1154,23 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             scan_library,
             scan_report,
+            get_config,
+            save_config,
+            save_store_key,
+            get_game_options,
+            save_game_options,
             store_connect,
-            install_backend,
             store_connect_code,
+            store_disconnect,
+            install_backend,
             install_game,
+            cancel_download,
+            uninstall_game,
             add_manual_game,
+            remove_manual_game,
             proton_builds,
+            install_ge_proton,
+            fetch_protondb,
             launch_game,
             app_version,
             check_update,

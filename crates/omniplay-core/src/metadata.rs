@@ -88,7 +88,7 @@ pub fn parse_igdb_cover(text: &str) -> ConnectorResult<Option<String>> {
     )
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct ProtonDbRating {
     /// platinum | gold | silver | bronze | borked | pending
     pub tier: String,

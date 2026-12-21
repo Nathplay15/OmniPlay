@@ -39,7 +39,18 @@ impl SteamConnector {
         candidates.push(PathBuf::from(r"C:\Program Files (x86)\Steam"));
         candidates.push(PathBuf::from(r"C:\Program Files\Steam"));
         candidates.retain(|p| p.is_dir());
-        candidates.dedup();
+        // ~/.steam/steam is usually a symlink to ~/.local/share/Steam:
+        // canonicalize so the same library is never scanned twice.
+        let mut seen = Vec::new();
+        candidates.retain(|p| {
+            let real = std::fs::canonicalize(p).unwrap_or_else(|_| p.clone());
+            if seen.contains(&real) {
+                false
+            } else {
+                seen.push(real);
+                true
+            }
+        });
         candidates
     }
 
@@ -112,10 +123,50 @@ pub fn parse_appmanifest(text: &str, steamapps: &Path) -> Option<Game> {
         uri: format!("steam://rungameid/{appid}"),
     };
     // Steam serves cover art from a predictable CDN path.
-    game.cover = Some(format!(
-        "https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/library_600x900.jpg"
-    ));
+    apply_art(&mut game, &appid);
     Some(game)
+}
+
+/// Steam serves every app's art from predictable CDN paths.
+pub fn apply_art(game: &mut Game, appid: &str) {
+    let base = format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}");
+    game.cover = Some(format!("{base}/library_600x900.jpg"));
+    game.banner = Some(format!("{base}/header.jpg"));
+    game.hero = Some(format!("{base}/library_hero.jpg"));
+}
+
+/// SteamID64 of the account most recently signed in to the local
+/// Steam client (`config/loginusers.vdf`), so the owned-games lookup
+/// only needs the user's Web API key.
+pub fn detect_steam_id(roots: &[PathBuf]) -> Option<String> {
+    for root in roots {
+        let Ok(text) = std::fs::read_to_string(root.join("config/loginusers.vdf")) else {
+            continue;
+        };
+        if let Some(id) = parse_login_users(&text) {
+            return Some(id);
+        }
+    }
+    None
+}
+
+pub fn parse_login_users(text: &str) -> Option<String> {
+    let doc = vdf::parse(text)?;
+    let users = doc.get("users")?.as_map()?;
+    let mut first = None;
+    for (id, user) in users {
+        if first.is_none() {
+            first = Some(id.clone());
+        }
+        let recent = user
+            .get("MostRecent")
+            .or_else(|| user.get("mostrecent"))
+            .and_then(|v| v.as_str());
+        if recent == Some("1") {
+            return Some(id.clone());
+        }
+    }
+    first
 }
 
 impl Connector for SteamConnector {
@@ -161,6 +212,19 @@ mod tests {
         assert_eq!(
             game.install_dir,
             Some(PathBuf::from("/lib/steamapps/common/dota 2 beta"))
+        );
+    }
+
+    #[test]
+    fn login_users_pick_most_recent() {
+        let text = r#""users"
+{
+    "76561190000000001" { "AccountName" "a" "MostRecent" "0" }
+    "76561190000000002" { "AccountName" "b" "MostRecent" "1" }
+}"#;
+        assert_eq!(
+            parse_login_users(text).as_deref(),
+            Some("76561190000000002")
         );
     }
 

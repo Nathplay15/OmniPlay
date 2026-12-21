@@ -8,6 +8,7 @@ pub mod backend_install;
 pub mod backends;
 pub mod cleanup;
 pub mod collections;
+pub mod config;
 pub mod connector;
 pub mod controllers;
 pub mod detect;
@@ -72,39 +73,61 @@ pub fn config_dir() -> PathBuf {
     PathBuf::from(".omniplay")
 }
 
-/// Run every connector that can scan without an account session and
-/// merge the results. Connector failures are collected, not fatal:
-/// one missing store must never blank the whole library.
+/// Run every connector and merge the results. Connector failures are
+/// collected, not fatal: one missing or signed-out store must never
+/// blank the whole library.
 pub fn scan_all() -> (Library, Vec<(Store, String)>) {
+    scan_all_with_refresh(false)
+}
+
+/// Same as `scan_all`, with `refresh = true` bypassing engine caches
+/// for Epic, GOG and Amazon.
+pub fn scan_all_with_refresh(refresh: bool) -> (Library, Vec<(Store, String)>) {
     let mut library = Library::default();
     let mut errors = Vec::new();
+    let cfg = config::AppConfig::load();
+    let install_root = cfg.install_root();
 
     let steam = steam::SteamConnector::new(steam::SteamConnector::detect_roots());
     let manual = manual::ManualStore::new(config_dir().join("manual.json"));
-    let connectors: Vec<Box<dyn Connector>> = vec![
+    let itch_connector =
+        itch::ItchConnector::new(itch::ItchConnector::detect_app_dirs(), cfg.itch_api_key());
+
+    let local_connectors: Vec<Box<dyn Connector>> = vec![
         Box::new(steam),
-        Box::new(backends::BackendConnector::epic()),
-        Box::new(backends::BackendConnector::gog()),
-        Box::new(backends::BackendConnector::amazon()),
-        Box::new(itch::ItchConnector::detected()),
+        Box::new(itch_connector),
         Box::new(manual),
         Box::new(detect::DetectConnector::defaults(Store::Ea)),
         Box::new(detect::DetectConnector::defaults(Store::Ubisoft)),
         Box::new(detect::DetectConnector::defaults(Store::Xbox)),
         Box::new(detect::DetectConnector::defaults(Store::BattleNet)),
     ];
-    for connector in connectors {
+    for connector in local_connectors {
         match connector.scan() {
             Ok(games) => library.merge(games),
             Err(e) => errors.push((connector.store(), e.to_string())),
         }
     }
-    if std::env::var_os("OMNIPLAY_STEAM_API_KEY").is_some() {
-        match steam_owned::fetch_owned_from_env() {
+
+    for backend in [
+        backends::BackendConnector::epic(),
+        backends::BackendConnector::gog(),
+        backends::BackendConnector::amazon(),
+    ] {
+        match backend.library(refresh, &install_root) {
+            Ok(games) => library.merge(games),
+            Err(e) => errors.push((backend.store, e.to_string())),
+        }
+    }
+
+    if let (Some(api_key), Some(steam_id)) = (cfg.steam_api_key(), cfg.steam_id()) {
+        match steam_owned::fetch_owned_games(&api_key, &steam_id) {
             Ok(games) => {
                 for game in games {
                     if let Some(existing) = library.games.iter_mut().find(|g| g.id == game.id) {
-                        existing.playtime_minutes = game.playtime_minutes;
+                        if existing.playtime_minutes.is_none() {
+                            existing.playtime_minutes = game.playtime_minutes;
+                        }
                     } else {
                         library.merge([game]);
                     }
@@ -113,5 +136,19 @@ pub fn scan_all() -> (Library, Vec<(Store, String)>) {
             Err(e) => errors.push((Store::Steam, e.to_string())),
         }
     }
+
+    // Merge local playtime / last_played from PlaytimeStore.
+    let playtime_store = playtime::PlaytimeStore::load(config_dir().join("playtime.json"));
+    for game in &mut library.games {
+        if let Some(rec) = playtime_store.records.get(&game.id) {
+            if rec.last_played > 0 {
+                game.last_played = Some(rec.last_played);
+            }
+            if game.playtime_minutes.is_none() && rec.total_minutes > 0 {
+                game.playtime_minutes = Some(rec.total_minutes);
+            }
+        }
+    }
+
     (library, errors)
 }

@@ -15,6 +15,22 @@ pub struct LaunchCommand {
     pub env: Vec<(String, String)>,
 }
 
+impl LaunchCommand {
+    /// Apply per-game options (Linux wrappers like gamemode/mangohud/
+    /// gamescope, extra args, and environment variables).
+    pub fn apply_options(&mut self, options: &crate::config::GameOptions) {
+        self.args.extend(options.arg_list());
+        self.env.extend(options.env_pairs());
+        let mut wrappers = options.wrappers();
+        if !wrappers.is_empty() {
+            let original_program = std::mem::replace(&mut self.program, wrappers.remove(0));
+            wrappers.push(original_program);
+            wrappers.append(&mut self.args);
+            self.args = wrappers;
+        }
+    }
+}
+
 /// Build the command for a game. `proton_builds` and `umu` describe
 /// what the Linux host offers; they are ignored on other profiles.
 pub fn build_command(

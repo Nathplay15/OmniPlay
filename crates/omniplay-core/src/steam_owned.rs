@@ -33,9 +33,7 @@ pub fn parse_owned_games(text: &str) -> ConnectorResult<Vec<Game>> {
         game.launch = LaunchKind::StoreUri {
             uri: format!("steam://rungameid/{appid}"),
         };
-        game.cover = Some(format!(
-            "https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/library_600x900.jpg"
-        ));
+        crate::steam::apply_art(&mut game, &appid.to_string());
         game.playtime_minutes = entry.get("playtime_forever").and_then(|v| v.as_u64());
         out.push(game);
     }
