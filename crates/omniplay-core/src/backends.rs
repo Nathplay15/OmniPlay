@@ -1438,13 +1438,16 @@ mod tests {
     fn install_commands_target_store_folders() {
         let root = Path::new("/games");
         let epic = BackendConnector::epic().install_command("Anemone", root);
-        assert!(epic
-            .display()
-            .contains("install Anemone --base-path /games/Epic"));
+        assert!(epic.display().contains(&format!(
+            "install Anemone --base-path {}",
+            root.join("Epic").display()
+        )));
         let gog = BackendConnector::gog().install_command("123", root);
         assert!(gog.args.starts_with(&["--auth-config-path".to_string()]));
         assert!(gog.display().contains("download 123"));
-        assert!(gog.display().contains("/games/GOG"));
+        assert!(gog
+            .display()
+            .contains(&root.join("GOG").display().to_string()));
         let amazon = BackendConnector::amazon().install_command("amzn1", root);
         assert!(amazon.env.iter().any(|(k, _)| k == "NILE_CONFIG_PATH"));
     }
