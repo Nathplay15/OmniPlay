@@ -1,0 +1,55 @@
+# Flatpak manifest for OmniPlay.
+#
+# Honest permissions story: a game launcher is the worst case for
+# sandboxing. OmniPlay must see game libraries installed by Steam,
+# Heroic and friends, launch them (Proton/umu, Wine), read gamepad
+# input and talk to the network for store APIs and updates. The
+# finish-args below are therefore broad on purpose:
+#   --filesystem=home        game libraries and prefixes live in $HOME
+#   --device=all             gamepads, GPU (/dev/dri), input devices
+#   --share=network          store APIs, downloads, OTA updates
+#   --socket=wayland/x11     Big Screen window
+#   --socket=pulseaudio      game audio
+#   --talk-name=org.freedesktop.Flatpak
+#                            flatpak-spawn --host to launch host
+#                            Steam/Proton outside the sandbox
+# Without the host spawn, Proton games cannot start from inside
+# the sandbox; with it, the sandbox mostly protects OmniPlay
+# itself, not the games. That trade-off is documented in
+# docs/flatpak.md and is the same one Heroic/Lutris make.
+app-id: io.github.Nathplay15.OmniPlay
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node20
+command: omniplay
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=all
+  - --filesystem=home
+  - --talk-name=org.freedesktop.Flatpak
+  - --env=RUST_BACKTRACE=1
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node20/bin
+  env:
+    CARGO_HOME: /run/build/omniplay/cargo
+modules:
+  - name: omniplay
+    buildsystem: simple
+    build-commands:
+      # Tauri shell; the frontend is static files in ui/, no bundler.
+      - cargo build --release --manifest-path src-tauri/Cargo.toml
+      - install -Dm755 src-tauri/target/release/omniplay /app/bin/omniplay
+      - install -Dm644 packaging/flatpak/io.github.Nathplay15.OmniPlay.desktop
+        /app/share/applications/io.github.Nathplay15.OmniPlay.desktop
+      - install -Dm644 packaging/flatpak/io.github.Nathplay15.OmniPlay.metainfo.xml
+        /app/share/metainfo/io.github.Nathplay15.OmniPlay.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..

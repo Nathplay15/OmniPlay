@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.Nathplay15.OmniPlay</id>
+  <name>OmniPlay</name>
+  <summary>Universal game launcher in one Big Screen library</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <description>
+    <p>OmniPlay unifies Steam, Epic, GOG, Amazon Prime Gaming, itch.io
+    and manually added games in one gamepad-first Big Screen library,
+    with Proton support on Linux and signed automatic updates.</p>
+  </description>
+  <launchable type="desktop-id">io.github.Nathplay15.OmniPlay.desktop</launchable>
+  <url type="homepage">https://github.com/Nathplay15/OmniPlay</url>
+</component>

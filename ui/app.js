@@ -28,6 +28,24 @@ const STORE_LABELS = {
 // Advanced sections, plain labels, grouped. Logic lives in the Rust
 // core (docs/features.md); this list is where it will surface.
 const ADVANCED_SECTIONS = [
+  "Couch mode: pick together with two controllers",
+  "Up next queue",
+  "Never launched and refund check",
+  "Wishlist release calendar",
+  "Price history and lowest-price alerts",
+  "Graphics backup before driver updates",
+  "Kids mode (installed, age-appropriate)",
+  "Transfer saves between Ally and PC",
+  "Animated covers and retro UI sounds",
+  "Controller stats",
+  "Friend challenges on shared games",
+  "Clean orphan Proton prefixes",
+  "Import from Playnite or Heroic",
+  "Resume widget",
+  "Offline travel mode",
+  "Store backends: Epic, GOG, Amazon sign-in",
+  "GE-Proton download and updates",
+  "Cover art search",
   "Save sync with my NAS",
   "Graphics recommendations",
   "Playtime and achievements",
@@ -187,6 +205,12 @@ async function playFocused() {
   recent.length = 0;
   recent.push(...updated);
   localStorage.setItem("omniplay-recent", JSON.stringify(recent));
+  const play = JSON.parse(localStorage.getItem("omniplay-local-play") || "{}");
+  const record = play[game.id] || { launches: 0, lastPlayed: 0 };
+  record.launches += 1;
+  record.lastPlayed = Date.now();
+  play[game.id] = record;
+  localStorage.setItem("omniplay-local-play", JSON.stringify(play));
   const invoke = window.__TAURI__?.core?.invoke;
   if (invoke) {
     await invoke("launch_game", { id: game.id });
@@ -262,6 +286,7 @@ document.addEventListener("keydown", (event) => {
     case "ArrowDown": move(0, 1); break;
     case "Enter": playFocused(); break;
     case "x": case "X": toggleFavorite(); break;
+    case "s": case "S": openGameSettings(); break;
     case "Escape": back(); break;
     default: return;
   }
@@ -435,3 +460,71 @@ autostartToggle.addEventListener("change", async () => {
   }
 });
 refreshAutostart();
+
+
+// --- Per-game settings, playtime, ProtonDB ----------------------
+// Settings persist locally per game id (Proton build, launch
+// options, prefix). Playtime shows store-reported minutes plus
+// local launches; last-played order drives the Recent section.
+const gameSettings = JSON.parse(localStorage.getItem("omniplay-game-settings") || "{}");
+const localPlay = JSON.parse(localStorage.getItem("omniplay-local-play") || "{}");
+let settingsGameId = null;
+
+function openGameSettings() {
+  const game = visibleGames()[focusIndex];
+  if (!game) return;
+  settingsGameId = game.id;
+  const settings = gameSettings[game.id] || {};
+  document.getElementById("settings-title").textContent = `Settings — ${game.title}`;
+  document.getElementById("settings-proton").value = settings.proton || "";
+  document.getElementById("settings-options").value = settings.launchOptions || "";
+  document.getElementById("settings-prefix").value = settings.prefix || "";
+  document.getElementById("settings-upscaler").value = settings.upscaler || "none";
+  document.getElementById("settings-quality").value = String(settings.quality ?? 2);
+  document.getElementById("settings-render").value = settings.render || "";
+  document.getElementById("settings-output").value = settings.output || "";
+  document.getElementById("settings-upscale-warning").hidden =
+    (settings.upscaler || "none") !== "optiscaler";
+  const local = localPlay[game.id] || { launches: 0 };
+  const storeMinutes = game.playtime_minutes;
+  document.getElementById("settings-playtime").textContent =
+    `Played ${local.launches} time(s) from OmniPlay` +
+    (storeMinutes ? ` · ${Math.round(storeMinutes / 60)} h reported by the store` : "");
+  const protondb = document.getElementById("settings-protondb");
+  protondb.textContent = "";
+  if (game.store === "steam" && game.store_id) {
+    protondb.textContent = "ProtonDB: checking…";
+    fetch(`https://www.protondb.com/api/v1/reports/summaries/${game.store_id}.json`)
+      .then((r) => r.json())
+      .then((data) => {
+        protondb.textContent = `ProtonDB: ${data.tier || "pending"} (${data.total || 0} reports)`;
+      })
+      .catch(() => { protondb.textContent = "ProtonDB: unavailable"; });
+  }
+  const panel = document.getElementById("game-settings");
+  panel.hidden = false;
+  panel.scrollIntoView({ block: "nearest" });
+}
+
+document.getElementById("settings-save").addEventListener("click", () => {
+  if (!settingsGameId) return;
+  gameSettings[settingsGameId] = {
+    proton: document.getElementById("settings-proton").value.trim(),
+    launchOptions: document.getElementById("settings-options").value.trim(),
+    prefix: document.getElementById("settings-prefix").value.trim(),
+    upscaler: document.getElementById("settings-upscaler").value,
+    quality: Number(document.getElementById("settings-quality").value),
+    render: document.getElementById("settings-render").value.trim(),
+    output: document.getElementById("settings-output").value.trim(),
+  };
+  localStorage.setItem("omniplay-game-settings", JSON.stringify(gameSettings));
+  document.getElementById("game-settings").hidden = true;
+});
+document.getElementById("settings-close").addEventListener("click", () => {
+  document.getElementById("game-settings").hidden = true;
+});
+
+document.getElementById("settings-upscaler").addEventListener("change", (event) => {
+  document.getElementById("settings-upscale-warning").hidden =
+    event.target.value !== "optiscaler";
+});

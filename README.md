@@ -15,9 +15,9 @@ Written in Rust with a Tauri shell: native and light, no Electron.
 
 > **Status: early prototype.** The core library, Steam local scan,
 > manual entries, detect-only stores, Proton detection and the Big
-> Screen interface prototype work and are tested. Store account login
-> (Epic, GOG, Amazon), installs/updates and packaged
-> releases are on the [roadmap](docs/roadmap.md). Nothing here has
+> Screen interface prototype work and are tested. Store backends (Epic, GOG,
+> Amazon) are wired through Legendary/gogdl/Nile; see the
+> [roadmap](docs/roadmap.md) for what remains. Nothing here has
 > been validated yet on a real Ally X, a real macOS machine or with
 > real store accounts — see "Honest limits" below.
 
@@ -36,7 +36,7 @@ Written in Rust with a Tauri shell: native and light, no Electron.
   the itch.io API with your own key.
 - **Epic, GOG, Amazon** — through the same free backend tools Heroic
   uses (Legendary, gogdl, Nile), run as separate processes and
-  credited. Login and sync are landing per store.
+  credited. Login, library, install and launch commands are wired; sign in once per store.
 - **EA, Ubisoft, Xbox, Battle.net** — honest detect-only mode: these
   stores expose no usable public library API, so OmniPlay detects
   installed games and hands off to the official clients.

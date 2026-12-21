@@ -58,6 +58,52 @@
   <p>Everything below is optional. Simple mode stays one click away.</p>
   <ul id="advanced-list"></ul>
 </section>
+<section id="game-settings" hidden aria-label="Game settings">
+  <h2 id="settings-title">Game settings</h2>
+  <div class="update-row">
+    <label for="settings-proton">Proton build</label>
+    <input id="settings-proton" type="text" placeholder="Default (GE-Proton preferred)">
+  </div>
+  <div class="update-row">
+    <label for="settings-options">Launch options</label>
+    <input id="settings-options" type="text" placeholder="e.g. -fullscreen">
+  </div>
+  <div class="update-row">
+    <label for="settings-prefix">Wine/Proton prefix</label>
+    <input id="settings-prefix" type="text" placeholder="Default prefix">
+  </div>
+  <div class="update-row">
+    <label for="settings-upscaler">Upscaling</label>
+    <select id="settings-upscaler">
+      <option value="none">None (native)</option>
+      <option value="gamescope-fsr">FSR via gamescope (Linux)</option>
+      <option value="vkbasalt">vkBasalt sharpening (Linux)</option>
+      <option value="optiscaler">OptiScaler DLSS to FSR/XeSS</option>
+      <option value="lossless-scaling">Lossless Scaling (Windows)</option>
+    </select>
+    <label for="settings-quality">Quality</label>
+    <select id="settings-quality">
+      <option value="0">Performance</option>
+      <option value="1">Balanced</option>
+      <option value="2" selected>Quality</option>
+      <option value="3">Ultra quality</option>
+      <option value="4">Native + sharpening</option>
+    </select>
+  </div>
+  <div class="update-row">
+    <label for="settings-render">Render resolution</label>
+    <input id="settings-render" type="text" placeholder="1920x1080">
+    <label for="settings-output">Output resolution</label>
+    <input id="settings-output" type="text" placeholder="3840x2160">
+  </div>
+  <p id="settings-upscale-warning" role="alert" hidden>OptiScaler injects into the game to reroute DLSS to FSR/XeSS. Online anti-cheat may flag or ban for injected code. Single-player only, at your own risk.</p>
+  <p id="settings-playtime" role="status"></p>
+  <p id="settings-protondb" role="status"></p>
+  <div class="update-row">
+    <button id="settings-save" type="button">Save</button>
+    <button id="settings-close" type="button">Close</button>
+  </div>
+</section>
 <main>
   <section id="grid" aria-label="Game library"></section>
   <p id="empty" hidden>No games here yet. Connect a store or add a game manually.</p>
@@ -66,6 +112,7 @@
   <span><kbd>A</kbd> / <kbd>Enter</kbd> Play</span>
   <span><kbd>B</kbd> / <kbd>Esc</kbd> Back</span>
   <span><kbd>X</kbd> Favorite</span>
+  <span><kbd>S</kbd> Game settings</span>
   <span>Navigate with the D-pad, left stick or arrow keys</span>
 </footer>
 <div id="firstrun" hidden role="dialog" aria-label="Welcome">

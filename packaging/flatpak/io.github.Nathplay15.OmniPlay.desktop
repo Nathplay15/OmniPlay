@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=OmniPlay
+Comment=Universal game launcher: Steam, Epic, GOG, Amazon, itch.io and manual games
+Exec=omniplay
+Icon=io.github.Nathplay15.OmniPlay
+Terminal=false
+Type=Application
+Categories=Game;

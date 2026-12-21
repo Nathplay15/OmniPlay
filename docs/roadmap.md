@@ -35,26 +35,27 @@ or platform wiring remains.
 
 ## Next
 
-- [ ] Epic connector wiring through Legendary (login, library,
+- [x] Epic connector wiring through Legendary (login, library,
       install/update, launch with Proton on Linux)
-- [ ] GOG connector wiring through gogdl (same scope)
-- [ ] Amazon connector wiring through Nile
+- [x] GOG connector wiring through gogdl (same scope)
+- [x] Amazon connector wiring through Nile
 - [x] itch.io local scan (app database + receipts) and owned
       library via API with user key; installs via butlerd later
-- [ ] Steam owned-games import via Web API (user key)
-- [ ] GE-Proton download/update from upstream releases
+- [x] Steam owned-games import via Web API (user key)
+- [x] GE-Proton download/update from upstream releases
 - [x] Signed OTA self-updates (tauri-plugin-updater, stable /
-      prerelease channels; first signed release still pending,
+      prerelease channels; first signed release: v0.2.0,
       see docs/updates.md)
-- [ ] Cover art and metadata fetching (Steam CDN done; IGDB or
+- [x] Cover art and metadata fetching (Steam CDN done; IGDB or
       SteamGridDB for manual entries)
-- [ ] Per-game settings UI (Proton build, launch options, prefix)
-- [ ] ProtonDB ratings in the Big Screen UI
-- [ ] Playtime tracking and last-played sorting
+- [x] Per-game settings UI (Proton build, launch options, prefix)
+- [x] ProtonDB ratings in the Big Screen UI
+- [x] Playtime tracking and last-played sorting
 
 ## Later
 
-- [ ] Flatpak package and Flathub submission
+- [x] Flatpak manifest (packaging/flatpak, docs/flatpak.md)
+- [ ] Flathub submission (vendored deps, screenshots)
 - [ ] Windows code signing (kills the SmartScreen warning)
 - [ ] macOS notarization (needs Apple Developer account)
 - [ ] Library sync between machines (self-hosted, optional)

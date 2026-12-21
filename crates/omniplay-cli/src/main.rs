@@ -3,10 +3,11 @@
 //! front end; this CLI exists for scripting, debugging and headless
 //! handheld setups.
 
+use omniplay_core::backends::BackendConnector;
 use omniplay_core::manual::{ManualEntry, ManualStore};
 use omniplay_core::model::Store;
 use omniplay_core::updates::{self, Channel, Decision};
-use omniplay_core::{config_dir, export, proton, scan_all, steam};
+use omniplay_core::{config_dir, export, geproton, metadata, proton, scan_all, steam};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -19,7 +20,11 @@ fn usage() {
          omniplay proton list              List detected Proton builds (Linux)\n  \
          omniplay stores                   Show store integration levels\n  \
          omniplay export <file.html>       Export a shareable library page\n  \
-         omniplay update check [--channel stable|prerelease]  Check for an OmniPlay update"
+         omniplay update check [--channel stable|prerelease]  Check for an OmniPlay update\n  \
+         omniplay backend <epic|gog|amazon> status|login|install <id>|launch <id>\n  \
+         omniplay proton ge-check|ge-install   GE-Proton latest / install\n  \
+         omniplay protondb <appid>             ProtonDB rating for a Steam game\n  \
+         omniplay cover <title>                SteamGridDB cover (OMNIPLAY_STEAMGRIDDB_KEY)"
     );
 }
 
@@ -32,6 +37,9 @@ fn main() -> ExitCode {
         Some("stores") => cmd_stores(),
         Some("export") => cmd_export(&args[1..]),
         Some("update") => cmd_update(&args[1..]),
+        Some("backend") => cmd_backend(&args[1..]),
+        Some("protondb") => cmd_protondb(&args[1..]),
+        Some("cover") => cmd_cover(&args[1..]),
         _ => {
             usage();
             ExitCode::from(2)
@@ -130,9 +138,149 @@ fn cmd_proton(args: &[String]) -> ExitCode {
             );
             ExitCode::SUCCESS
         }
+        Some("ge-check") => match geproton::fetch_latest_ge() {
+            Ok(release) => {
+                println!("Latest GE-Proton: {}", release.tag);
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("error: {e}");
+                ExitCode::FAILURE
+            }
+        },
+        Some("ge-install") => {
+            let roots = steam::SteamConnector::detect_roots();
+            let Some(root) = roots.first() else {
+                eprintln!("error: no Steam installation detected");
+                return ExitCode::FAILURE;
+            };
+            match geproton::fetch_latest_ge()
+                .and_then(|release| geproton::install_ge(&release, root))
+            {
+                Ok(dir) => {
+                    println!("Installed to {}", dir.display());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         _ => {
             usage();
             ExitCode::from(2)
+        }
+    }
+}
+
+fn cmd_backend(args: &[String]) -> ExitCode {
+    let connector = match args.first().map(String::as_str) {
+        Some("epic") => BackendConnector::epic(),
+        Some("gog") => BackendConnector::gog(),
+        Some("amazon") => BackendConnector::amazon(),
+        _ => {
+            usage();
+            return ExitCode::from(2);
+        }
+    };
+    match args.get(1).map(String::as_str) {
+        Some("status") => {
+            match connector.tool_path() {
+                Some(path) => println!("{} backend: {}", connector.store.label(), path.display()),
+                None => println!(
+                    "{} backend ({}) not installed; get it from {}",
+                    connector.store.label(),
+                    connector.tool,
+                    connector.upstream
+                ),
+            }
+            ExitCode::SUCCESS
+        }
+        Some("login") => {
+            let command = connector.login_command(args.get(2).map(String::as_str));
+            println!("Running: {}", command.display());
+            match command.run() {
+                Ok(out) => {
+                    print!("{out}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        Some("install") | Some("launch") => {
+            let Some(id) = args.get(2) else {
+                usage();
+                return ExitCode::from(2);
+            };
+            let command = if args[1] == "install" {
+                connector.install_command(id, None)
+            } else {
+                connector.launch_command(id)
+            };
+            println!("Running: {}", command.display());
+            match command.run() {
+                Ok(out) => {
+                    print!("{out}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
+        _ => {
+            usage();
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn cmd_protondb(args: &[String]) -> ExitCode {
+    let Some(appid) = args.first().and_then(|a| a.parse::<u64>().ok()) else {
+        usage();
+        return ExitCode::from(2);
+    };
+    match metadata::fetch_protondb(appid) {
+        Ok(rating) => {
+            println!(
+                "ProtonDB: {} ({} reports)",
+                rating.tier, rating.total_reports
+            );
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn cmd_cover(args: &[String]) -> ExitCode {
+    if args.is_empty() {
+        usage();
+        return ExitCode::from(2);
+    }
+    let Ok(key) = std::env::var("OMNIPLAY_STEAMGRIDDB_KEY") else {
+        eprintln!("error: OMNIPLAY_STEAMGRIDDB_KEY is not set");
+        return ExitCode::FAILURE;
+    };
+    match metadata::fetch_steamgriddb_cover(&key, &args.join(" ")) {
+        Ok(Some(url)) => {
+            println!("{url}");
+            ExitCode::SUCCESS
+        }
+        Ok(None) => {
+            println!("No cover found.");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
         }
     }
 }
