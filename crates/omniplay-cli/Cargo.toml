@@ -1,0 +1,16 @@
+[package]
+name = "omniplay-cli"
+description = "Command-line front end for the OmniPlay core library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "omniplay"
+path = "src/main.rs"
+
+[dependencies]
+omniplay-core = { path = "../omniplay-core" }
+serde_json.workspace = true

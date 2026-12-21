@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = ["crates/omniplay-core", "crates/omniplay-cli"]
+# The Tauri shell in src-tauri/ is intentionally excluded from the default
+# workspace: building it needs the platform webview development libraries
+# (WebKitGTK on Linux, WebView2 on Windows, WKWebView on macOS), which the
+# core library and CLI do not require. CI builds it on each platform.
+exclude = ["src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+authors = ["Nathplay15"]
+repository = "https://github.com/Nathplay15/OmniPlay"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

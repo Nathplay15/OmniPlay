@@ -1,0 +1,20 @@
+[package]
+name = "omniplay"
+description = "OmniPlay Big Screen shell (Tauri)"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+authors = ["Nathplay15"]
+
+# Excluded from the root workspace (see ../Cargo.toml): building the
+# shell needs each platform's webview development libraries. CI builds
+# it on Linux, Windows and macOS runners.
+
+[dependencies]
+omniplay-core = { path = "../crates/omniplay-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
