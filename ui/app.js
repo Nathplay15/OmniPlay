@@ -485,6 +485,8 @@ function openGameSettings() {
   document.getElementById("settings-output").value = settings.output || "";
   document.getElementById("settings-upscale-warning").hidden =
     (settings.upscaler || "none") !== "optiscaler";
+  document.getElementById("settings-optiscaler-ack").checked =
+    settings.optiscalerAcknowledged === true;
   const local = localPlay[game.id] || { launches: 0 };
   const storeMinutes = game.playtime_minutes;
   document.getElementById("settings-playtime").textContent =
@@ -508,6 +510,15 @@ function openGameSettings() {
 
 document.getElementById("settings-save").addEventListener("click", () => {
   if (!settingsGameId) return;
+  const upscaler = document.getElementById("settings-upscaler").value;
+  const acknowledged = document.getElementById("settings-optiscaler-ack").checked;
+  if (upscaler === "optiscaler" && !acknowledged) {
+    // Explicit confirmation is required before OptiScaler (DLL
+    // injection) can be enabled for a game.
+    document.getElementById("settings-upscale-warning").hidden = false;
+    document.getElementById("settings-optiscaler-ack").focus();
+    return;
+  }
   gameSettings[settingsGameId] = {
     proton: document.getElementById("settings-proton").value.trim(),
     launchOptions: document.getElementById("settings-options").value.trim(),
@@ -516,6 +527,7 @@ document.getElementById("settings-save").addEventListener("click", () => {
     quality: Number(document.getElementById("settings-quality").value),
     render: document.getElementById("settings-render").value.trim(),
     output: document.getElementById("settings-output").value.trim(),
+    optiscalerAcknowledged: acknowledged,
   };
   localStorage.setItem("omniplay-game-settings", JSON.stringify(gameSettings));
   document.getElementById("game-settings").hidden = true;

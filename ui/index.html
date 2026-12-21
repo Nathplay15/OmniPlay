@@ -96,7 +96,13 @@
     <label for="settings-output">Output resolution</label>
     <input id="settings-output" type="text" placeholder="3840x2160">
   </div>
-  <p id="settings-upscale-warning" role="alert" hidden>OptiScaler injects into the game to reroute DLSS to FSR/XeSS. Online anti-cheat may flag or ban for injected code. Single-player only, at your own risk.</p>
+  <div id="settings-upscale-warning" role="alert" hidden>
+    <p><strong>Anti-cheat warning:</strong> OptiScaler injects a DLL into the game to reroute DLSS to FSR/XeSS. Online anti-cheat may flag or ban your account for injected code. Single-player only, at your own risk.</p>
+    <label class="update-auto">
+      <input id="settings-optiscaler-ack" type="checkbox">
+      I understand the anti-cheat risk and want to enable OptiScaler for this game
+    </label>
+  </div>
   <p id="settings-playtime" role="status"></p>
   <p id="settings-protondb" role="status"></p>
   <div class="update-row">
