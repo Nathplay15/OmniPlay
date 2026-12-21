@@ -9,11 +9,22 @@
 <body>
 <header>
   <h1>OmniPlay</h1>
-  <nav id="filters" aria-label="Store filters"></nav>
+  <nav id="sections" aria-label="Library sections"></nav>
+  <div class="header-tools">
+    <input id="search" type="search" placeholder="Search games" aria-label="Search games">
+    <button id="mode-toggle" type="button">Advanced</button>
+    <button id="text-size" type="button" aria-label="Text size">A</button>
+  </div>
 </header>
+<nav id="filters" aria-label="Store filters" hidden></nav>
+<section id="advanced" hidden aria-label="Advanced features">
+  <h2>Advanced</h2>
+  <p>Everything below is optional. Simple mode stays one click away.</p>
+  <ul id="advanced-list"></ul>
+</section>
 <main>
   <section id="grid" aria-label="Game library"></section>
-  <p id="empty" hidden>No games yet. Connect a store or add a game manually.</p>
+  <p id="empty" hidden>No games here yet. Connect a store or add a game manually.</p>
 </main>
 <footer>
   <span><kbd>A</kbd> / <kbd>Enter</kbd> Play</span>
@@ -21,6 +32,21 @@
   <span><kbd>X</kbd> Favorite</span>
   <span>Navigate with the D-pad, left stick or arrow keys</span>
 </footer>
+<div id="firstrun" hidden role="dialog" aria-label="Welcome">
+  <div class="firstrun-card">
+    <h2>Welcome to OmniPlay</h2>
+    <p>All your games in one place. Pick a game, press Play. That is it.</p>
+    <ol>
+      <li>Connect your stores (Steam, Epic, GOG, itch.io...) when you are ready.</li>
+      <li>Your installed games appear here automatically.</li>
+      <li>Advanced features live behind the Advanced button, never in your way.</li>
+    </ol>
+    <div class="firstrun-actions">
+      <button id="firstrun-connect" type="button">Connect stores later</button>
+      <button id="firstrun-skip" type="button">Skip, show my games</button>
+    </div>
+  </div>
+</div>
 <script src="app.js"></script>
 </body>
 </html>

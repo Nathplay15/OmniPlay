@@ -16,7 +16,7 @@ Written in Rust with a Tauri shell: native and light, no Electron.
 > **Status: early prototype.** The core library, Steam local scan,
 > manual entries, detect-only stores, Proton detection and the Big
 > Screen interface prototype work and are tested. Store account login
-> (Epic, GOG, Amazon, itch.io), installs/updates and packaged
+> (Epic, GOG, Amazon), installs/updates and packaged
 > releases are on the [roadmap](docs/roadmap.md). Nothing here has
 > been validated yet on a real Ally X, a real macOS machine or with
 > real store accounts — see "Honest limits" below.
@@ -25,10 +25,15 @@ Written in Rust with a Tauri shell: native and light, no Electron.
 
 - **Unified library** — every store merged into one list, with cover
   art, categories and favorites.
-- **Big Screen interface** — full-screen, couch-readable, navigable
-  with D-pad, stick, keyboard or mouse.
+- **Big Screen interface** — Simple mode by default (recent,
+  favorites, search, one click to play), Advanced features behind
+  one explicit toggle. Full-screen, couch-readable, navigable with
+  D-pad, stick, keyboard or mouse. See [docs/ux.md](docs/ux.md).
 - **Steam** — local scan of every library folder, launch through
   Steam (Proton, cloud saves and updates stay Steam's job).
+- **itch.io** — local scan of the official app (installed games,
+  playtime, covers), direct launch, and the owned library through
+  the itch.io API with your own key.
 - **Epic, GOG, Amazon** — through the same free backend tools Heroic
   uses (Legendary, gogdl, Nile), run as separate processes and
   credited. Login and sync are landing per store.
@@ -105,5 +110,7 @@ and [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom).
 - [Services matrix](docs/services.md)
 - [Proton on Linux](docs/proton.md)
 - [Gaming on macOS](docs/macos.md)
+- [Features](docs/features.md)
+- [UX principles](docs/ux.md)
 - [Roadmap](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md)

@@ -11,7 +11,7 @@ official client, because the store exposes no usable public API.
 | Epic Games | Full (backend) | Legendary as external process | ✅ | ✅ | ✅ |
 | GOG | Full (backend) | gogdl as external process | ✅ | ✅ | ✅ |
 | Amazon Prime Gaming | Full (backend) | Nile as external process | ✅ | ✅ | ⚠️ backend support varies |
-| itch.io | Full (planned) | Official app library / API | ✅ | ✅ | ✅ |
+| itch.io | Full (local + owned) | App database/receipts scan, direct launch; owned library via API with user key | ✅ | ✅ | ✅ |
 | EA app | Detect-only | Install-folder scan + official client | ⚠️ via Wine/Proton installs | ✅ | ❌ no EA app |
 | Ubisoft Connect | Detect-only | Install-folder scan + official client | ⚠️ via Wine/Proton installs | ✅ | ❌ no Ubisoft Connect |
 | Xbox / Game Pass | Detect-only | `XboxGames` folder scan | ❌ | ✅ | ❌ |
@@ -26,6 +26,10 @@ Notes:
   implemented by their backend tools; OmniPlay wires them into the
   unified library per store (see roadmap). Until a store's wiring
   lands, its connector reports that plainly instead of faking data.
+- itch.io installs/updates still happen in the official app;
+  OmniPlay scans what is installed, launches it directly, and lists
+  the owned library when the user provides their own API key
+  (`OMNIPLAY_ITCH_API_KEY`). No key is shipped with OmniPlay.
 - Detect-only is the same approach Playnite uses for these stores.
   Account scraping is fragile and against most stores' terms;
   OmniPlay does not do it.

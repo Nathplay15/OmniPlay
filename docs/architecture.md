@@ -31,6 +31,13 @@ building it needs each platform's webview development libraries
 - **Steam** (`steam.rs` + `vdf.rs`): parses `libraryfolders.vdf` and
   `appmanifest_*.acf` directly. Launch hands off to
   `steam://rungameid/<appid>`.
+- **itch.io** (`itch.rs`): reads the official app's butler
+  database and install receipts, launches executables directly,
+  and fetches the owned library from the itch.io API with the
+  user's own key.
+- **Feature modules**: save sync, profiles, mods, streaming,
+  overlay, emulators and more as pure tested logic; see
+  docs/features.md for the implemented/roadmap split.
 - **Backend connectors** (`backends.rs`): Legendary (Epic), gogdl
   (GOG) and Nile (Amazon) are run as separate processes, never copied
   into this codebase. Login/sync land per store (roadmap).

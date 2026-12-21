@@ -2,15 +2,48 @@
 //! management and launch profiles. Front ends (Tauri Big Screen UI,
 //! CLI) build on this crate; it has no GUI dependencies.
 
+pub mod ambience;
+pub mod anticheat;
 pub mod backends;
+pub mod cleanup;
+pub mod collections;
 pub mod connector;
+pub mod controllers;
 pub mod detect;
+pub mod downloads;
+pub mod editions;
+pub mod emulators;
+pub mod export;
+pub mod fixes;
+pub mod gamemode;
+pub mod graphics;
+pub mod guides;
+pub mod handheld;
+pub mod itch;
+pub mod journal;
+pub mod lanparty;
 pub mod launch;
 pub mod manual;
+pub mod media_extras;
 pub mod model;
+pub mod mods;
+pub mod overlay;
+pub mod profiles;
 pub mod proton;
+pub mod proton_health;
+pub mod savesync;
+pub mod servers;
+pub mod shuffle;
+pub mod spectator;
+pub mod stats;
 pub mod steam;
+pub mod streaming;
+pub mod suspend;
+pub mod themes;
+pub mod transfer;
 pub mod vdf;
+pub mod wishlist;
+pub mod wrapped;
 
 use connector::Connector;
 use model::{Library, Store};
@@ -41,6 +74,7 @@ pub fn scan_all() -> (Library, Vec<(Store, String)>) {
     let manual = manual::ManualStore::new(config_dir().join("manual.json"));
     let connectors: Vec<Box<dyn Connector>> = vec![
         Box::new(steam),
+        Box::new(itch::ItchConnector::detected()),
         Box::new(manual),
         Box::new(detect::DetectConnector::defaults(Store::Ea)),
         Box::new(detect::DetectConnector::defaults(Store::Ubisoft)),

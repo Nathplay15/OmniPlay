@@ -5,7 +5,7 @@
 
 use omniplay_core::manual::{ManualEntry, ManualStore};
 use omniplay_core::model::Store;
-use omniplay_core::{config_dir, proton, scan_all, steam};
+use omniplay_core::{config_dir, export, proton, scan_all, steam};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -16,7 +16,8 @@ fn usage() {
          omniplay scan [--json]            Scan every store and list the library\n  \
          omniplay add <title> <exe> [--profile native|proton|umu|wine|mac-compat] [--proton <name>]\n  \
          omniplay proton list              List detected Proton builds (Linux)\n  \
-         omniplay stores                   Show store integration levels"
+         omniplay stores                   Show store integration levels\n  \
+         omniplay export <file.html>       Export a shareable library page"
     );
 }
 
@@ -27,6 +28,7 @@ fn main() -> ExitCode {
         Some("add") => cmd_add(&args[1..]),
         Some("proton") => cmd_proton(&args[1..]),
         Some("stores") => cmd_stores(),
+        Some("export") => cmd_export(&args[1..]),
         _ => {
             usage();
             ExitCode::from(2)
@@ -148,4 +150,26 @@ fn cmd_stores() -> ExitCode {
         println!("{:<24} {:?}", store.label(), store.integration());
     }
     ExitCode::SUCCESS
+}
+
+fn cmd_export(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
+        usage();
+        return ExitCode::from(2);
+    };
+    let (library, errors) = scan_all();
+    for (store, error) in errors {
+        eprintln!("note: {}: {}", store.label(), error);
+    }
+    let html = export::library_page_html(&library, "OmniPlay user");
+    match std::fs::write(path, html) {
+        Ok(()) => {
+            println!("Exported {} game(s) to {path}", library.games.len());
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }

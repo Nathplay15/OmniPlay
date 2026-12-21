@@ -82,20 +82,3 @@ impl Connector for BackendConnector {
         ))
     }
 }
-
-/// itch.io has an official desktop app and a documented API; the
-/// connector will read the app's local library database. Prototype
-/// status: detection only.
-pub struct ItchConnector;
-
-impl Connector for ItchConnector {
-    fn store(&self) -> Store {
-        Store::Itch
-    }
-
-    fn scan(&self) -> ConnectorResult<Vec<Game>> {
-        Err(ConnectorError::NotImplemented(
-            "itch.io library import is a roadmap item; see docs/roadmap.md",
-        ))
-    }
-}

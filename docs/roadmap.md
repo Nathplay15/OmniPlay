@@ -12,13 +12,35 @@
 - [x] Tauri shell skeleton with `scan_library` / `launch_game`
 - [x] CI: core tests on Linux/Windows/macOS, package builds
 
+## Feature logic (done, wiring in progress)
+
+Tested core modules for: save sync via NAS with rollback, graphics
+recommendations, merged playtime/achievements, living-room and
+kids profiles with screen time, background download policy, mods
+and load order, Sunshine/Moonlight streaming config and remote
+co-op, wishlist prices and free-game claims, game mode and
+captures, handheld battery/thermal/perf profiles and travel mode,
+LAN transfer and family library, emulators (no ROMs/BIOS shipped),
+controller remapping, FPS overlay config and session history,
+Proton regression rollback, LAN party common games, NAS dedicated
+servers (Compose generation), community fixes, anti-cheat status,
+disk cleanup, soundtracks/artbooks, gaming journal, community
+themes, instant resume (honest per platform), smart collections,
+edition comparison, guides overlay, spectator mode, library page
+export, release reminders, duplicate detection, random pick by available time, weekly
+challenges, backlog planning, ambient lighting, phone second
+screen, community translations, annual Wrapped recap.
+See docs/features.md for what each module does and what transport
+or platform wiring remains.
+
 ## Next
 
 - [ ] Epic connector wiring through Legendary (login, library,
       install/update, launch with Proton on Linux)
 - [ ] GOG connector wiring through gogdl (same scope)
 - [ ] Amazon connector wiring through Nile
-- [ ] itch.io library import
+- [x] itch.io local scan (app database + receipts) and owned
+      library via API with user key; installs via butlerd later
 - [ ] Steam owned-games import via Web API (user key)
 - [ ] GE-Proton download/update from upstream releases
 - [ ] Cover art and metadata fetching (Steam CDN done; IGDB or
