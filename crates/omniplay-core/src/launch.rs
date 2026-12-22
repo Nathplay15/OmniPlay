@@ -128,8 +128,33 @@ pub fn uri_command(uri: &str) -> LaunchCommand {
     uri_command_for(uri, std::env::consts::OS)
 }
 
+/// Validate that a store/web URI uses an allowlisted scheme and contains
+/// no shell metacharacters that could be interpreted by `cmd /C start`.
+pub fn is_safe_uri(uri: &str) -> bool {
+    let allowed = [
+        "steam://",
+        "epicgames://",
+        "com.epicgames.launcher://",
+        "uplay://",
+        "origin://",
+        "battlenet://",
+        "https://",
+        "http://",
+    ];
+    if !allowed.iter().any(|p| uri.starts_with(p)) {
+        return false;
+    }
+    !uri.chars().any(|c| {
+        matches!(
+            c,
+            '&' | '|' | ';' | '<' | '>' | '^' | '%' | '"' | '\'' | '`' | '\r' | '\n' | '\0'
+        )
+    })
+}
+
 /// `uri_command` with an explicit OS name, for tests.
 pub fn uri_command_for(uri: &str, os: &str) -> LaunchCommand {
+    let safe = if is_safe_uri(uri) { uri } else { "" };
     let (program, args): (&str, Vec<String>) = match os {
         // `start` is a cmd builtin; the empty string is the window
         // title argument, without it start treats the URI as title.
@@ -139,11 +164,11 @@ pub fn uri_command_for(uri: &str, os: &str) -> LaunchCommand {
                 "/C".to_string(),
                 "start".to_string(),
                 String::new(),
-                uri.to_string(),
+                safe.to_string(),
             ],
         ),
-        "macos" => ("open", vec![uri.to_string()]),
-        _ => ("xdg-open", vec![uri.to_string()]),
+        "macos" => ("open", vec![safe.to_string()]),
+        _ => ("xdg-open", vec![safe.to_string()]),
     };
     LaunchCommand {
         program: program.to_string(),

@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "app": {
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http: data: blob: asset: http://asset.localhost file:; connect-src 'self' ipc: http://ipc.localhost https:; font-src 'self' data:"
     },
     "windows": [
       {
@@ -56,7 +56,7 @@
   },
   "identifier": "com.nathplay15.omniplay",
   "productName": "OmniPlay",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY3MzJBRTU2Njg5QTVFQTQKUldTa1hwcG9WcTR5OTNDL3hGYzZKSHV1cE5KUWladWpHRFFxVWhyK2tKOHNOOW9TVkJyMFBVZGoK",

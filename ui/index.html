@@ -39,6 +39,14 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v14h-4zM16 5l4 1-2.5 13-4-1z"/></svg>
       <span data-i18n="set_library">Library</span>
     </button>
+    <button id="guide-cloud" type="button" title="Xbox Cloud Gaming (Game Pass)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 19h11a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.7 8.4 4 4 0 0 0 6.5 19z"/></svg>
+      <span data-i18n="nav_cloud">Cloud Gaming</span>
+    </button>
+    <button id="guide-free" type="button" title="Weekly Free Games">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M7.5 8a2.5 2.5 0 1 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 1 1 0 5"/></svg>
+      <span data-i18n="nav_free">Free Games</span>
+    </button>
     <button id="guide-stores" type="button" title="Stores & accounts">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16l1 5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3l1-5zm2 8v6h12v-6"/></svg>
       <span data-i18n="nav_stores">Stores</span>
@@ -521,16 +529,73 @@
   </div>
 </section>
 
-<!-- Quit confirmation dialog -->
+<!-- Quit & Console Power Menu dialog -->
 <div id="quit-dialog" hidden role="dialog" aria-modal="true" aria-label="Quit OmniPlay">
-  <div class="dialog-card">
+  <div class="dialog-card power-dialog">
     <h2 data-i18n="quit_title">Quit OmniPlay?</h2>
     <p id="quit-message" data-i18n="quit_msg_saved">Your library and settings are saved.</p>
+    <div class="power-grid">
+      <button id="power-sleep" type="button" class="btn-ghost" data-i18n="power_sleep">🌙 Sleep</button>
+      <button id="power-restart" type="button" class="btn-ghost" data-i18n="power_restart">🔄 Restart</button>
+      <button id="power-shutdown" type="button" class="btn-danger" data-i18n="power_shutdown">⏻ Shut down</button>
+    </div>
     <div class="dialog-actions">
       <button id="quit-cancel" type="button" class="btn-ghost" data-i18n="quit_stay">Stay</button>
       <button id="quit-confirm" type="button" class="danger" data-i18n="nav_quit">Quit</button>
     </div>
   </div>
+</div>
+
+<!-- Xbox Cloud Gaming (Game Pass) Panel -->
+<section id="cloud-panel" class="panel" hidden aria-label="Xbox Cloud Gaming">
+  <div class="panel-head">
+    <div>
+      <h2 data-i18n="cloud_title">☁️ Xbox Cloud Gaming (Game Pass)</h2>
+      <p class="panel-sub" data-i18n="cloud_sub">Stream Game Pass Ultimate titles (plus free-to-play Fortnite) right inside OmniPlay with native controller support.</p>
+    </div>
+    <button id="cloud-close" type="button" class="btn-ghost" data-i18n="btn_close">Close</button>
+  </div>
+  <div class="cloud-hero-banner">
+    <div>
+      <span class="hero-chip" style="background:#107c10">XBOX CLOUD GAMING</span>
+      <h3 data-i18n="cloud_cta_title">Play Xbox Game Pass instantly in the cloud</h3>
+      <p class="setting-hint" data-i18n="cloud_cta_sub">Sign in with your Microsoft account inside OmniPlay's dedicated Cloud Gaming window — zero downloads required.</p>
+    </div>
+    <button id="cloud-launch-home" type="button" class="btn-play" data-i18n="cloud_launch_btn">▶ Open Xbox Cloud Gaming</button>
+  </div>
+  <div class="panel-card">
+    <h3 data-i18n="cloud_quick_title">Quick launch on Xbox Cloud</h3>
+    <div id="cloud-quick-grid" class="roms-grid"></div>
+  </div>
+  <div class="panel-card">
+    <h3 data-i18n="cloud_eco_title">Detected Xbox PC / Cloud companions (Xodus, OpenXCloud, Greenlight)</h3>
+    <p class="setting-hint" data-i18n="cloud_eco_sub">Xodus brings native PC Game Pass titles to Linux via GDK/Proton; OpenXCloud &amp; Greenlight offer native WebRTC cloud clients.</p>
+    <div id="cloud-eco-status" class="roms-grid"></div>
+  </div>
+</section>
+
+<!-- Weekly Free Games Panel -->
+<section id="free-panel" class="panel" hidden aria-label="Weekly Free Games">
+  <div class="panel-head">
+    <div>
+      <h2 data-i18n="free_title">🎁 Weekly Free Games</h2>
+      <p class="panel-sub" data-i18n="free_sub">Live free game drops from Epic Games Store — claim them before they expire.</p>
+    </div>
+    <div class="panel-head-actions">
+      <button id="free-refresh" type="button" class="btn-primary" data-i18n="btn_rescan_short">Refresh</button>
+      <button id="free-close" type="button" class="btn-ghost" data-i18n="btn_close">Close</button>
+    </div>
+  </div>
+  <div id="free-list" class="free-grid"></div>
+</section>
+
+<!-- Xbox Ally X style App Switcher / Quick Resume overlay (Tab) -->
+<div id="switcher-overlay" class="switcher-overlay" hidden role="dialog" aria-modal="true" aria-label="App Switcher">
+  <div class="switcher-head">
+    <strong data-i18n="switcher_title">Quick Resume &amp; Recent</strong>
+    <button id="switcher-close" type="button" class="btn-ghost" data-i18n="btn_close">Close</button>
+  </div>
+  <div id="switcher-strip" class="switcher-strip"></div>
 </div>
 
 <!-- Stores & accounts screen -->

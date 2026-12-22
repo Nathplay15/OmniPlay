@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.0
+
+Security hardening, integrated **Xbox Cloud Gaming (Game Pass)**, **Weekly Free Games tracker**, **Xbox Ally X App Switcher**, **Smart Shelves**, and **Console Power Menu**:
+
+- **Security hardening (5 fixes)**:
+  - Enabled a strict Content Security Policy (CSP) in `tauri.conf.json` (replacing `csp: null`).
+  - Added strict URI scheme allowlist & shell metacharacter filtering (`launch::is_safe_uri`) before invoking `cmd /C start` on Windows.
+  - Added process name validation & critical OS/OmniPlay process protection (`gaming_mode::is_safe_process_name`) for Gaming Mode.
+  - Restricted `config.json` to `0600` (owner-only) on Unix to protect saved API keys.
+  - Added `safeArtUrl()` validation in the UI for all artwork URLs.
+- **☁️ Xbox Cloud Gaming (Game Pass) + Xodus / OpenXCloud / Greenlight detection**:
+  - Dedicated **Cloud Gaming** section in the Xbox sidebar that opens `https://www.xbox.com/play` inside an OmniPlay window with native controller support, plus 1-click quick launch for popular Cloud titles (including free-to-play Fortnite) and automatic detection of local **Xodus**, **OpenXCloud**, and **Greenlight** companions.
+- **🎁 Weekly Free Games tracker**:
+  - Live **Free Games** panel powered by the official Epic Games Store promotions API with HD banners, expiration dates, and 1-click claim links.
+- **🎮 Xbox Ally X App Switcher / Quick Resume (`Tab`)**:
+  - Full-screen carousel overlay showing recent/installed games with Xbox cyan focus ring and instant launch.
+- **⏻ Console Power Menu & Smart Shelves**:
+  - Added **Sleep**, **Restart**, and **Shut down** actions directly in the Quit dialog for controller-only living room / handheld setups, plus a dynamic **Quick installs (< 10 GB)** smart shelf on Home.
+
 ## 0.8.0
 
 Full **Xbox-style Game Detail Sheet**, **automatic background HD cover fetching**, and 100% green cross-platform CI:

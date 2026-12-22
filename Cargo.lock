@@ -239,7 +239,7 @@ dependencies = [
 
 [[package]]
 name = "omniplay-cli"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "omniplay-core",
  "serde_json",
@@ -247,7 +247,7 @@ dependencies = [
 
 [[package]]
 name = "omniplay-core"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "flate2",
  "rusqlite",

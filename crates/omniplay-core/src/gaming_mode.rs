@@ -362,7 +362,7 @@ impl GamingModeHandle {
             }
             for app in &cfg.background_apps_to_close {
                 let app = app.trim();
-                if app.is_empty() {
+                if !is_safe_process_name(app) {
                     continue;
                 }
                 let mut k = std::process::Command::new("taskkill");
@@ -403,11 +403,11 @@ impl GamingModeHandle {
             }
             for app in &cfg.background_apps_to_close {
                 let app = app.trim();
-                if app.is_empty() {
+                if !is_safe_process_name(app) {
                     continue;
                 }
                 if std::process::Command::new("pkill")
-                    .args(["-x", app])
+                    .args(["-x", "--", app])
                     .status()
                     .map(|s| s.success())
                     .unwrap_or(false)
@@ -467,9 +467,59 @@ impl GamingModeHandle {
     }
 }
 
+/// Reject flag-like strings, shell characters, and critical OS/OmniPlay
+/// processes so Gaming Mode can never harm system stability.
+pub fn is_safe_process_name(name: &str) -> bool {
+    let n = name.trim();
+    if n.is_empty() || n.len() > 80 || n.starts_with('-') || n.starts_with('/') {
+        return false;
+    }
+    if !n
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+    {
+        return false;
+    }
+    let lower = n.to_ascii_lowercase();
+    let stem = lower.strip_suffix(".exe").unwrap_or(&lower);
+    !matches!(
+        stem,
+        "omniplay"
+            | "explorer"
+            | "winlogon"
+            | "wininit"
+            | "csrss"
+            | "lsass"
+            | "services"
+            | "svchost"
+            | "dwm"
+            | "system"
+            | "smss"
+            | "systemd"
+            | "init"
+            | "xorg"
+            | "xwayland"
+            | "wayland"
+            | "kwin_wayland"
+            | "gnome-shell"
+            | "sshd"
+            | "dbus-daemon"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn process_name_guard_blocks_flags_and_critical_procs() {
+        assert!(is_safe_process_name("chrome.exe"));
+        assert!(is_safe_process_name("discord"));
+        assert!(!is_safe_process_name("-f"));
+        assert!(!is_safe_process_name("explorer.exe"));
+        assert!(!is_safe_process_name("omniplay"));
+        assert!(!is_safe_process_name("chrome;rm -rf /"));
+    }
 
     #[test]
     fn parses_windows_powercfg_guid() {

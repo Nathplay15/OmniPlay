@@ -505,6 +505,20 @@ const I18N_EXTRA = {
     gd_playtime: "Playtime", gd_size: "Install size", gd_store_label: "Store",
     gd_path: "Install folder", gd_about: "About this game",
     gd_no_desc: "No description provided by this store yet.",
+    nav_cloud: "Cloud Gaming", nav_free: "Free Games",
+    power_sleep: "🌙 Sleep", power_restart: "🔄 Restart", power_shutdown: "⏻ Shut down",
+    cloud_title: "☁️ Xbox Cloud Gaming (Game Pass)",
+    cloud_sub: "Stream Game Pass Ultimate titles (plus free-to-play Fortnite) right inside OmniPlay with native controller support.",
+    cloud_cta_title: "Play Xbox Game Pass instantly in the cloud",
+    cloud_cta_sub: "Sign in with your Microsoft account inside OmniPlay's dedicated Cloud Gaming window — zero downloads required.",
+    cloud_launch_btn: "▶ Open Xbox Cloud Gaming",
+    cloud_quick_title: "Quick launch on Xbox Cloud",
+    cloud_eco_title: "Detected Xbox PC / Cloud companions (Xodus, OpenXCloud, Greenlight)",
+    cloud_eco_sub: "Xodus brings native PC Game Pass titles to Linux via GDK/Proton; OpenXCloud & Greenlight offer native WebRTC cloud clients.",
+    free_title: "🎁 Weekly Free Games",
+    free_sub: "Live free game drops from Epic Games Store — claim them before they expire.",
+    switcher_title: "Quick Resume & Recent",
+    row_lightweight: "Quick installs (< 10 GB)",
   },
   fr: {
     nav_desktop: "Bureau", btn_uninstall: "Désinstaller",
@@ -525,6 +539,20 @@ const I18N_EXTRA = {
     gd_playtime: "Temps de jeu", gd_size: "Taille sur disque", gd_store_label: "Store",
     gd_path: "Dossier d'installation", gd_about: "À propos de ce jeu",
     gd_no_desc: "Aucune description fournie par ce store pour le moment.",
+    nav_cloud: "Cloud Gaming", nav_free: "Jeux gratuits",
+    power_sleep: "🌙 Veille", power_restart: "🔄 Redémarrer", power_shutdown: "⏻ Éteindre",
+    cloud_title: "☁️ Xbox Cloud Gaming (Game Pass)",
+    cloud_sub: "Jouez en streaming à Xbox Game Pass Ultimate (et Fortnite gratuitement) directement dans OmniPlay à la manette.",
+    cloud_cta_title: "Jouez à Xbox Game Pass instantanément dans le cloud",
+    cloud_cta_sub: "Connectez-vous à votre compte Microsoft dans la fenêtre dédiée d'OmniPlay — aucun téléchargement requis.",
+    cloud_launch_btn: "▶ Lancer Xbox Cloud Gaming",
+    cloud_quick_title: "Lancement rapide Xbox Cloud",
+    cloud_eco_title: "Compagnons Xbox PC / Cloud détectés (Xodus, OpenXCloud, Greenlight)",
+    cloud_eco_sub: "Xodus fait tourner PC Game Pass nativement sur Linux via GDK/Proton ; OpenXCloud et Greenlight sont des clients WebRTC natifs.",
+    free_title: "🎁 Jeux gratuits de la semaine",
+    free_sub: "Les jeux offerts en direct sur l'Epic Games Store — réclamez-les avant la fin de l'offre.",
+    switcher_title: "Quick Resume & Récents",
+    row_lightweight: "Jeux légers (< 10 Go)",
   },
   es: {
     nav_desktop: "Escritorio", btn_uninstall: "Desinstalar",
@@ -992,9 +1020,18 @@ function formatBytes(bytes) {
   return `${Math.round(bytes / (1024 * 1024))} MB`;
 }
 
+function safeArtUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  const u = url.trim();
+  if (/^(https?:|file:|asset:)/i.test(u)) return u;
+  return "";
+}
+
 function gameArt(game, kind = "card") {
-  if (kind === "hero") return game.hero || game.banner || game.cover || "";
-  return game.banner || game.cover || game.hero || "";
+  const raw = kind === "hero"
+    ? (game.hero || game.banner || game.cover || "")
+    : (game.banner || game.cover || game.hero || "");
+  return safeArtUrl(raw);
 }
 
 function applyI18n() {
@@ -1094,6 +1131,13 @@ function homeRows() {
   const notInstalled = pool.filter((g) => !g.installed);
   if (notInstalled.length) {
     rows.push({ id: "ready", title: t("row_ready"), items: notInstalled.slice(0, 20) });
+  }
+
+  const lightweight = pool.filter(
+    (g) => g.install_size && g.install_size > 0 && g.install_size < 10 * 1024 * 1024 * 1024
+  );
+  if (lightweight.length >= 2) {
+    rows.push({ id: "lightweight", title: t("row_lightweight"), items: lightweight.slice(0, 14) });
   }
 
   const allSorted = [...pool].sort((a, b) => a.title.localeCompare(b.title));
@@ -1519,7 +1563,7 @@ function toggleFavorite() {
 
 // ---- Panels ---------------------------------------------------------
 
-const PANEL_IDS = ["stores", "downloads-panel", "tools-panel", "settings", "updates", "advanced", "game-settings", "game-detail"];
+const PANEL_IDS = ["stores", "downloads-panel", "tools-panel", "cloud-panel", "free-panel", "settings", "updates", "advanced", "game-settings", "game-detail"];
 
 function openPanel() {
   for (const id of PANEL_IDS) {
@@ -1535,6 +1579,8 @@ function closeAllPanels() {
     if (el) el.hidden = true;
   }
   document.getElementById("quick-panel").hidden = true;
+  const sw = document.getElementById("switcher-overlay");
+  if (sw) sw.hidden = true;
   document.getElementById("feature-panel").hidden = true;
   updateRailActive("guide-home");
 }
@@ -1554,6 +1600,11 @@ function updateRailActive(activeId) {
 }
 
 function back() {
+  const sw = document.getElementById("switcher-overlay");
+  if (sw && !sw.hidden) {
+    sw.hidden = true;
+    return;
+  }
   if (!document.getElementById("quit-dialog").hidden) {
     closeQuitDialog();
     return;
@@ -2826,6 +2877,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "i" || e.key === "I") { playUiSound("select"); openGameDetail(); }
   else if (e.key === "s" || e.key === "S") { playUiSound("select"); openGameSettings(); }
   else if (e.key === "g" || e.key === "G") { playUiSound("select"); openQuickPanel(); }
+  else if (e.key === "Tab") { e.preventDefault(); playUiSound("select"); openAppSwitcher(); }
   else if (e.key === "F10") { e.preventDefault(); toggleBigPicture(); }
 });
 
@@ -3639,6 +3691,187 @@ function pollGamepad() {
     }
   }
   requestAnimationFrame(pollGamepad);
+}
+
+// ---- Xbox Cloud Gaming, Weekly Free Games, App Switcher & Power -----
+
+const CLOUD_QUICK_TITLES = [
+  ["Fortnite (Free — no Game Pass needed)", "https://www.xbox.com/play/games/fortnite/BT5P2X999VH2"],
+  ["Forza Horizon 5", "https://www.xbox.com/play/games/forza-horizon-5/9NNX1VBB6R18"],
+  ["Sea of Thieves", "https://www.xbox.com/play/games/sea-of-thieves-2024-edition/9P2N57MC619K"],
+  ["Halo Infinite", "https://www.xbox.com/play/games/halo-infinite-campaign/9NP1P1WFS0LB"],
+  ["Starfield", "https://www.xbox.com/play/games/starfield/9NCJSXWZTP88"],
+  ["Browse full Xbox Cloud catalog", "https://www.xbox.com/play"],
+];
+
+async function launchXboxCloud(url = "https://www.xbox.com/play") {
+  if (!invoke) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    return;
+  }
+  try {
+    toast(await invoke("launch_xbox_cloud", { url }));
+  } catch (e) {
+    toast(String(e), true);
+  }
+}
+
+async function openCloudPanel() {
+  showOnlyPanel("cloud-panel", "guide-cloud");
+  const grid = document.getElementById("cloud-quick-grid");
+  grid.innerHTML = CLOUD_QUICK_TITLES.map(
+    ([title, url]) => `
+      <div class="rom-card">
+        <strong>${escapeHtml(title)}</strong>
+        <span>Xbox Cloud Gaming</span>
+        <button type="button" class="play-button cloud-item-btn" data-url="${escapeHtml(url)}">${t("btn_play")}</button>
+      </div>`
+  ).join("");
+  grid.querySelectorAll(".cloud-item-btn").forEach((btn) => {
+    btn.addEventListener("click", () => launchXboxCloud(btn.dataset.url));
+  });
+
+  const ecoBox = document.getElementById("cloud-eco-status");
+  if (!invoke) {
+    ecoBox.innerHTML = [
+      ["Xodus (PC Game Pass on Linux)", "Not installed"],
+      ["OpenXCloud (Native WebRTC)", "Not installed"],
+      ["Greenlight (Xbox Cloud / Remote)", "Not installed"],
+    ]
+      .map(([n, s]) => `<div class="rom-card"><strong>${escapeHtml(n)}</strong><span>${escapeHtml(s)}</span></div>`)
+      .join("");
+    return;
+  }
+  try {
+    const eco = await invoke("detect_xbox_ecosystem");
+    ecoBox.innerHTML = [
+      ["Xodus (PC Game Pass / GDK on Linux)", eco.xodus_installed ? "✅ Detected" : "Not installed"],
+      ["OpenXCloud (Native WebRTC)", eco.openxcloud_installed ? "✅ Detected" : "Not installed"],
+      ["Greenlight (xCloud / Remote Play)", eco.greenlight_installed ? "✅ Detected" : "Not installed"],
+    ]
+      .map(([n, s]) => `<div class="rom-card"><strong>${escapeHtml(n)}</strong><span>${escapeHtml(s)}</span></div>`)
+      .join("");
+  } catch { /* ignore */ }
+}
+
+document.getElementById("guide-cloud")?.addEventListener("click", openCloudPanel);
+document.getElementById("cloud-close")?.addEventListener("click", () => { closeAllPanels(); render(); });
+document.getElementById("cloud-launch-home")?.addEventListener("click", () => launchXboxCloud("https://www.xbox.com/play"));
+
+async function openFreeGamesPanel() {
+  showOnlyPanel("free-panel", "guide-free");
+  const list = document.getElementById("free-list");
+  if (!invoke) {
+    list.innerHTML = `<p class="setting-hint">Live Epic Games Store weekly freebies load in the installed app.</p>`;
+    return;
+  }
+  list.innerHTML = `<p class="setting-hint">Checking Epic Games Store weekly free games…</p>`;
+  try {
+    const offers = await invoke("fetch_free_games");
+    if (!offers.length) {
+      list.innerHTML = `<p class="setting-hint">No free game offers returned right now.</p>`;
+      return;
+    }
+    list.innerHTML = offers
+      .map(
+        (o) => `
+      <article class="free-card">
+        ${safeArtUrl(o.image) ? `<img src="${escapeHtml(safeArtUrl(o.image))}" alt="" loading="lazy">` : ""}
+        <div class="free-card-body">
+          <span class="hero-pill">${o.active_now ? "FREE NOW" : "UPCOMING"} · ${escapeHtml(o.store)}</span>
+          <h4>${escapeHtml(o.title)}</h4>
+          <div class="free-card-foot">
+            <span class="setting-hint">${o.end_date ? escapeHtml(o.end_date) : ""}</span>
+            <button type="button" class="btn-primary free-claim-btn" data-url="${escapeHtml(o.url)}">Claim</button>
+          </div>
+        </div>
+      </article>`
+      )
+      .join("");
+    list.querySelectorAll(".free-claim-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          toast(await invoke("open_external_url", { url: btn.dataset.url }));
+        } catch (e) {
+          toast(String(e), true);
+        }
+      });
+    });
+  } catch (e) {
+    list.innerHTML = `<p class="setting-hint">${escapeHtml(String(e))}</p>`;
+  }
+}
+
+document.getElementById("guide-free")?.addEventListener("click", openFreeGamesPanel);
+document.getElementById("free-refresh")?.addEventListener("click", openFreeGamesPanel);
+document.getElementById("free-close")?.addEventListener("click", () => { closeAllPanels(); render(); });
+
+function openAppSwitcher() {
+  const overlay = document.getElementById("switcher-overlay");
+  const strip = document.getElementById("switcher-strip");
+  if (!overlay || !strip) return;
+  const pool = [...games]
+    .filter((g) => g.installed || recent.includes(g.id))
+    .sort((a, b) => (b.last_played || 0) - (a.last_played || 0))
+    .slice(0, 8);
+  const items = pool.length ? pool : games.slice(0, 6);
+  strip.innerHTML = items
+    .map((g, i) => {
+      const art = gameArt(g, "hero");
+      return `
+      <article class="switcher-card ${i === 0 ? "active" : ""}" data-sw-id="${escapeHtml(g.id)}" tabindex="0">
+        <div class="switcher-card-head">
+          <span>${escapeHtml(g.title)}</span>
+          <span class="hero-pill">${escapeHtml(STORE_LABELS[g.store] || g.store)}</span>
+        </div>
+        ${art ? `<img src="${escapeHtml(art)}" alt="">` : ""}
+        <div class="switcher-card-foot">
+          <span><kbd class="xb xb-a">A</kbd> ${escapeHtml(t("foot_play"))}</span>
+          <button type="button" class="btn-primary sw-play-btn" data-sw-id="${escapeHtml(g.id)}">${t("btn_play")}</button>
+        </div>
+      </article>`;
+    })
+    .join("");
+  strip.querySelectorAll(".sw-play-btn, .switcher-card").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const id = el.dataset.swId;
+      overlay.hidden = true;
+      closeAllPanels();
+      section = "all";
+      filter = "all";
+      searchText = "";
+      const list = visibleGames();
+      const idx = list.findIndex((g) => g.id === id);
+      if (idx >= 0) focusIndex = idx;
+      render();
+      if (el.classList.contains("sw-play-btn")) playFocused();
+    });
+  });
+  overlay.hidden = false;
+}
+
+document.getElementById("switcher-close")?.addEventListener("click", () => {
+  document.getElementById("switcher-overlay").hidden = true;
+});
+
+for (const [btnId, action] of [
+  ["power-sleep", "sleep"],
+  ["power-restart", "restart"],
+  ["power-shutdown", "shutdown"],
+]) {
+  document.getElementById(btnId)?.addEventListener("click", async () => {
+    closeQuitDialog();
+    if (!invoke) {
+      toast(`Demo mode: power action "${action}" runs in the installed app.`);
+      return;
+    }
+    try {
+      toast(await invoke("system_power_action", { action }));
+    } catch (e) {
+      toast(String(e), true);
+    }
+  });
 }
 
 // ---- Clock & Boot ---------------------------------------------------

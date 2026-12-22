@@ -2019,6 +2019,252 @@ fn window_is_fullscreen(app: tauri::AppHandle) -> Result<bool, String> {
         .map_err(|e| e.to_string())
 }
 
+// ---- Xbox Cloud Gaming (Game Pass), Free Games & Console Power -----
+
+#[derive(Serialize)]
+struct XboxEcosystemStatus {
+    xodus_installed: bool,
+    openxcloud_installed: bool,
+    greenlight_installed: bool,
+}
+
+#[tauri::command]
+fn detect_xbox_ecosystem() -> XboxEcosystemStatus {
+    XboxEcosystemStatus {
+        xodus_installed: backends::find_on_path("xodus-cli").is_some()
+            || backends::find_on_path("xodus-service").is_some()
+            || backends::find_on_path("xodus").is_some(),
+        openxcloud_installed: backends::find_on_path("openxcloud").is_some(),
+        greenlight_installed: backends::find_on_path("greenlight").is_some(),
+    }
+}
+
+#[tauri::command]
+async fn launch_xbox_cloud(app: tauri::AppHandle, url: Option<String>) -> Result<String, String> {
+    let target = url
+        .as_deref()
+        .map(str::trim)
+        .filter(|u| u.starts_with("https://www.xbox.com/play"))
+        .unwrap_or("https://www.xbox.com/play");
+    let parsed = tauri::Url::parse(target).map_err(|e| e.to_string())?;
+    if let Some(existing) = app.get_webview_window("xbox-cloud") {
+        let _ = existing.close();
+    }
+    WebviewWindowBuilder::new(&app, "xbox-cloud", WebviewUrl::External(parsed))
+        .title("Xbox Cloud Gaming — OmniPlay")
+        .inner_size(1280.0, 800.0)
+        .resizable(true)
+        .center()
+        .focused(true)
+        .build()
+        .map_err(|e| format!("Could not open Xbox Cloud Gaming: {e}"))?;
+    Ok("Xbox Cloud Gaming opened!".into())
+}
+
+#[derive(Serialize)]
+struct FreeGameOffer {
+    title: String,
+    store: String,
+    image: Option<String>,
+    url: String,
+    end_date: Option<String>,
+    active_now: bool,
+}
+
+#[tauri::command]
+async fn fetch_free_games() -> Result<Vec<FreeGameOffer>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let endpoint = "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=FR&allowCountries=FR";
+        let mut resp = ureq::get(endpoint)
+            .header("User-Agent", "OmniPlay/0.9")
+            .call()
+            .map_err(|e| format!("Could not reach Epic Free Games API: {e}"))?;
+        let text = resp
+            .body_mut()
+            .read_to_string()
+            .map_err(|e| e.to_string())?;
+        let json: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| format!("Invalid free games JSON: {e}"))?;
+        let elements = json
+            .pointer("/data/Catalog/searchStore/elements")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+
+        let mut offers = Vec::new();
+        for el in elements {
+            let title = el
+                .get("title")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if title.is_empty() {
+                continue;
+            }
+            let current_promo = el.pointer("/promotions/promotionalOffers/0/promotionalOffers/0");
+            let upcoming_promo =
+                el.pointer("/promotions/upcomingPromotionalOffers/0/promotionalOffers/0");
+            let is_free_now = current_promo
+                .and_then(|p| p.pointer("/discountSetting/discountPercentage"))
+                .and_then(|v| v.as_u64())
+                == Some(0);
+            let is_free_soon = upcoming_promo
+                .and_then(|p| p.pointer("/discountSetting/discountPercentage"))
+                .and_then(|v| v.as_u64())
+                == Some(0);
+            if !is_free_now && !is_free_soon {
+                continue;
+            }
+            let end_date = if is_free_now {
+                current_promo
+                    .and_then(|p| p.get("endDate"))
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.chars().take(10).collect())
+            } else {
+                upcoming_promo
+                    .and_then(|p| p.get("startDate"))
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.chars().take(10).collect())
+            };
+            let image = el
+                .get("keyImages")
+                .and_then(|v| v.as_array())
+                .and_then(|arr| {
+                    arr.iter()
+                        .find(|img| {
+                            matches!(
+                                img.get("type").and_then(|t| t.as_str()),
+                                Some("OfferImageWide" | "Thumbnail" | "DieselStoreFrontWide")
+                            )
+                        })
+                        .or_else(|| arr.first())
+                })
+                .and_then(|img| img.get("url"))
+                .and_then(|u| u.as_str())
+                .map(str::to_string);
+            let slug = el
+                .get("productSlug")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .or_else(|| {
+                    el.pointer("/catalogNs/mappings/0/pageSlug")
+                        .and_then(|v| v.as_str())
+                })
+                .unwrap_or("");
+            let url = if slug.is_empty() {
+                "https://store.epicgames.com/free-games".to_string()
+            } else {
+                format!("https://store.epicgames.com/p/{slug}")
+            };
+            offers.push(FreeGameOffer {
+                title,
+                store: "Epic Games".into(),
+                image,
+                url,
+                end_date,
+                active_now: is_free_now,
+            });
+        }
+        Ok(offers)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn system_power_action(action: String) -> Result<String, String> {
+    let act = action.trim().to_ascii_lowercase();
+    match act.as_str() {
+        "sleep" => {
+            #[cfg(target_os = "windows")]
+            {
+                let mut cmd = std::process::Command::new("rundll32.exe");
+                cmd.args(["powrprof.dll,SetSuspendState", "0,1,0"]);
+                backends::hide_console(&mut cmd);
+                cmd.spawn().map_err(|e| e.to_string())?;
+            }
+            #[cfg(target_os = "linux")]
+            {
+                std::process::Command::new("systemctl")
+                    .arg("suspend")
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
+            }
+            #[cfg(target_os = "macos")]
+            {
+                std::process::Command::new("pmset")
+                    .arg("sleepnow")
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
+            }
+            Ok("Putting system to sleep…".into())
+        }
+        "restart" => {
+            #[cfg(target_os = "windows")]
+            {
+                let mut cmd = std::process::Command::new("shutdown");
+                cmd.args(["/r", "/t", "3"]);
+                backends::hide_console(&mut cmd);
+                cmd.spawn().map_err(|e| e.to_string())?;
+            }
+            #[cfg(target_os = "linux")]
+            {
+                std::process::Command::new("systemctl")
+                    .arg("reboot")
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
+            }
+            #[cfg(target_os = "macos")]
+            {
+                std::process::Command::new("osascript")
+                    .args(["-e", "tell app \"System Events\" to restart"])
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
+            }
+            Ok("Restarting system…".into())
+        }
+        "shutdown" => {
+            #[cfg(target_os = "windows")]
+            {
+                let mut cmd = std::process::Command::new("shutdown");
+                cmd.args(["/s", "/t", "3"]);
+                backends::hide_console(&mut cmd);
+                cmd.spawn().map_err(|e| e.to_string())?;
+            }
+            #[cfg(target_os = "linux")]
+            {
+                std::process::Command::new("systemctl")
+                    .arg("poweroff")
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
+            }
+            #[cfg(target_os = "macos")]
+            {
+                std::process::Command::new("osascript")
+                    .args(["-e", "tell app \"System Events\" to shut down"])
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
+            }
+            Ok("Shutting down system…".into())
+        }
+        _ => Err("Unknown power action.".into()),
+    }
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<String, String> {
+    if !launch::is_safe_uri(&url) {
+        return Err("Refusing to open unsafe URL.".into());
+    }
+    let command = launch::uri_command_for(&url, std::env::consts::OS);
+    std::process::Command::new(&command.program)
+        .args(&command.args)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok("Opened in browser.".into())
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(AppState::default())
@@ -2073,6 +2319,11 @@ fn main() {
             wol_wake,
             launch_moonlight,
             import_os_shortcuts,
+            detect_xbox_ecosystem,
+            launch_xbox_cloud,
+            fetch_free_games,
+            system_power_action,
+            open_external_url,
             app_version,
             check_update,
             install_update,
