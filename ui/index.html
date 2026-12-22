@@ -10,86 +10,102 @@
 <body>
 <div id="ambient" aria-hidden="true"></div>
 
-<!-- Left navigation rail (hidden in Big Picture mode) -->
+<!-- Xbox-style Left Sidebar (visible in Desktop mode, hidden in Full Screen Experience) -->
 <nav id="guide" aria-label="Guide">
-  <div class="guide-brand" aria-hidden="true">
-    <span class="brand-ring"></span>
+  <div class="guide-profile">
+    <div class="guide-brand" aria-hidden="true">
+      <span class="brand-ring"></span>
+    </div>
+    <div class="guide-user">
+      <strong>OmniPlay</strong>
+      <span class="guide-tag">PC GAMING</span>
+    </div>
+    <div class="guide-profile-actions">
+      <button id="guide-quick" type="button" class="icon-btn" title="Gaming Mode (G)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+      </button>
+      <button id="guide-settings" type="button" class="icon-btn" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
   </div>
-  <button id="guide-home" type="button" title="Home" class="active">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-    <span data-i18n="nav_home">Home</span>
-  </button>
-  <button id="guide-stores" type="button" title="Stores & accounts">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16l1 5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3l1-5zm2 8v6h12v-6"/></svg>
-    <span data-i18n="nav_stores">Stores</span>
-  </button>
-  <button id="guide-downloads" type="button" title="Downloads">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
-    <span data-i18n="nav_downloads">Downloads</span>
-    <em id="guide-dl-badge" class="rail-badge" hidden>0</em>
-  </button>
-  <button id="guide-tools" type="button" title="Emulators, Recomp, Storage, Saves & Streaming">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M7 11h4M9 9v4M15 10h.01M17 12h.01M8 21h8"/></svg>
-    <span data-i18n="nav_hub">Console Hub</span>
-  </button>
-  <button id="guide-add" type="button" title="Add a game">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    <span data-i18n="nav_add">Add</span>
-  </button>
-  <div class="guide-spacer"></div>
-  <button id="guide-bigpicture" type="button" title="Big Picture Mode (F10)">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 12h4m-2-2v4m5-3h.01M17 13h.01"/></svg>
-    <span data-i18n="nav_bigpicture">Big Picture</span>
-  </button>
-  <button id="guide-quick" type="button" title="Gaming Mode & Quick Overlay (G)">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
-    <span data-i18n="nav_gaming">Gaming</span>
-  </button>
-  <button id="guide-settings" type="button" title="Settings">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
-    <span data-i18n="nav_settings">Settings</span>
-  </button>
-  <button id="guide-updates" type="button" title="Updates" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>
-    <span data-i18n="nav_updates">Updates</span>
-  </button>
-  <button id="guide-advanced" type="button" title="Advanced" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg>
-    <span data-i18n="nav_advanced">Advanced</span>
-  </button>
-  <button id="guide-fullscreen" type="button" title="Fullscreen / windowed" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
-    <span data-i18n="nav_screen">Screen</span>
-  </button>
-  <button id="guide-minimize" type="button" title="Minimize" hidden>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
-    <span data-i18n="nav_minimize">Minimize</span>
-  </button>
-  <button id="guide-quit" type="button" title="Quit OmniPlay" class="danger-rail">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9m5.6-6.6a8 8 0 1 1-11.2 0"/></svg>
-    <span data-i18n="nav_quit">Quit</span>
-  </button>
+
+  <div class="guide-nav-group">
+    <button id="guide-home" type="button" title="Home" class="active">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span data-i18n="nav_home">Home</span>
+    </button>
+    <button id="guide-library" type="button" title="My Library">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v14h-4zM16 5l4 1-2.5 13-4-1z"/></svg>
+      <span data-i18n="set_library">Library</span>
+    </button>
+    <button id="guide-stores" type="button" title="Stores & accounts">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16l1 5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3l1-5zm2 8v6h12v-6"/></svg>
+      <span data-i18n="nav_stores">Stores</span>
+    </button>
+    <button id="guide-tools" type="button" title="Emulators, Recomp, Storage, Saves & Streaming">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M7 11h4M9 9v4M15 10h.01M17 12h.01M8 21h8"/></svg>
+      <span data-i18n="nav_hub">Console Hub</span>
+    </button>
+    <button id="guide-add" type="button" title="Add a game">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span data-i18n="btn_add_game">Add a game</span>
+    </button>
+  </div>
+
+  <!-- Xbox-style Most Recent games list -->
+  <div class="guide-recent-wrap">
+    <div class="guide-section-title" data-i18n="row_continue">Most Recent</div>
+    <div id="guide-recent-list" class="guide-recent-list"></div>
+  </div>
+
+  <div class="guide-bottom">
+    <button id="guide-downloads" type="button" title="Downloads">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16"/></svg>
+      <span data-i18n="nav_downloads">Downloads</span>
+      <em id="guide-dl-badge" class="rail-badge" hidden>0</em>
+    </button>
+    <button id="guide-bigpicture" type="button" title="Xbox Full Screen Experience (F10)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 12h4m-2-2v4m5-3h.01M17 13h.01"/></svg>
+      <span data-i18n="nav_bigpicture">Big Picture</span>
+    </button>
+    <button id="guide-quit" type="button" title="Quit OmniPlay" class="danger-rail">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9m5.6-6.6a8 8 0 1 1-11.2 0"/></svg>
+      <span data-i18n="nav_quit">Quit</span>
+    </button>
+  </div>
+
+  <!-- Hidden QA / legacy hooks -->
+  <button id="guide-updates" type="button" title="Updates" hidden><span data-i18n="nav_updates">Updates</span></button>
+  <button id="guide-advanced" type="button" title="Advanced" hidden><span data-i18n="nav_advanced">Advanced</span></button>
+  <button id="guide-fullscreen" type="button" title="Fullscreen / windowed" hidden><span data-i18n="nav_screen">Screen</span></button>
+  <button id="guide-minimize" type="button" title="Minimize" hidden><span data-i18n="nav_minimize">Minimize</span></button>
 </nav>
 
-<!-- Clean Top Bar (zero duplicate buttons) -->
+<!-- Xbox Clean Top Bar (Centered Search in Desktop, LB/RB Console Bar in Full Screen) -->
 <header>
   <div class="header-left">
-    <h1 class="wordmark"><span class="brand-dot" aria-hidden="true"></span>OmniPlay</h1>
-    <nav id="sections" aria-label="Library sections"></nav>
+    <h1 class="wordmark bp-only"><span class="brand-dot" aria-hidden="true"></span>OmniPlay</h1>
+    <div class="sections-bumper-bar">
+      <kbd class="bumper bp-only" aria-hidden="true">LB</kbd>
+      <nav id="sections" aria-label="Library sections"></nav>
+      <kbd class="bumper bp-only" aria-hidden="true">RB</kbd>
+    </div>
   </div>
-  <div class="header-tools">
+  <div class="header-center">
     <div class="search-wrap">
       <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="search" type="search" placeholder="Search games…" aria-label="Search games">
     </div>
-    <button id="bigpicture-toggle" type="button" class="hdr-btn bp-btn" title="Big Picture Mode (F10)">🎮 <span data-i18n="nav_bigpicture">Big Picture</span></button>
+  </div>
+  <div class="header-tools">
     <button id="gaming-pill" type="button" class="hdr-btn gm-pill" title="Gaming Mode & Quick Overlay (G)">⚡ <span data-i18n="nav_gaming">Gaming</span></button>
     <button id="downloads-pill" type="button" hidden class="dl-pill">
       <span class="dl-dot" aria-hidden="true"></span>
       <span id="downloads-pill-text">Downloading…</span>
     </button>
-    <!-- Kept for keyboard/accessibility & Big Picture quick jump -->
     <button id="stores-toggle" type="button" class="hdr-btn bp-only" data-i18n="nav_stores">Stores</button>
+    <button id="bigpicture-toggle" type="button" class="hdr-btn bp-btn bp-only" title="Toggle Desktop / Full Screen (F10)">🖥️ <span data-i18n="nav_desktop">Desktop</span></button>
     <button id="add-game-toggle" type="button" class="hdr-btn" hidden data-i18n="btn_add_game">Add a game</button>
     <button id="updates-toggle" type="button" class="hdr-btn" hidden data-i18n="nav_updates">Updates</button>
     <button id="mode-toggle" type="button" class="hdr-btn" hidden data-i18n="nav_advanced">Advanced</button>
@@ -727,12 +743,20 @@
 </main>
 
 <footer>
-  <span><kbd class="xb xb-a">A</kbd> <em data-i18n="foot_play">Play</em></span>
-  <span><kbd class="xb xb-b">B</kbd> <em data-i18n="foot_back">Back</em></span>
-  <span><kbd class="xb xb-x">X</kbd> <em data-i18n="foot_fav">Favorite</em></span>
-  <span><kbd class="xb xb-y">Y</kbd> <em data-i18n="foot_opts">Game settings</em></span>
-  <span class="foot-hint" data-i18n="foot_nav">Navigate with D-pad, left stick or arrow keys</span>
-  <span><kbd>Esc</kbd> <em data-i18n="foot_back">Back</em> / <em data-i18n="nav_quit">Quit</em></span>
+  <div class="foot-glyphs">
+    <span><kbd class="xb xb-a">A</kbd> <em data-i18n="foot_play">Play</em></span>
+    <span><kbd class="xb xb-b">B</kbd> <em data-i18n="foot_back">Back</em></span>
+    <span><kbd class="xb xb-x">X</kbd> <em data-i18n="foot_fav">Favorite</em></span>
+    <span><kbd class="xb xb-y">Y</kbd> <em data-i18n="foot_opts">Game settings</em></span>
+  </div>
+  <div class="mode-dock" role="group" aria-label="Experience mode">
+    <button id="dock-fullscreen" type="button" class="dock-btn active">🎮 <span data-i18n="nav_bigpicture">Big Picture</span></button>
+    <button id="dock-desktop" type="button" class="dock-btn">🖥️ <span data-i18n="nav_desktop">Desktop</span></button>
+  </div>
+  <div class="foot-right">
+    <span class="foot-hint" data-i18n="foot_nav">Navigate with D-pad, left stick or arrow keys</span>
+    <span><kbd>Esc</kbd> <em data-i18n="foot_back">Back</em> / <em data-i18n="nav_quit">Quit</em></span>
+  </div>
 </footer>
 
 <div id="firstrun" hidden role="dialog" aria-label="Welcome">

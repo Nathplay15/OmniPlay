@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+Complete **Xbox PC App + Xbox Full Screen Experience** UI redesign:
+
+- **Xbox PC App Desktop layout**:
+  - Matte charcoal surface (`#15181c` / `#1d2126`) with **Xbox Green** accent by default.
+  - Permanent fixed left sidebar (`236px`) with `OmniPlay PC GAMING` header, quick **Gaming Mode** & **Settings** icon buttons, clean navigation (**Home**, **Library**, **Stores**, **Console Hub**, **Add a game**), an integrated **Most Recent** games list with square thumbnails & store names, and bottom **Downloads / Big Picture / Quit** actions.
+  - Centered search pill in the top bar with zero clutter.
+- **Xbox Full Screen Experience (Big Picture)**:
+  - Console top bar with **`LB` / `RB`** bumper indicators (and real gamepad `LB`/`RB` tab switching!).
+  - Clean cyan Xbox focus ring on the active game tile and icon-only store badges.
+  - Bottom **Big Picture | Desktop** switcher dock (`F10`) to jump between console full-screen and desktop views in one click.
+
 ## 0.6.0
 
 Real Epic Games direct launcher fix, Big Picture Console default mode, authentic store brand icons, and complete 14-language UI translation:

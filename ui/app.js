@@ -888,7 +888,7 @@ const SETTINGS_DEFAULTS = {
   startFullscreen: true,
   confirmQuit: true,
   advancedDefault: false,
-  theme: "violet",
+  theme: "green",
   tileSize: "standard",
   backdrop: true,
   animations: true,
@@ -1320,9 +1320,51 @@ function cardHtml(item, focused, rowIdx, idx) {
     </article>`;
 }
 
+function renderSidebarRecent() {
+  const box = document.getElementById("guide-recent-list");
+  if (!box) return;
+  const sorted = [...games]
+    .filter((g) => g.installed || recent.includes(g.id) || g.last_played)
+    .sort((a, b) => {
+      const la = a.last_played || (recent.indexOf(a.id) >= 0 ? 1e12 - recent.indexOf(a.id) : 0);
+      const lb = b.last_played || (recent.indexOf(b.id) >= 0 ? 1e12 - recent.indexOf(b.id) : 0);
+      return lb - la;
+    })
+    .slice(0, 6);
+  const items = sorted.length ? sorted : games.slice(0, 6);
+  box.innerHTML = items
+    .map((g) => {
+      const art = gameArt(g, "card");
+      const storeLabel = STORE_LABELS[g.store] || g.store;
+      return `
+        <button type="button" class="guide-recent-item" data-recent-id="${escapeHtml(g.id)}" title="${escapeHtml(g.title)}">
+          ${art ? `<img class="guide-recent-thumb" src="${escapeHtml(art)}" alt="" loading="lazy">` : `<span class="guide-recent-thumb"></span>`}
+          <span class="guide-recent-meta">
+            <strong>${escapeHtml(g.title)}</strong>
+            <small>${escapeHtml(storeLabel)}</small>
+          </span>
+        </button>`;
+    })
+    .join("");
+  box.querySelectorAll(".guide-recent-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.recentId;
+      closeAllPanels();
+      section = "all";
+      filter = "all";
+      searchText = "";
+      const list = visibleGames();
+      const idx = list.findIndex((g) => g.id === id);
+      if (idx >= 0) focusIndex = idx;
+      render();
+    });
+  });
+}
+
 function render() {
   renderSections();
   renderFilters();
+  renderSidebarRecent();
   const grid = document.getElementById("grid");
   const empty = document.getElementById("empty");
   const main = document.querySelector("main");
@@ -2169,8 +2211,19 @@ document.getElementById("hero-settings").addEventListener("click", openGameSetti
 document.getElementById("guide-home").addEventListener("click", () => {
   closeAllPanels();
   section = "recent";
+  updateRailActive("guide-home");
   render();
 });
+const guideLibBtn = document.getElementById("guide-library");
+if (guideLibBtn) {
+  guideLibBtn.addEventListener("click", () => {
+    closeAllPanels();
+    section = "all";
+    focusIndex = 0;
+    updateRailActive("guide-library");
+    render();
+  });
+}
 document.getElementById("guide-stores").addEventListener("click", () => openStores(false));
 document.getElementById("guide-downloads").addEventListener("click", openDownloads);
 document.getElementById("guide-add").addEventListener("click", () => openStores(true));
@@ -2804,10 +2857,15 @@ let gamingModeActive = false;
 
 function syncBigPictureButton() {
   const btn = document.getElementById("bigpicture-toggle");
-  if (!btn) return;
-  btn.innerHTML = settings.bigPicture
-    ? `🖥️ <span>${escapeHtml(t("nav_desktop"))}</span>`
-    : `🎮 <span>${escapeHtml(t("nav_bigpicture"))}</span>`;
+  if (btn) {
+    btn.innerHTML = settings.bigPicture
+      ? `🖥️ <span>${escapeHtml(t("nav_desktop"))}</span>`
+      : `🎮 <span>${escapeHtml(t("nav_bigpicture"))}</span>`;
+  }
+  const dFull = document.getElementById("dock-fullscreen");
+  const dDesk = document.getElementById("dock-desktop");
+  if (dFull) dFull.classList.toggle("active", !!settings.bigPicture);
+  if (dDesk) dDesk.classList.toggle("active", !settings.bigPicture);
 }
 
 function toggleBigPicture(force) {
@@ -2823,7 +2881,11 @@ function toggleBigPicture(force) {
 }
 
 document.getElementById("bigpicture-toggle").addEventListener("click", () => toggleBigPicture());
-document.getElementById("guide-bigpicture").addEventListener("click", () => toggleBigPicture());
+document.getElementById("guide-bigpicture").addEventListener("click", () => toggleBigPicture(true));
+const dockFullBtn = document.getElementById("dock-fullscreen");
+const dockDeskBtn = document.getElementById("dock-desktop");
+if (dockFullBtn) dockFullBtn.addEventListener("click", () => toggleBigPicture(true));
+if (dockDeskBtn) dockDeskBtn.addEventListener("click", () => toggleBigPicture(false));
 document.getElementById("quick-bigpicture").addEventListener("click", () => {
   document.getElementById("quick-panel").hidden = true;
   toggleBigPicture();
@@ -3374,6 +3436,19 @@ function pollGamepad() {
     if (edge(1)) runMappedAction(settings.mapping.b);
     if (edge(2)) runMappedAction(settings.mapping.x);
     if (edge(3)) runMappedAction(settings.mapping.y);
+    const lb = edge(4);
+    const rb = edge(5);
+    if (lb || rb) {
+      const order = ["recent", "all", "installed", "favorites", "unplayed"];
+      const idx = order.indexOf(section);
+      const next = (idx + (rb ? 1 : -1) + order.length) % order.length;
+      section = order[next];
+      focusRow = 0;
+      focusIndex = 0;
+      closeAllPanels();
+      playUiSound("move");
+      render();
+    }
     if (edge(16)) openQuickPanel(); // Guide / Xbox / PS button
 
     const now = performance.now();
@@ -3408,6 +3483,7 @@ function tickClock() {
 function dismissFirstRun() {
   document.getElementById("firstrun").hidden = true;
   localStorage.setItem("omniplay-welcomed", "1");
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 document.getElementById("firstrun-skip").addEventListener("click", dismissFirstRun);
