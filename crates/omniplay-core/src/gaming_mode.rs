@@ -65,6 +65,7 @@ pub struct SystemStatus {
     pub background_apps: Vec<BackgroundAppInfo>,
 }
 
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 const KNOWN_BG_APPS: &[(&str, &str)] = &[
     ("chrome", "Google Chrome"),
     ("chromium", "Chromium"),

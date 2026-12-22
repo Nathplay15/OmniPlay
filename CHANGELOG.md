@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+Full **Xbox-style Game Detail Sheet**, **automatic background HD cover fetching**, and 100% green cross-platform CI:
+
+- **Full Xbox-style Game Detail Sheet (`Details` / `I`)**:
+  - Dedicated full-screen game page with blurred HD hero backdrop, crisp `2:3` poster cover, store/installed/ProtonDB badges, Play/Install, Favorite, Game Settings, and Uninstall buttons.
+  - 4-card stats bar (**Playtime**, **Install size**, **Store(s)**, **Install folder**) plus full game description & notes.
+- **Automatic background HD covers (`auto_fetch_artwork`)**:
+  - Silently fetches missing HD covers, banners, and hero art in the background on startup (via public Steam Store search + optional SteamGridDB), saves them permanently to `artwork.json`, and streams live `artwork-updated` events into the UI with zero reload.
+  - Added a 1-click **✨ Fetch HD covers** button in **Settings → Library** for on-demand batches.
+- **Clean macOS CI**: fixed `dead_code` lint on `KNOWN_BG_APPS` in `gaming_mode.rs`.
+
 ## 0.7.0
 
 Complete **Xbox PC App + Xbox Full Screen Experience** UI redesign:

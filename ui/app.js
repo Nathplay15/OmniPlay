@@ -501,6 +501,10 @@ const I18N_EXTRA = {
     store_install_connect: "Install & connect", store_oneclick: "One-click setup",
     store_ready_signin: "Ready to sign in", store_local: "Local detect", store_not_detected: "Not detected",
     store_games_count: "games in library", btn_rescan_short: "Rescan",
+    btn_details: "Details", btn_fetch_hd_art: "✨ Fetch HD covers",
+    gd_playtime: "Playtime", gd_size: "Install size", gd_store_label: "Store",
+    gd_path: "Install folder", gd_about: "About this game",
+    gd_no_desc: "No description provided by this store yet.",
   },
   fr: {
     nav_desktop: "Bureau", btn_uninstall: "Désinstaller",
@@ -517,6 +521,10 @@ const I18N_EXTRA = {
     store_install_connect: "Installer et connecter", store_oneclick: "Installation 1 clic",
     store_ready_signin: "Prêt à se connecter", store_local: "Détection locale", store_not_detected: "Non détecté",
     store_games_count: "jeux dans la bibliothèque", btn_rescan_short: "Actualiser",
+    btn_details: "Fiche du jeu", btn_fetch_hd_art: "✨ Jaquettes HD auto",
+    gd_playtime: "Temps de jeu", gd_size: "Taille sur disque", gd_store_label: "Store",
+    gd_path: "Dossier d'installation", gd_about: "À propos de ce jeu",
+    gd_no_desc: "Aucune description fournie par ce store pour le moment.",
   },
   es: {
     nav_desktop: "Escritorio", btn_uninstall: "Desinstalar",
@@ -1024,6 +1032,10 @@ async function loadLibrary(refresh = false) {
   }
   render();
   if (!document.getElementById("stores").hidden) renderStores();
+  if (invoke && !autoArtTriggered && games.some((g) => !g.cover || !g.hero || !g.banner)) {
+    autoArtTriggered = true;
+    invoke("auto_fetch_artwork", { maxGames: 24 }).catch(() => {});
+  }
 }
 
 function searched(list) {
@@ -1507,7 +1519,7 @@ function toggleFavorite() {
 
 // ---- Panels ---------------------------------------------------------
 
-const PANEL_IDS = ["stores", "downloads-panel", "tools-panel", "settings", "updates", "advanced", "game-settings"];
+const PANEL_IDS = ["stores", "downloads-panel", "tools-panel", "settings", "updates", "advanced", "game-settings", "game-detail"];
 
 function openPanel() {
   for (const id of PANEL_IDS) {
@@ -2204,9 +2216,154 @@ function movePanelFocus(key) {
 
 // ---- Wire up DOM events ---------------------------------------------
 
+let currentDetailGame = null;
+let autoArtTriggered = false;
+
+async function openGameDetail(item = focusedItem()) {
+  if (!item || item.isStoreTile) return;
+  currentDetailGame = item;
+  showOnlyPanel("game-detail", null);
+
+  const heroArt = gameArt(item, "hero");
+  const coverArt = item.cover || item.banner || item.hero || "";
+  const backdrop = document.getElementById("gd-backdrop");
+  backdrop.style.backgroundImage = heroArt
+    ? `url("${heroArt.replace(/"/g, '\\"')}")`
+    : `linear-gradient(135deg, ${STORE_COLORS[item.store] || "#107c10"}, #15181c)`;
+
+  const poster = document.getElementById("gd-poster");
+  const fallback = document.getElementById("gd-poster-fallback");
+  if (coverArt) {
+    poster.src = coverArt;
+    poster.hidden = false;
+    fallback.hidden = true;
+  } else {
+    poster.hidden = true;
+    fallback.textContent = item.title;
+    fallback.hidden = false;
+  }
+
+  const storeChip = document.getElementById("gd-store");
+  const storeName = STORE_LABELS[item.store] || item.store;
+  storeChip.innerHTML = `${storeLogoSvg(item.store)}${escapeHtml(storeName)}`;
+  storeChip.style.background = STORE_COLORS[item.store] || "var(--accent)";
+
+  document.getElementById("gd-state").textContent = item.installed
+    ? t("state_installed")
+    : t("state_not_installed");
+  document.getElementById("gd-title").textContent = item.title;
+  document.getElementById("gd-dev").textContent =
+    item.developer || (item.installed ? t("state_ready_play") : t("state_ready_install"));
+
+  const noteEl = document.getElementById("gd-note");
+  if (item.note) {
+    noteEl.textContent = item.note;
+    noteEl.hidden = false;
+  } else {
+    noteEl.hidden = true;
+  }
+
+  const dl = activeDownloads.get(item.id);
+  const dlBar = document.getElementById("gd-dl-bar");
+  const playBtn = document.getElementById("gd-play");
+  if (dl && dl.status === "downloading") {
+    dlBar.hidden = false;
+    const pct = Math.min(100, Math.max(0, dl.percent || 0));
+    document.getElementById("gd-dl-fill").style.width = `${pct}%`;
+    document.getElementById("gd-dl-text").textContent = `${pct.toFixed(1)}%${dl.speed ? ` • ${dl.speed}` : ""}`;
+    playBtn.textContent = t("btn_cancel_dl");
+  } else {
+    dlBar.hidden = true;
+    playBtn.textContent = item.installed ? t("btn_play") : t("btn_install");
+  }
+
+  const isFav = favorites.has(item.id) || item.favorite;
+  document.getElementById("gd-fav").textContent = isFav ? t("btn_favorited") : t("btn_fav");
+  document.getElementById("gd-uninstall").hidden = !(
+    item.installed && ["steam", "epic", "gog", "amazon", "manual"].includes(item.store)
+  );
+
+  const pt = formatPlaytime(item.playtime_minutes);
+  const launches = localPlay[item.id] || 0;
+  document.getElementById("gd-stat-playtime").textContent =
+    pt || (launches ? `${launches}×` : "0m");
+  document.getElementById("gd-stat-size").textContent =
+    formatBytes(item.install_size) || (item.installed ? "—" : t("state_cloud"));
+  const storesList = item.dupStores && item.dupStores.length > 1
+    ? item.dupStores.map((s) => STORE_LABELS[s] || s).join(", ")
+    : storeName;
+  document.getElementById("gd-stat-store").textContent = storesList;
+  document.getElementById("gd-stat-path").textContent =
+    item.install_dir || (item.installed ? storeName : t("state_not_installed"));
+
+  document.getElementById("gd-description").textContent =
+    item.description || item.note || t("gd_no_desc");
+
+  const pdbEl = document.getElementById("gd-protondb");
+  if (item.store === "steam" && item.store_id && invoke) {
+    if (protonDbCache.has(item.store_id)) {
+      const r = protonDbCache.get(item.store_id);
+      pdbEl.textContent = `ProtonDB: ${r.tier.toUpperCase()}`;
+      pdbEl.hidden = false;
+    } else {
+      pdbEl.hidden = true;
+      try {
+        const rating = await invoke("fetch_protondb", { appid: Number(item.store_id) });
+        protonDbCache.set(item.store_id, rating);
+        if (currentDetailGame?.id === item.id) {
+          pdbEl.textContent = `ProtonDB: ${rating.tier.toUpperCase()}`;
+          pdbEl.hidden = false;
+        }
+      } catch { /* ignore */ }
+    }
+  } else {
+    pdbEl.hidden = true;
+  }
+}
+
 document.getElementById("hero-play").addEventListener("click", playFocused);
+document.getElementById("hero-details").addEventListener("click", () => openGameDetail(focusedItem()));
 document.getElementById("hero-fav").addEventListener("click", toggleFavorite);
 document.getElementById("hero-settings").addEventListener("click", openGameSettings);
+
+document.getElementById("gd-back").addEventListener("click", () => { closeAllPanels(); render(); });
+document.getElementById("gd-play").addEventListener("click", () => {
+  if (currentDetailGame) playFocused();
+});
+document.getElementById("gd-fav").addEventListener("click", () => {
+  toggleFavorite();
+  if (currentDetailGame) openGameDetail(currentDetailGame);
+});
+document.getElementById("gd-options").addEventListener("click", () => openGameSettings());
+document.getElementById("gd-uninstall").addEventListener("click", async () => {
+  if (!currentDetailGame || !invoke) return;
+  try {
+    toast(await invoke("uninstall_game", { id: currentDetailGame.id }));
+    closeAllPanels();
+    await loadLibrary(true);
+  } catch (e) {
+    toast(`Uninstall failed: ${e}`, true);
+  }
+});
+
+const fetchArtBtn = document.getElementById("set-fetch-art");
+if (fetchArtBtn) {
+  fetchArtBtn.addEventListener("click", async () => {
+    if (!invoke) {
+      toast("Demo mode: automatic HD covers fetch in the installed app.");
+      return;
+    }
+    fetchArtBtn.disabled = true;
+    toast("Fetching missing HD covers in background…");
+    try {
+      toast(await invoke("auto_fetch_artwork", { maxGames: 60 }));
+    } catch (e) {
+      toast(String(e), true);
+    } finally {
+      fetchArtBtn.disabled = false;
+    }
+  });
+}
 
 document.getElementById("guide-home").addEventListener("click", () => {
   closeAllPanels();
@@ -2607,6 +2764,19 @@ if (listen) {
     }
   });
 
+  listen("artwork-updated", (event) => {
+    const { id, cover, banner, hero } = event.payload || {};
+    const g = games.find((x) => x.id === id);
+    if (!g) return;
+    if (cover) g.cover = cover;
+    if (banner) g.banner = banner;
+    if (hero) g.hero = hero;
+    if (!openPanel()) render();
+    else if (currentDetailGame?.id === id && !document.getElementById("game-detail").hidden) {
+      openGameDetail(g);
+    }
+  });
+
   listen("update-progress", (event) => {
     const { downloaded, total, finished } = event.payload || {};
     for (const id of ["update-progress", "set-update-progress"]) {
@@ -2653,6 +2823,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowUp") { e.preventDefault(); move(0, -1); }
   else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); playUiSound("select"); playFocused(); }
   else if (e.key === "f" || e.key === "F") { playUiSound("move"); toggleFavorite(); }
+  else if (e.key === "i" || e.key === "I") { playUiSound("select"); openGameDetail(); }
   else if (e.key === "s" || e.key === "S") { playUiSound("select"); openGameSettings(); }
   else if (e.key === "g" || e.key === "G") { playUiSound("select"); openQuickPanel(); }
   else if (e.key === "F10") { e.preventDefault(); toggleBigPicture(); }

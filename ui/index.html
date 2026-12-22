@@ -246,8 +246,9 @@
       </div>
       <div class="settings-page" data-page="library" hidden>
         <div class="setting-row inline-actions">
-          <button id="set-open-stores" type="button" class="btn-primary">Stores &amp; accounts</button>
-          <button id="set-rescan" type="button" class="btn-ghost">Rescan library</button>
+          <button id="set-open-stores" type="button" class="btn-primary" data-i18n="stores_title">Stores &amp; accounts</button>
+          <button id="set-rescan" type="button" class="btn-ghost" data-i18n="btn_rescan">Rescan library</button>
+          <button id="set-fetch-art" type="button" class="btn-ghost" data-i18n="btn_fetch_hd_art">✨ Fetch HD covers</button>
         </div>
         <div class="setting-row"><label for="set-scan-folder">Extra scan folder</label>
           <div class="inline-field"><input id="set-scan-folder" type="text" placeholder="/home/you/Games or D:\Games">
@@ -703,6 +704,67 @@
   </div>
 </section>
 
+<!-- Full Xbox-style Game Detail Sheet -->
+<section id="game-detail" class="panel game-detail-panel" hidden aria-label="Game details">
+  <div class="gd-hero">
+    <div id="gd-backdrop" class="gd-backdrop" aria-hidden="true"></div>
+    <div class="gd-shade" aria-hidden="true"></div>
+    <div class="gd-topbar">
+      <button id="gd-back" type="button" class="btn-glass">← <span data-i18n="foot_back">Back</span></button>
+    </div>
+    <div class="gd-head">
+      <div class="gd-poster-wrap">
+        <img id="gd-poster" class="gd-poster" alt="" hidden>
+        <div id="gd-poster-fallback" class="gd-poster-fallback" hidden></div>
+      </div>
+      <div class="gd-info">
+        <div class="hero-badges">
+          <span id="gd-store" class="hero-chip"></span>
+          <span id="gd-state" class="hero-pill"></span>
+          <span id="gd-protondb" class="hero-pill" hidden></span>
+        </div>
+        <h2 id="gd-title"></h2>
+        <p id="gd-dev" class="gd-dev"></p>
+        <p id="gd-note" class="hero-note" hidden></p>
+        <div id="gd-dl-bar" class="hero-dl-bar" hidden>
+          <div class="dl-track"><div id="gd-dl-fill" class="dl-fill"></div></div>
+          <span id="gd-dl-text" class="dl-text"></span>
+        </div>
+        <div class="hero-actions">
+          <button id="gd-play" type="button" class="btn-play">▶ Play</button>
+          <button id="gd-fav" type="button" class="btn-glass">☆ Favorite</button>
+          <button id="gd-options" type="button" class="btn-glass" data-i18n="btn_game_settings">Game settings</button>
+          <button id="gd-uninstall" type="button" class="btn-danger" hidden data-i18n="btn_uninstall">Uninstall</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="gd-stats">
+    <div class="gd-stat-card">
+      <span class="tele-label" data-i18n="gd_playtime">Playtime</span>
+      <strong id="gd-stat-playtime">—</strong>
+    </div>
+    <div class="gd-stat-card">
+      <span class="tele-label" data-i18n="gd_size">Install size</span>
+      <strong id="gd-stat-size">—</strong>
+    </div>
+    <div class="gd-stat-card">
+      <span class="tele-label" data-i18n="gd_store_label">Store</span>
+      <strong id="gd-stat-store">—</strong>
+    </div>
+    <div class="gd-stat-card">
+      <span class="tele-label" data-i18n="gd_path">Install folder</span>
+      <strong id="gd-stat-path">—</strong>
+    </div>
+  </div>
+
+  <div class="panel-card gd-about">
+    <h3 data-i18n="gd_about">About this game</h3>
+    <p id="gd-description" class="gd-desc"></p>
+  </div>
+</section>
+
 <!-- Main Big Screen workspace -->
 <main>
   <section id="hero" aria-label="Focused game" hidden>
@@ -724,6 +786,7 @@
       </div>
       <div class="hero-actions">
         <button id="hero-play" type="button" class="btn-play">▶ Play</button>
+        <button id="hero-details" type="button" class="btn-glass" data-i18n="btn_details">Details</button>
         <button id="hero-fav" type="button" class="btn-glass">★ Favorite</button>
         <button id="hero-settings" type="button" class="btn-glass">Game settings</button>
       </div>

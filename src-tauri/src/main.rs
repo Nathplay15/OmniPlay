@@ -1379,6 +1379,84 @@ fn import_local_artwork(id: String, path: String) -> Result<String, String> {
     Ok("Custom artwork imported!".into())
 }
 
+#[derive(Clone, Serialize)]
+struct ArtworkUpdatedEvent {
+    id: String,
+    cover: Option<String>,
+    banner: Option<String>,
+    hero: Option<String>,
+}
+
+/// Automatically fetches real HD covers, banners, and heroes in the
+/// background for games missing artwork, persisting to `artwork.json`
+/// and streaming `artwork-updated` events live to the UI.
+#[tauri::command]
+async fn auto_fetch_artwork(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    max_games: Option<usize>,
+) -> Result<String, String> {
+    let limit = max_games.unwrap_or(28).clamp(1, 100);
+    let sgdb = AppConfig::load().steamgriddb_api_key;
+    let existing_store = ArtworkStore::load();
+    let targets: Vec<(String, String)> = {
+        let guard = state.library.lock().map_err(|e| e.to_string())?;
+        guard
+            .games
+            .iter()
+            .filter(|g| {
+                let missing_art = g.cover.is_none() || g.hero.is_none() || g.banner.is_none();
+                missing_art && !existing_store.entries.contains_key(&g.id)
+            })
+            .take(limit)
+            .map(|g| (g.id.clone(), g.title.clone()))
+            .collect()
+    };
+
+    if targets.is_empty() {
+        return Ok("All games already have HD artwork.".into());
+    }
+
+    let app_clone = app.clone();
+    let fetched = tauri::async_runtime::spawn_blocking(move || {
+        let mut store = ArtworkStore::load();
+        let mut count = 0usize;
+        for (id, title) in targets {
+            if let Ok(cands) = artwork::search_artwork(&title, sgdb.as_deref()) {
+                if let Some(best) = cands.into_iter().next() {
+                    let art = GameArtwork {
+                        cover: best.cover.clone(),
+                        banner: best.banner.clone(),
+                        hero: best.hero.clone(),
+                    };
+                    if store.set(&id, art).is_ok() {
+                        count += 1;
+                        let _ = app_clone.emit(
+                            "artwork-updated",
+                            ArtworkUpdatedEvent {
+                                id,
+                                cover: best.cover,
+                                banner: best.banner,
+                                hero: best.hero,
+                            },
+                        );
+                    }
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(220));
+        }
+        count
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    if fetched == 0 {
+        Ok("No new HD covers found in this batch.".into())
+    } else {
+        Ok(format!("Fetched HD artwork for {fetched} game(s)."))
+    }
+}
+
 // ---- Gaming Mode & live telemetry ----------------------------------
 
 #[tauri::command]
@@ -1978,6 +2056,7 @@ fn main() {
             search_artwork,
             set_game_artwork,
             import_local_artwork,
+            auto_fetch_artwork,
             gaming_mode_status,
             gaming_mode_toggle,
             scan_emulators,
