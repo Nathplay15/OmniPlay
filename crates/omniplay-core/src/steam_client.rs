@@ -13,7 +13,9 @@
 
 use crate::backends::find_on_path;
 use crate::launch::{is_safe_uri, LaunchCommand};
-use crate::steam::{home_dir, SteamConnector};
+#[cfg(not(target_os = "windows"))]
+use crate::steam::home_dir;
+use crate::steam::SteamConnector;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
