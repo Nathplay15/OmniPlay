@@ -26,7 +26,7 @@ use omniplay_core::stores::StoreStatus;
 use omniplay_core::streaming;
 use omniplay_core::updates::{Channel, Decision};
 use omniplay_core::{
-    backend_install, geproton, launch, metadata, proton, scan_all_with_refresh, steam,
+    backend_install, geproton, launch, metadata, proton, runners, scan_all_with_refresh, steam,
     steam_client, stores, updates,
 };
 use serde::Serialize;
@@ -1502,6 +1502,39 @@ async fn uninstall_game(
 
 // ---- Launching, Proton, ProtonDB -----------------------------------
 
+/// Proton builds known to the launcher, plus Proton runners installed
+/// by Heroic/Lutris (keyed by their runner id).
+fn proton_builds_with_runners(
+    roots: &[PathBuf],
+    all_runners: &[runners::Runner],
+) -> Vec<proton::ProtonBuild> {
+    let mut builds = proton::detect_proton_builds(roots);
+    for runner in all_runners {
+        if runner.kind == runners::RunnerKind::Proton
+            && !builds.iter().any(|b| b.path == runner.path)
+        {
+            builds.push(proton::ProtonBuild {
+                name: runner.id.clone(),
+                path: runner.path.clone(),
+                source: proton::ProtonSource::Custom,
+            });
+        }
+    }
+    builds
+}
+
+/// Prefix directory used for a game (custom per-game prefix or the
+/// default OmniPlay prefix), mirroring the launch path.
+fn game_prefix(game: &Game, options: &GameOptions) -> PathBuf {
+    if !options.custom_prefix.trim().is_empty() {
+        PathBuf::from(options.custom_prefix.trim())
+    } else {
+        omniplay_core::config_dir()
+            .join("prefixes")
+            .join(game.id.replace(':', "-"))
+    }
+}
+
 #[tauri::command]
 fn proton_builds() -> Vec<proton::ProtonBuild> {
     let roots = steam::SteamConnector::detect_roots();
@@ -1523,6 +1556,133 @@ async fn install_ge_proton() -> Result<String, String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+// ---- Compatibility tool manager (Linux) ----------------------------
+
+#[tauri::command]
+fn runner_inventory() -> runners::RunnerInventory {
+    runners::inventory(&steam::SteamConnector::detect_roots())
+}
+
+#[tauri::command]
+async fn ge_proton_releases() -> Result<Vec<runners::GeRelease>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let roots = steam::SteamConnector::detect_roots();
+        let mut releases = runners::fetch_ge_releases(15).map_err(|e| e.to_string())?;
+        let installed = runners::detect_runners(&roots);
+        for release in &mut releases {
+            release.installed = installed.iter().any(|r| r.id == release.tag);
+        }
+        Ok(releases)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn install_ge_proton_release(app: tauri::AppHandle, tag: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !cfg!(target_os = "linux") {
+            return Err("GE-Proton is only available on Linux.".to_string());
+        }
+        if !runners::is_safe_release_name(&tag) {
+            return Err("Invalid GE-Proton release name.".to_string());
+        }
+        let roots = steam::SteamConnector::detect_roots();
+        let dest = runners::ge_install_dir(&roots);
+        let release = runners::fetch_ge_releases(100)
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .find(|r| r.tag == tag)
+            .ok_or_else(|| format!("GE-Proton release {tag} not found."))?;
+        runners::install_ge_release(&release, &dest, |progress| {
+            let _ = app.emit("ge-proton-progress", progress);
+        })
+        .map_err(|e| e.to_string())?;
+        Ok(format!("{} installed in {}.", release.tag, dest.display()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn remove_ge_proton(name: String) -> Result<String, String> {
+    let roots = steam::SteamConnector::detect_roots();
+    runners::remove_ge_proton(&name, &roots)?;
+    Ok(format!("{name} removed."))
+}
+
+fn shader_report_for(state: &AppState, id: &str) -> Result<runners::ShaderCacheReport, String> {
+    let game = find_game_in_state(state, id).ok_or_else(|| format!("Unknown game: {id}"))?;
+    let options = GameOptionsStore::load().get(id);
+    let roots = steam::SteamConnector::detect_roots();
+    let appid = if game.store == Store::Steam {
+        game.store_id.clone()
+    } else {
+        None
+    };
+    Ok(runners::game_shader_caches(
+        &game_prefix(&game, &options),
+        game.install_dir.as_deref(),
+        appid.as_deref(),
+        &roots,
+    ))
+}
+
+#[tauri::command]
+fn game_shader_cache(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<runners::ShaderCacheReport, String> {
+    shader_report_for(&state, &id)
+}
+
+#[tauri::command]
+fn clear_game_shader_cache(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<runners::ShaderCacheReport, String> {
+    let game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
+    let options = GameOptionsStore::load().get(&id);
+    let roots = steam::SteamConnector::detect_roots();
+    let report = shader_report_for(&state, &id)?;
+    let mut allowed = vec![game_prefix(&game, &options)];
+    allowed.extend(game.install_dir.clone());
+    for root in &roots {
+        allowed.extend(steam::SteamConnector::library_folders(root));
+    }
+    let paths: Vec<PathBuf> = report.entries.iter().map(|e| e.path.clone()).collect();
+    runners::clear_caches(&paths, &allowed)?;
+    shader_report_for(&state, &id)
+}
+
+#[tauri::command]
+fn shared_shader_caches() -> runners::ShaderCacheReport {
+    let entries = steam::home_dir()
+        .map(|home| runners::shared_shader_caches(&home))
+        .unwrap_or_default();
+    let total_bytes = entries.iter().map(|e| e.bytes).sum();
+    runners::ShaderCacheReport {
+        supported: cfg!(target_os = "linux"),
+        entries,
+        total_bytes,
+    }
+}
+
+#[tauri::command]
+fn clear_shared_shader_caches() -> Result<runners::ShaderCacheReport, String> {
+    let Some(home) = steam::home_dir() else {
+        return Err("Home directory not found.".into());
+    };
+    let entries = runners::shared_shader_caches(&home);
+    let paths: Vec<PathBuf> = entries.iter().map(|e| e.path.clone()).collect();
+    let cache = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| home.join(".cache"));
+    runners::clear_caches(&paths, &[cache, home.join(".nv")])?;
+    Ok(shared_shader_caches())
 }
 
 #[tauri::command]
@@ -1663,12 +1823,33 @@ async fn launch_game(
     let cfg = AppConfig::load();
     let options = GameOptionsStore::load().get(&id);
     let roots = steam::SteamConnector::detect_roots();
-    let builds = proton::detect_proton_builds(&roots);
-    let wanted_proton = options
-        .proton
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .or(cfg.default_proton.as_deref());
+    let all_runners = runners::detect_runners(&roots);
+    let builds = proton_builds_with_runners(&roots, &all_runners);
+    let chosen_runner = runners::effective_runner(
+        &all_runners,
+        options.proton.as_deref(),
+        cfg.default_proton.as_deref(),
+    );
+    let wine_runner: Option<PathBuf> = chosen_runner
+        .filter(|r| r.kind == runners::RunnerKind::Wine)
+        .map(|r| r.path.clone());
+    let chosen_proton: Option<String> = chosen_runner
+        .filter(|r| r.kind == runners::RunnerKind::Proton)
+        .map(|r| r.id.clone());
+    let wanted_owned = chosen_proton.or_else(|| {
+        // Keep the previous behaviour when the stored name is not a
+        // detected runner (e.g. removed build): fall back to automatic.
+        options
+            .proton
+            .clone()
+            .filter(|s| !s.is_empty() && !s.starts_with(runners::WINE_ID_PREFIX))
+            .or_else(|| {
+                cfg.default_proton
+                    .clone()
+                    .filter(|s| !s.starts_with(runners::WINE_ID_PREFIX))
+            })
+    });
+    let wanted_proton = wanted_owned.as_deref();
     let compat_dir = if !options.custom_prefix.trim().is_empty() {
         PathBuf::from(options.custom_prefix.trim())
     } else {
@@ -1718,14 +1899,26 @@ async fn launch_game(
 
     if let Some(connector) = BackendConnector::for_store(game.store) {
         if connector.tool_path().is_some() {
-            let compat = build_linux_compat(
+            let mut compat = build_linux_compat(
                 game.store,
                 wanted_proton,
                 compat_dir.clone(),
                 &roots,
                 &builds,
             );
-            if matches!(compat, Compat::Wine { .. }) && backends::find_on_path("wine").is_none() {
+            if cfg!(target_os = "linux") && wine_runner.is_some() {
+                compat = Compat::Wine {
+                    prefix: compat_dir.clone(),
+                };
+            }
+            let wine_program = wine_runner
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "wine".to_string());
+            if matches!(compat, Compat::Wine { .. })
+                && wine_runner.is_none()
+                && backends::find_on_path("wine").is_none()
+            {
                 return Err(
                     "No Proton or Wine installation found on this Linux machine. Install GE-Proton in Settings → Proton first."
                         .into(),
@@ -1750,7 +1943,7 @@ async fn launch_game(
                     let (compat_wrapper, compat_env) = compat.wrapper_and_env(&game.id);
                     let mut prefix_cmd: Vec<String> = options.wrappers();
                     if let Compat::Wine { prefix } = &compat {
-                        prefix_cmd.push("wine".into());
+                        prefix_cmd.push(wine_program.clone());
                         let _ = prefix;
                     } else {
                         prefix_cmd.extend(compat_wrapper);
@@ -1803,7 +1996,14 @@ async fn launch_game(
                 }
             }
 
-            if let Some(bcmd) = connector.launch_command(&game, &compat, &options) {
+            if let Some(mut bcmd) = connector.launch_command(&game, &compat, &options) {
+                if wine_runner.is_some() {
+                    if let Some(i) = bcmd.args.iter().position(|a| a == "--wine") {
+                        if let Some(arg) = bcmd.args.get_mut(i + 1) {
+                            *arg = wine_program.clone();
+                        }
+                    }
+                }
                 let mut auto_gm = false;
                 if cfg.gaming_mode.auto_on_launch {
                     if let Ok(mut gm) = state.gaming_mode.lock() {
@@ -1826,7 +2026,34 @@ async fn launch_game(
         }
     }
 
-    // Apply per-game Proton override for Proton/umu games.
+    // Apply the chosen runner for Proton/umu/Wine games.
+    if wine_runner.is_some()
+        && matches!(
+            game.launch,
+            LaunchKind::Proton { .. } | LaunchKind::Umu { .. } | LaunchKind::Wine { .. }
+        )
+    {
+        game.launch = LaunchKind::Wine {
+            prefix: Some(compat_dir.clone()),
+        };
+    } else if let Some(p) = wanted_owned
+        .as_deref()
+        .filter(|_| chosen_runner.is_some_and(|r| r.kind == runners::RunnerKind::Proton))
+    {
+        match &mut game.launch {
+            LaunchKind::Proton { proton } | LaunchKind::Umu { proton } => {
+                *proton = Some(p.to_string());
+            }
+            LaunchKind::Wine { .. } if cfg!(target_os = "linux") => {
+                // Proton uses the per-game prefix directory through
+                // STEAM_COMPAT_DATA_PATH, passed below.
+                game.launch = LaunchKind::Proton {
+                    proton: Some(p.to_string()),
+                };
+            }
+            _ => {}
+        }
+    }
     if let Some(p) = wanted_proton {
         match &mut game.launch {
             LaunchKind::Proton { proton } | LaunchKind::Umu { proton } => {
@@ -1836,14 +2063,23 @@ async fn launch_game(
         }
     }
 
-    let mut command =
-        launch::build_command(&game, &builds, proton::umu_available(), Some(compat_dir))
-            .ok_or_else(|| {
-                format!(
-                    "OmniPlay does not know how to launch {} on this platform yet.",
-                    game.title
-                )
-            })?;
+    let mut command = launch::build_command(
+        &game,
+        &builds,
+        proton::umu_available(),
+        Some(compat_dir.clone()),
+    )
+    .ok_or_else(|| {
+        format!(
+            "OmniPlay does not know how to launch {} on this platform yet.",
+            game.title
+        )
+    })?;
+    if let Some(wine) = &wine_runner {
+        if command.program == "wine" {
+            command.program = wine.display().to_string();
+        }
+    }
 
     let is_uri = matches!(game.launch, LaunchKind::StoreUri { .. });
     if !is_uri {
@@ -3141,6 +3377,14 @@ fn main() {
             remove_manual_game,
             proton_builds,
             install_ge_proton,
+            runner_inventory,
+            ge_proton_releases,
+            install_ge_proton_release,
+            remove_ge_proton,
+            game_shader_cache,
+            clear_game_shader_cache,
+            shared_shader_caches,
+            clear_shared_shader_caches,
             fetch_protondb,
             launch_game,
             pick_executable,

@@ -881,6 +881,7 @@ const ADVANCED_FEATURES = [
     ["Per-game settings & upscaling", "upscale", "working", "GameMode, MangoHud, gamescope FSR, OptiScaler with anti-cheat warning.", "game-settings"],
     ["Proton builds", "proton", "working", "Steam and custom builds detected, GE-Proton preferred, umu-launcher when present.", "settings"],
     ["GE-Proton download", "geproton", "working", "One-click download & install of latest GE-Proton in Settings → Proton.", "settings"],
+    ["Compatibility tool manager", "runners", "working", "Linux: detect Proton/Wine builds (Steam, GE-Proton, Heroic, Lutris, system Wine), install or remove GE-Proton releases with checksum verification, global and per-game runner choice, shader cache sizes and cleanup.", "settings"],
     ["Proton health / rollback", "proton_health", "logic", "Repeated crashes on a new Proton build trigger rollback to the working one."],
     ["Anti-cheat status", "anticheat", "logic", "Linux anti-cheat compatibility shown before launch; never circumvention."],
     ["Community fixes", "fixes", "logic", "Reversible FPS unlocks, ultrawide and Proton tweaks."],
@@ -972,6 +973,7 @@ let storeStatuses = [];
 let scanErrors = [];
 let rustConfig = null;
 let detectedProtons = [];
+let runnerInventory = null;
 const activeDownloads = new Map(); // id -> { id, title, store, status, percent, eta, speed, message }
 const protonDbCache = new Map(); // appid -> { tier, total_reports }
 
@@ -1960,7 +1962,7 @@ async function openGameSettings() {
   // Populate Proton dropdown
   const pSel = document.getElementById("settings-proton");
   pSel.innerHTML = `<option value="">Default (GE-Proton preferred)</option>` +
-    detectedProtons.map((b) => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)}</option>`).join("");
+    runnerOptionsHtml(detectedProtons.map((b) => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)}</option>`).join(""));
 
   // Load persisted Rust options + local upscale preferences
   let rustOpts = {
@@ -1988,6 +1990,7 @@ async function openGameSettings() {
   document.getElementById("settings-upscaler").value = rustOpts.upscaler || local.upscaler || "none";
   document.getElementById("settings-quality").value = String(rustOpts.upscale_quality ?? local.quality ?? 2);
   document.getElementById("settings-render").value = rustOpts.render_resolution || local.render || "";
+  refreshGameShaderCache(item.id);
   document.getElementById("settings-output").value = rustOpts.gamescope_resolution || local.output || "";
   document.getElementById("settings-optiscaler-ack").checked = !!local.optiscalerAck;
   updateOptiscalerWarning();
@@ -2265,10 +2268,11 @@ async function refreshSettingsDynamic() {
       const sel = document.getElementById("set-proton-default");
       sel.innerHTML =
         `<option value="">Automatic (GE-Proton preferred)</option>` +
-        detectedProtons
+        runnerOptionsHtml(detectedProtons
           .map((b) => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)}</option>`)
-          .join("");
+          .join(""));
       sel.value = settings.protonDefault || "";
+      refreshRunnerManager();
       document.getElementById("set-proton-status").textContent = detectedProtons.length
         ? `${detectedProtons.length} Proton build${detectedProtons.length === 1 ? "" : "s"} detected.`
         : "No Proton builds detected yet. Click Install latest GE-Proton below.";
@@ -3052,7 +3056,7 @@ document.querySelectorAll("#settings-nav button").forEach((btn) => {
   btn.addEventListener("click", () => {
     const cat = btn.dataset.cat;
     document.querySelectorAll("#settings-nav button").forEach((b) => b.classList.toggle("active", b === btn));
-    document.querySelectorAll(".settings-page").forEach((p) => { p.hidden = p.dataset.page !== cat; });
+    document.querySelectorAll(".settings-page").forEach((p) => { p.hidden = p.dataset.page !== cat || p.dataset.unsupported === "1"; });
   });
 });
 
@@ -4636,3 +4640,173 @@ refreshAutostart();
 loadLibrary(false);
 if (updateAuto.checked) checkForUpdates(false);
 requestAnimationFrame(pollGamepad);
+
+// ---- Compatibility tool manager (Linux) -----------------------------
+
+
+function runnerOptionsHtml(fallback) {
+  if (!runnerInventory || !runnerInventory.supported || !runnerInventory.runners.length) return fallback;
+  return runnerInventory.runners
+    .map((r) => '<option value="' + escapeHtml(r.id) + '">' + escapeHtml(r.name) + "</option>")
+    .join("");
+}
+
+function setLinuxOnlyVisible(visible) {
+  document.querySelectorAll("[data-linux-only]").forEach((el) => {
+    if (!el.classList.contains("settings-page")) el.hidden = !visible;
+    else if (!visible) el.hidden = true;
+    el.dataset.unsupported = visible ? "" : "1";
+  });
+  const tab = document.querySelector('#settings-nav button[data-cat="proton"]');
+  if (tab) tab.hidden = !visible;
+}
+
+async function refreshRunnerManager() {
+  if (!invoke) {
+    setLinuxOnlyVisible(false);
+    return;
+  }
+  try {
+    runnerInventory = await invoke("runner_inventory");
+  } catch {
+    runnerInventory = null;
+  }
+  const supported = !!(runnerInventory && runnerInventory.supported);
+  setLinuxOnlyVisible(supported);
+  if (!supported) return;
+  const list = document.getElementById("runner-list");
+  const status = document.getElementById("runner-inventory-status");
+  const runners = runnerInventory.runners || [];
+  const labels = { steam: "Steam", custom: "Custom", heroic: "Heroic", lutris: "Lutris", system: "System" };
+  status.textContent = runners.length + " compatibility tool" + (runners.length === 1 ? "" : "s") +
+    " detected. umu-launcher: " + (runnerInventory.umu_available ? "available" : "not found") +
+    ". GE-Proton installs to " + runnerInventory.install_dir + ".";
+  list.innerHTML = runners.length
+    ? runners.map((r) => "<li><span>" + escapeHtml(r.name) + ' <span class="runner-meta">' +
+        escapeHtml(labels[r.source] || r.source) + " · " + escapeHtml(r.kind) + "</span></span>" +
+        (r.removable ? '<button type="button" class="btn-danger" data-remove-runner="' + escapeHtml(r.id) + '">Remove</button>' : "") +
+        "</li>").join("")
+    : "<li><span>No Proton or Wine builds detected.</span></li>";
+  const sel = document.getElementById("set-proton-default");
+  if (sel) {
+    sel.innerHTML = '<option value="">Automatic (GE-Proton preferred)</option>' + runnerOptionsHtml("");
+    sel.value = settings.protonDefault || "";
+  }
+  refreshSharedShaderCaches();
+}
+
+async function refreshSharedShaderCaches() {
+  const el = document.getElementById("runner-shared-cache");
+  if (!invoke || !el) return;
+  try {
+    const report = await invoke("shared_shader_caches");
+    el.textContent = report.entries.length
+      ? report.entries.map((e) => e.label + ": " + formatBytes(e.bytes)).join(" · ")
+      : "No shared shader caches found.";
+  } catch (e) {
+    el.textContent = String(e);
+  }
+}
+
+async function refreshGameShaderCache(id) {
+  const row = document.getElementById("settings-shader-row");
+  const el = document.getElementById("settings-shader-status");
+  if (!row || !el) return;
+  if (!invoke || !runnerInventory || !runnerInventory.supported) {
+    row.hidden = true;
+    return;
+  }
+  row.hidden = false;
+  el.textContent = "Checking shader caches…";
+  try {
+    const report = await invoke("game_shader_cache", { id });
+    el.textContent = report.entries.length
+      ? formatBytes(report.total_bytes) + " total · " + report.entries.map((e) => e.label + ": " + formatBytes(e.bytes)).join(" · ")
+      : "No shader cache for this game yet.";
+  } catch (e) {
+    el.textContent = String(e);
+  }
+}
+
+async function reloadReleaseList() {
+  const status = document.getElementById("runner-release-status");
+  const list = document.getElementById("runner-releases");
+  if (!invoke || !list) return;
+  status.textContent = "Loading releases…";
+  try {
+    const releases = await invoke("ge_proton_releases");
+    list.innerHTML = releases.map((r) => "<li><span>" + escapeHtml(r.tag) + ' <span class="runner-meta">' +
+      (r.size ? formatBytes(r.size) : "") + (r.checksum_url ? "" : " · no checksum") + "</span></span>" +
+      (r.installed
+        ? '<button type="button" class="btn-danger" data-remove-runner="' + escapeHtml(r.tag) + '">Remove</button>'
+        : '<button type="button" class="btn-primary" data-install-runner="' + escapeHtml(r.tag) + '"' + (r.checksum_url ? "" : " disabled") + ">Install</button>") +
+      "</li>").join("");
+    status.textContent = releases.length + " release" + (releases.length === 1 ? "" : "s") + " found.";
+  } catch (e) {
+    status.textContent = String(e);
+  }
+}
+
+async function handleRunnerClick(e) {
+  const remove = e.target.closest("[data-remove-runner]");
+  const install = e.target.closest("[data-install-runner]");
+  if (!invoke || (!remove && !install)) return;
+  const button = remove || install;
+  button.disabled = true;
+  try {
+    if (remove) {
+      toast(await invoke("remove_ge_proton", { name: remove.dataset.removeRunner }));
+    } else {
+      toast(await invoke("install_ge_proton_release", { tag: install.dataset.installRunner }));
+    }
+    if (document.getElementById("runner-releases").children.length) await reloadReleaseList();
+    await refreshRunnerManager();
+    await refreshSettingsDynamic();
+  } catch (err) {
+    toast(String(err));
+    button.disabled = false;
+  }
+}
+
+document.getElementById("runner-list")?.addEventListener("click", handleRunnerClick);
+document.getElementById("runner-releases")?.addEventListener("click", handleRunnerClick);
+document.getElementById("runner-refresh-releases")?.addEventListener("click", reloadReleaseList);
+
+document.getElementById("runner-clear-shared")?.addEventListener("click", async () => {
+  if (!invoke) return;
+  try {
+    await invoke("clear_shared_shader_caches");
+    toast("Shared shader caches cleared.");
+    refreshSharedShaderCaches();
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("settings-shader-clear")?.addEventListener("click", async () => {
+  if (!invoke || !currentSettingsGame) return;
+  try {
+    await invoke("clear_game_shader_cache", { id: currentSettingsGame.id });
+    toast("Shader cache cleared.");
+    refreshGameShaderCache(currentSettingsGame.id);
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+if (listen) {
+  listen("ge-proton-progress", (event) => {
+    const p = event.payload || {};
+    const bar = document.getElementById("runner-progress");
+    const status = document.getElementById("runner-release-status");
+    if (!bar || !status) return;
+    bar.hidden = p.stage === "done";
+    const pct = p.total ? Math.round((p.downloaded / p.total) * 100) : 0;
+    bar.value = p.stage === "downloading" ? pct : 100;
+    status.textContent = p.stage === "downloading"
+      ? p.tag + ": downloading " + pct + "% (" + formatBytes(p.downloaded) + (p.total ? " / " + formatBytes(p.total) : "") + ")"
+      : p.tag + ": " + p.stage + "…";
+  });
+}
+
+refreshRunnerManager();

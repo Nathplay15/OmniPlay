@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Compatibility tool manager (Linux)**:
+  - Added `omniplay_core::runners`: detects Proton and Wine builds from Steam, `compatibilitytools.d` (GE-Proton and other custom tools), Heroic and Lutris (native and Flatpak) and system Wine, and reports umu-launcher availability.
+  - Lists GE-Proton releases from the GitHub releases API and installs any of them with SHA-512 verification (`.sha512sum`), live download/verify/extract progress, staged extraction, and safe removal limited to GE-Proton directories inside `compatibilitytools.d`.
+  - Global default runner (Settings → Proton) and per-game override (Game settings → Proton build) now accept Wine builds as well as Proton builds, including Heroic/Lutris Proton builds, and are applied at launch for Epic, GOG, Amazon, itch.io and manual games.
+  - Per-game shader cache report (Proton `shadercache`, DXVK and VKD3D cache files, Steam `shadercache/<appid>`) with a **Clear shader cache** action in Game settings, plus shared Mesa/NVIDIA cache sizes and cleanup in Settings → Proton. Deletion only touches known cache paths and never follows symlinks.
+  - The manager and shader cache controls are hidden on Windows and macOS.
+
 Security hardening, wired per-game performance & upscaling profiles, live running-game App Switcher, and universal controller navigation:
 
 - **Security & reliability hardening**:

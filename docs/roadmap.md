@@ -41,6 +41,7 @@ or platform wiring remains.
 - [x] itch.io local scan + owned library via API key
 - [x] Steam owned-games import via Web API key (auto `SteamID64`)
 - [x] GE-Proton one-click installer & ProtonDB ratings
+- [x] **Compatibility tool manager (Linux)**: detect Proton/Wine runners (Steam, GE-Proton, Heroic, Lutris, system Wine, umu-launcher), install/remove GE-Proton releases with checksum verification and progress, global and per-game runner choice applied at launch, per-game and shared shader cache sizes with cleanup
 - [x] Signed OTA self-updates (`tauri-plugin-updater`, stable / prerelease channels, automated changelog release notes)
 - [x] Xbox PC App + Xbox Full Screen Experience UI (`Big Picture` + `Desktop` bottom dock switcher, `LB`/`RB` bumper navigation, fixed sidebar with Most Recent list)
 - [x] Full Xbox-style Game Detail sheet (HD hero backdrop, `2:3` poster, playtime/size/store/path stats, description, ProtonDB, Uninstall)

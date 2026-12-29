@@ -367,6 +367,29 @@
           <span id="set-ge-status" class="setting-hint">Downloads the latest official GE-Proton into Steam's compatibilitytools.d.</span>
         </div>
       </div>
+      <div class="settings-page runner-manager" data-page="proton" data-linux-only hidden>
+        <div class="setting-row">
+          <label>Compatibility tools (Proton &amp; Wine)</label>
+          <p class="setting-hint" id="runner-inventory-status">Detecting Steam, GE-Proton, Heroic, Lutris and system Wine builds…</p>
+          <ul id="runner-list" class="runner-list" aria-label="Installed compatibility tools"></ul>
+        </div>
+        <div class="setting-row">
+          <label>GE-Proton releases</label>
+          <div class="inline-actions">
+            <button id="runner-refresh-releases" type="button" class="btn-ghost">Check GE-Proton releases</button>
+            <span id="runner-release-status" class="setting-hint" role="status"></span>
+          </div>
+          <progress id="runner-progress" max="100" value="0" hidden></progress>
+          <ul id="runner-releases" class="runner-list" aria-label="GE-Proton releases"></ul>
+        </div>
+        <div class="setting-row">
+          <label>Shared shader caches (Mesa, NVIDIA)</label>
+          <p class="setting-hint" id="runner-shared-cache">Per-game caches are listed in each game's settings.</p>
+          <div class="inline-actions">
+            <button id="runner-clear-shared" type="button" class="btn-danger">Clear shared shader caches</button>
+          </div>
+        </div>
+      </div>
       <div class="settings-page" data-page="updates" hidden>
         <div class="setting-row"><label for="set-update-channel">Update channel</label>
           <select id="set-update-channel"><option value="stable">Stable</option><option value="prerelease">Prerelease</option></select></div>
@@ -775,6 +798,13 @@
       <div class="setting-row">
         <label for="settings-prefix">Wine/Proton prefix</label>
         <input id="settings-prefix" type="text" placeholder="Default prefix">
+      </div>
+      <div class="setting-row" id="settings-shader-row" data-linux-only hidden>
+        <label>Shader cache (Linux)</label>
+        <p class="setting-hint" id="settings-shader-status">Checking shader caches…</p>
+        <div class="inline-actions">
+          <button id="settings-shader-clear" type="button" class="btn-danger">Clear shader cache</button>
+        </div>
       </div>
       <div class="inline-two">
         <div class="setting-row">

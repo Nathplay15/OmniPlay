@@ -2475,3 +2475,9 @@ html[dir="rtl"] .drawer { right: auto; left: 0; border-left: 0; border-right: 1p
   padding: 14px 18px;
   flex-shrink: 0;
 }
+
+/* Compatibility tool manager (Linux) */
+.runner-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.runner-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
+.runner-list .runner-meta { opacity: 0.75; font-size: 0.85em; }
+#runner-progress { width: 100%; margin-top: 8px; }
