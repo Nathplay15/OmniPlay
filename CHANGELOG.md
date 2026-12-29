@@ -68,6 +68,8 @@ OmniPlay 0.11.0 brings a handheld-focused Big Picture mode for devices such as t
 
 - **Accurate store logos**: Replaced approximate store icons with the official brand marks from Simple Icons, including Epic Games, GOG, Amazon, Xbox, Ubisoft Connect and Battle.net. Added neutral fallbacks for other sources and improved badge contrast and accessibility. Consistent logos now appear on game cards, store filters, store accounts, game details and multi-store badges.
 
+- **Windows release builds**: load the Windows power mode functions at runtime, fixing the linker error that prevented Windows packages from building, and keep the app launchable on Windows versions without these functions.
+
 - **macOS build checks**: fixed Clippy warnings that occurred only on macOS in Steam session handling.
 
 ## 0.10.0

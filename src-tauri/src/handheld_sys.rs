@@ -71,10 +71,76 @@ mod platform {
         fn GetSystemPowerStatus(lpSystemPowerStatus: *mut SystemPowerStatus) -> i32;
     }
 
-    #[link(name = "powrprof")]
+    // These power mode functions are exported by powrprof.dll at runtime,
+    // but the Windows SDK import library does not provide them for linking.
+    type PowerProc = unsafe extern "system" fn() -> isize;
+
+    #[link(name = "kernel32")]
     extern "system" {
-        fn PowerSetActiveOverlayScheme(OverlaySchemeGuid: *const Guid) -> u32;
-        fn PowerGetEffectiveOverlayScheme(EffectiveOverlayGuid: *mut Guid) -> u32;
+        fn LoadLibraryExW(
+            lpLibFileName: *const u16,
+            hFile: *mut std::ffi::c_void,
+            dwFlags: u32,
+        ) -> *mut std::ffi::c_void;
+        fn GetProcAddress(
+            hModule: *mut std::ffi::c_void,
+            lpProcName: *const std::ffi::c_char,
+        ) -> Option<PowerProc>;
+    }
+
+    const ERROR_PROC_NOT_FOUND: u32 = 127;
+
+    fn power_overlay_proc(name: &std::ffi::CStr) -> Option<PowerProc> {
+        const LOAD_LIBRARY_SEARCH_SYSTEM32: u32 = 0x0000_0800;
+        static MODULE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        // Keep the system library loaded for the lifetime of the process.
+        let module = *MODULE.get_or_init(|| {
+            let dll: Vec<u16> = "powrprof.dll"
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            unsafe {
+                LoadLibraryExW(
+                    dll.as_ptr(),
+                    std::ptr::null_mut(),
+                    LOAD_LIBRARY_SEARCH_SYSTEM32,
+                ) as usize
+            }
+        });
+        if module == 0 {
+            return None;
+        }
+        unsafe { GetProcAddress(module as *mut std::ffi::c_void, name.as_ptr()) }
+    }
+
+    #[allow(non_snake_case)]
+    unsafe fn PowerSetActiveOverlayScheme(overlay: *const Guid) -> u32 {
+        match power_overlay_proc(c"PowerSetActiveOverlayScheme") {
+            Some(proc) => {
+                let f = unsafe {
+                    std::mem::transmute::<PowerProc, unsafe extern "system" fn(*const Guid) -> u32>(
+                        proc,
+                    )
+                };
+                unsafe { f(overlay) }
+            }
+            None => ERROR_PROC_NOT_FOUND,
+        }
+    }
+
+    #[allow(non_snake_case)]
+    unsafe fn PowerGetEffectiveOverlayScheme(effective: *mut Guid) -> u32 {
+        match power_overlay_proc(c"PowerGetEffectiveOverlayScheme") {
+            Some(proc) => {
+                let f = unsafe {
+                    std::mem::transmute::<PowerProc, unsafe extern "system" fn(*mut Guid) -> u32>(
+                        proc,
+                    )
+                };
+                unsafe { f(effective) }
+            }
+            None => ERROR_PROC_NOT_FOUND,
+        }
     }
 
     fn guid_for_mode(mode: PowerMode) -> Guid {
@@ -215,7 +281,8 @@ mod platform {
             power_mode: read_power_mode(),
             brightness_supported: brightness_percent.is_some(),
             volume_supported: true,
-            power_mode_supported: true,
+            power_mode_supported: power_overlay_proc(c"PowerSetActiveOverlayScheme").is_some()
+                && power_overlay_proc(c"PowerGetEffectiveOverlayScheme").is_some(),
         }
     }
 
