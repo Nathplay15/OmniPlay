@@ -2,21 +2,13 @@
 
 ## [Unreleased]
 
+## 0.11.0 - 2026-12-29
+
+OmniPlay 0.11.0 brings a handheld-focused Big Picture mode for devices such as the ROG Ally X, a unified ROM library with emulation, a Proton and Wine manager for Linux, multiple user profiles with parental controls, and playtime statistics. It also makes game launches easier to troubleshoot and fixes Epic Games launches that stop right after starting.
+
 ### Added
+
 - **Handheld Big Picture UX (ROG Ally X & Windows/Linux handhelds)**: hardware auto-detection, `--big-picture` boot & fast cold start, Modern Standby sleep/resume recovery, in-game Quick Menu (volume, brightness, driver-free power modes, Resume/Close game, screenshot), sticky top bar with battery & Wi-Fi, built-in controller On-Screen Keyboard, touch/swipe support, navigation haptics, and 120 Hz compositor-only animations.
-
-## Unreleased
-
-- **Clearer help when a Windows game fails with system Wine on Linux**: The error notification explains that system Wine usually lacks DXVK and VKD3D-Proton and offers a button that opens Settings → Proton to install GE-Proton. Epic, GOG and Amazon games without a chosen runner automatically use an installed GE-Proton or Proton build (through umu-run when available), including GE-Proton installed while Steam was absent and GE-Proton from Heroic or Lutris.
-- **Fixed GE-Proton downloads for architecture-specific releases**: OmniPlay now downloads the GE-Proton archive and the matching checksum for the computer's CPU.
-
-- **Fixed Epic Games launches that exit right after starting (for example Hob, "exited with code 53")**:
-  - On Windows, when the Epic Games Launcher is installed, Epic games are now started through the `com.epicgames.launcher://apps/<AppName>?action=launch&silent=true` URI (opened with `explorer.exe`, so the query string never goes through `cmd.exe`). The launcher authenticates the game itself. Legendary's direct launch, which passes the Epic exchange-code arguments, remains the fallback and is still used on Linux and macOS.
-  - Legendary paths are normalized (Windows separators on Linux) and resolved case-insensitively, so a manifest whose casing differs from the extracted files no longer points Wine at a file it cannot open. Wine reports that failure as exit code 53 (`STATUS_DLL_NOT_FOUND`).
-  - The launch watcher now also reads stdout, follows the game process (by executable name or install directory) instead of a launcher or URI shim that exits right away, and does not report a failure when the shim exits after handing off to the game.
-  - Exit code 53 is explained in the error message, and each Epic launch writes diagnostics (launch method, command line with Epic credentials redacted, exit code and its meaning, output) to `logs/launch/<game>.log` in the OmniPlay config folder, and records the launch method, whether the game process was observed and the exit code meaning in the built-in launch log viewer.
-  - The "Arc Games" text under Hob is the developer/publisher from Epic's metadata, not a store: the Epic badge on the card is correct.
-- **Microsoft Store platform availability**: On Linux and macOS, Microsoft Store and PC Game Pass library scanning is skipped, and native installation and launching of these games are blocked in both the interface and the backend. Such games appear greyed out with a Windows-only badge, offer **Play in the cloud** when Xbox Cloud Gaming supports the title, and can be hidden with **Only playable**. Settings and Stores & accounts explain the limitation. Windows behaviour is unchanged. EA app, Ubisoft Connect, Battle.net and Rockstar Windows launchers now use Wine or Proton outside Windows and are never started directly there.
 
 - **ROM library & emulation**:
   - Added an `emulation` store backend (`omniplay-core::rom_library`): ROM folders added in Console Hub are scanned recursively by extension and folder name into NES, SNES, Nintendo 64, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Mega Drive / Genesis, PlayStation, PlayStation 2, PSP, GameCube, Wii, Switch and arcade. Cue sheets hide their `.bin` tracks, `.m3u` playlists group multi-disc sets, and BIOS folders are skipped.
@@ -28,32 +20,55 @@
   - Reports missing PlayStation / PlayStation 2 BIOS files. OmniPlay never bundles or downloads ROMs or BIOS files.
   - ROM launches and the Console Hub ROM list respect parental controls, and Console Hub keeps launching previously supported systems such as Nintendo 3DS, Wii U and Dreamcast.
 
-- **Accurate store logos**: Replaced approximate store icons with the official brand marks from Simple Icons, including Epic Games, GOG, Amazon, Xbox, Ubisoft Connect and Battle.net. Added neutral fallbacks for other sources and improved badge contrast and accessibility. Consistent logos now appear on game cards, store filters, store accounts, game details and multi-store badges.
-- **Built-in launch log viewer**:
-  - Captured stdout and stderr of every watched game launch (Wine, Proton, umu, Legendary, Heroic and native executables) into a per-game log under the OmniPlay data folder (`launch-logs/`), capped at 1 MB per session (most recent output kept) and keeping the last 5 sessions per game.
-  - Added a controller-navigable **Launch log** viewer (monospace, scrollable, error lines highlighted, session browsing, copy to clipboard, refresh and clear) opened from the new **Launch log** button on the Game Detail page or from the **View log** action on launch-failure toasts.
-  - Redacted authentication codes, tokens and passwords from recorded commands and output, and made log files readable only by their owner on Unix.
-  - Added path-safe `list_launch_logs`, `read_launch_log` and `clear_launch_logs` Tauri commands (sanitized game folders, validated session ids, symlinks outside the logs folder rejected).
-
-- **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
 - **Compatibility tool manager (Linux)**:
   - Added `omniplay_core::runners`: detects Proton and Wine builds from Steam, `compatibilitytools.d` (GE-Proton and other custom tools), Heroic and Lutris (native and Flatpak) and system Wine, and reports umu-launcher availability.
   - Lists GE-Proton releases from the GitHub releases API and installs any of them with SHA-512 verification (`.sha512sum`), live download/verify/extract progress, staged extraction, and safe removal limited to GE-Proton directories inside `compatibilitytools.d`.
   - Global default runner (Settings → Proton) and per-game override (Game settings → Proton build) now accept Wine builds as well as Proton builds, including Heroic/Lutris Proton builds, and are applied at launch for Epic, GOG, Amazon, itch.io and manual games.
   - Per-game shader cache report (Proton `shadercache`, DXVK and VKD3D cache files, Steam `shadercache/<appid>`) with a **Clear shader cache** action in Game settings, plus shared Mesa/NVIDIA cache sizes and cleanup in Settings → Proton. Deletion only touches known cache paths and never follows symlinks.
   - The manager and shader cache controls are hidden on Windows and macOS.
+
+- **Built-in launch log viewer**:
+  - Captured stdout and stderr of every watched game launch (Wine, Proton, umu, Legendary, Heroic and native executables) into a per-game log under the OmniPlay data folder (`launch-logs/`), capped at 1 MB per session (most recent output kept) and keeping the last 5 sessions per game.
+  - Added a controller-navigable **Launch log** viewer (monospace, scrollable, error lines highlighted, session browsing, copy to clipboard, refresh and clear) opened from the new **Launch log** button on the Game Detail page or from the **View log** action on launch-failure toasts.
+  - Redacted authentication codes, tokens and passwords from recorded commands and output, and made log files readable only by their owner on Unix.
+  - Added path-safe `list_launch_logs`, `read_launch_log` and `clear_launch_logs` Tauri commands (sanitized game folders, validated session ids, symlinks outside the logs folder rejected).
+
 - **Multiple user profiles & parental controls**:
   - Added `omniplay_core::users`: local profiles with name, avatar and color, per-profile favorites, recent games, hidden games and UI preferences, stored in `profiles.json` (atomic writes, `0600` on Unix). Existing installs get a single default admin profile and behave exactly as before; older profile layouts are migrated on load.
   - Added a controller- and keyboard-navigable profile picker at startup (only when more than one profile exists) and a profile switcher in the guide sidebar.
   - Added parental controls for child profiles: allowed-games list or age-rating limit (admin-assigned ratings; unknown ratings fail closed), hidden games, daily play-time limit with a warning before the end, allowed play-hour windows, and blocks on store pages, purchase links and settings. Restrictions are enforced in the backend launch, install, store and settings commands.
   - Added an admin PIN required to leave a child profile or edit controls from it, stored as an Argon2id hash and verified in constant time, with a lockout after repeated failures.
   - Documented the feature in `docs/profiles.md`.
+
 - **Playtime statistics**:
   - Recorded every play session (game id, store, title, start, end, duration) observed by the running-game watcher and the Steam session monitor in `sessions.json`, with a versioned, migration-safe format. Other trackers can plug in through `omniplay_core::sessions::record_session(game_id, store, title, start, end)`.
   - Added a controller-navigable **Stats** page: total playtime, per-game totals, last 7/30 days bar chart per local day (pure SVG), most played game, current and longest daily streaks, and a monthly recap card (hours, top games, new games played).
   - Imported Steam Web API lifetime playtime (and legacy `playtime.json` totals) as undated baselines so totals stay accurate without double counting sessions recorded by OmniPlay.
   - Showed the combined playtime on library cards, the hero and Game Detail.
   - The Stats page hides games that the active profile has hidden or that parental controls block.
+
+- **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
+
+### Changed
+
+- **Clearer help when a Windows game fails with system Wine on Linux**: The error notification explains that system Wine usually lacks DXVK and VKD3D-Proton and offers a button that opens Settings → Proton to install GE-Proton. Epic, GOG and Amazon games without a chosen runner automatically use an installed GE-Proton or Proton build (through umu-run when available), including GE-Proton installed while Steam was absent and GE-Proton from Heroic or Lutris.
+
+- **Microsoft Store platform availability**: On Linux and macOS, Microsoft Store and PC Game Pass library scanning is skipped, and native installation and launching of these games are blocked in both the interface and the backend. Such games appear greyed out with a Windows-only badge, offer **Play in the cloud** when Xbox Cloud Gaming supports the title, and can be hidden with **Only playable**. Settings and Stores & accounts explain the limitation. Windows behaviour is unchanged. EA app, Ubisoft Connect, Battle.net and Rockstar Windows launchers now use Wine or Proton outside Windows and are never started directly there.
+
+### Fixed
+
+- **Fixed GE-Proton downloads for architecture-specific releases**: OmniPlay now downloads the GE-Proton archive and the matching checksum for the computer's CPU.
+
+- **Fixed Epic Games launches that exit right after starting (for example Hob, "exited with code 53")**:
+  - On Windows, when the Epic Games Launcher is installed, Epic games are now started through the `com.epicgames.launcher://apps/<AppName>?action=launch&silent=true` URI (opened with `explorer.exe`, so the query string never goes through `cmd.exe`). The launcher authenticates the game itself. Legendary's direct launch, which passes the Epic exchange-code arguments, remains the fallback and is still used on Linux and macOS.
+  - Legendary paths are normalized (Windows separators on Linux) and resolved case-insensitively, so a manifest whose casing differs from the extracted files no longer points Wine at a file it cannot open. Wine reports that failure as exit code 53 (`STATUS_DLL_NOT_FOUND`).
+  - The launch watcher now also reads stdout, follows the game process (by executable name or install directory) instead of a launcher or URI shim that exits right away, and does not report a failure when the shim exits after handing off to the game.
+  - Exit code 53 is explained in the error message, and each Epic launch writes diagnostics (launch method, command line with Epic credentials redacted, exit code and its meaning, output) to `logs/launch/<game>.log` in the OmniPlay config folder, and records the launch method, whether the game process was observed and the exit code meaning in the built-in launch log viewer.
+  - The "Arc Games" text under Hob is the developer/publisher from Epic's metadata, not a store: the Epic badge on the card is correct.
+
+- **Accurate store logos**: Replaced approximate store icons with the official brand marks from Simple Icons, including Epic Games, GOG, Amazon, Xbox, Ubisoft Connect and Battle.net. Added neutral fallbacks for other sources and improved badge contrast and accessibility. Consistent logos now appear on game cards, store filters, store accounts, game details and multi-store badges.
+
+- **macOS build checks**: fixed Clippy warnings that occurred only on macOS in Steam session handling.
 
 ## 0.10.0
 
