@@ -468,7 +468,7 @@ fsync: up and running.
         let token = new_session_token("epic:Hob");
         // A launcher that forks a detached child and exits non-zero.
         let status = std::process::Command::new("sh")
-            .args(["-c", "sleep 5 >/dev/null 2>&1 & exit 3"])
+            .args(["-c", "sleep 30 >/dev/null 2>&1 & exit 3"])
             .env(SESSION_ENV, &token)
             .status()
             .unwrap();
@@ -479,7 +479,12 @@ fsync: up and running.
             "detached child should still carry the session token"
         );
         terminate_session(&token);
-        std::thread::sleep(Duration::from_millis(300));
+        // Busy runners can take longer than a fixed delay to reap the
+        // process. Wait for it, but fail well before the sleep ends on its own.
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while !session_processes(&token).is_empty() && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
         assert!(session_processes(&token).is_empty());
     }
 }
