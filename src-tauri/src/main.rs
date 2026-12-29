@@ -7,6 +7,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use omniplay_core::achievements::{self, GameAchievementsSummary};
 use omniplay_core::artwork::{self, ArtworkCandidate, ArtworkStore, GameArtwork};
 use omniplay_core::backends::{self, BackendConnector, Compat, NileLogin};
 use omniplay_core::config::{AppConfig, GameOptions, GameOptionsStore};
@@ -14,11 +15,13 @@ use omniplay_core::controllers::{ControllerPreset, ControllerProfile};
 use omniplay_core::emulators::{self, EmulatorInfo, RomEntry, System};
 use omniplay_core::gaming_mode::{self, GamingModeHandle, SystemStatus};
 use omniplay_core::handheld::{self, HandheldReadings, PerfSettings};
+use omniplay_core::hltb::{self, HltbEntry};
 use omniplay_core::manual::{ManualEntry, ManualStore};
 use omniplay_core::metadata::ProtonDbRating;
 use omniplay_core::model::{Game, LaunchKind, Library, Store};
 use omniplay_core::playtime::PlaytimeStore;
 use omniplay_core::recomp::{self, RecompEntry, RecompProject, RecompStore};
+use omniplay_core::screenshots::{self, ScreenshotEntry};
 use omniplay_core::shuffle;
 use omniplay_core::stores::StoreStatus;
 use omniplay_core::streaming;
@@ -1604,7 +1607,18 @@ fn pick_random_game(
 ) -> Result<Option<Game>, String> {
     let guard = state.library.lock().map_err(|e| e.to_string())?;
     let seed = now_unix() ^ (guard.games.len() as u64).wrapping_mul(0x9E37_79B9);
-    let picked = shuffle::pick_for_time(&guard.games, minutes_available, |_| None, seed).cloned();
+    let hltb_cache = hltb::HltbCache::load_default();
+    let picked = shuffle::pick_for_time(
+        &guard.games,
+        minutes_available,
+        |g| {
+            hltb_cache
+                .get(&g.title)
+                .and_then(|e| (e.main_seconds > 0).then_some((e.main_seconds / 60) as u32))
+        },
+        seed,
+    )
+    .cloned();
     Ok(picked)
 }
 
@@ -2207,6 +2221,67 @@ async fn launch_xbox_cloud(app: tauri::AppHandle, url: Option<String>) -> Result
     Ok("Xbox Cloud Gaming opened!".into())
 }
 
+#[tauri::command]
+async fn fetch_game_hltb(
+    title: String,
+    force_refresh: Option<bool>,
+) -> Result<Option<HltbEntry>, String> {
+    let force = force_refresh.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || hltb::fetch_hltb(&title, force))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn fetch_game_achievements(
+    state: State<'_, AppState>,
+    id: String,
+    force_refresh: Option<bool>,
+) -> Result<GameAchievementsSummary, String> {
+    let game = {
+        let guard = state.library.lock().map_err(|e| e.to_string())?;
+        guard
+            .games
+            .iter()
+            .find(|g| g.id == id)
+            .cloned()
+            .ok_or_else(|| format!("Game not found: {id}"))?
+    };
+    let force = force_refresh.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || achievements::fetch_achievements(&game, force))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_game_screenshots(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<Vec<ScreenshotEntry>, String> {
+    let game = {
+        let guard = state.library.lock().map_err(|e| e.to_string())?;
+        guard
+            .games
+            .iter()
+            .find(|g| g.id == id)
+            .cloned()
+            .ok_or_else(|| format!("Game not found: {id}"))?
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let steam_roots = steam::SteamConnector::detect_roots();
+        let config_dir = omniplay_core::config_dir();
+        screenshots::collect_screenshots(&game, &steam_roots, &config_dir)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn import_game_screenshot(id: String, path: String) -> Result<ScreenshotEntry, String> {
+    let config_dir = omniplay_core::config_dir();
+    screenshots::import_screenshot(&id, Path::new(&path), &config_dir).map_err(|e| e.to_string())
+}
+
 #[derive(Serialize)]
 struct FreeGameOffer {
     title: String,
@@ -2481,6 +2556,10 @@ fn main() {
             import_os_shortcuts,
             detect_xbox_ecosystem,
             launch_xbox_cloud,
+            fetch_game_hltb,
+            fetch_game_achievements,
+            list_game_screenshots,
+            import_game_screenshot,
             fetch_free_games,
             system_power_action,
             open_external_url,

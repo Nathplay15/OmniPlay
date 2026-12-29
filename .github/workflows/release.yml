@@ -16,13 +16,17 @@ jobs:
   build:
     name: Packages (${{ matrix.platform }})
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        platform: [ubuntu-22.04, windows-latest, macos-latest]
+        platform: [ubuntu-22.04, windows-latest, macos-15]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - name: Linux webview dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
@@ -32,21 +36,27 @@ jobs:
       - name: Extract release notes from CHANGELOG.md
         id: notes
         shell: bash
+        env:
+          # Windows Python defaults to the cp1252 code page for redirected
+          # stdout, which fails on the emoji used in CHANGELOG.md.
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: utf-8
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          python3 - "$VERSION" <<'PY' > /tmp/release_notes.md
+          python3 - "$VERSION" /tmp/release_notes.md <<'PY'
           import sys
           ver = sys.argv[1]
+          out = open(sys.argv[2], "w", encoding="utf-8")
           text = open("CHANGELOG.md", encoding="utf-8").read()
           marker = f"## {ver}"
           idx = text.find(marker)
           if idx == -1:
-              print(f"OmniPlay v{ver} — see CHANGELOG.md for details.")
+              print(f"OmniPlay v{ver} — see CHANGELOG.md for details.", file=out)
           else:
               nxt = text.find("\n## ", idx + len(marker))
               body = text[idx:nxt].strip() if nxt != -1 else text[idx:].strip()
-              print(body)
-          print("\n---\n> Auto-updates are cryptographically signed (`latest.json` + `.sig`). OS installers do not use paid Authenticode / Apple Developer ID certificates yet.")
+              print(body, file=out)
+          print("\n---\n> Auto-updates are cryptographically signed (`latest.json` + `.sig`). OS installers do not use paid Authenticode / Apple Developer ID certificates yet.", file=out)
           PY
           {
             echo "body<<EOF_NOTES"
@@ -71,9 +81,14 @@ jobs:
   flatpak:
     name: Flatpak bundle
     needs: build
+    # The Flatpak only needs the GitHub release, which the Linux package job
+    # creates. Do not skip it when another platform job fails or is cancelled
+    # (for example macOS jobs dropped for hosted runner capacity).
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-22.04
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install flatpak-builder
         run: |
           sudo apt-get update
