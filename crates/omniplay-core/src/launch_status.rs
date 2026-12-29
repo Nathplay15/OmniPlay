@@ -460,7 +460,9 @@ fsync: up and running.
         );
     }
 
-    #[cfg(unix)]
+    // macOS does not expose other processes' environments through `ps`,
+    // so session tracking by token is only exercised on Linux.
+    #[cfg(target_os = "linux")]
     #[test]
     fn detached_child_keeps_session_alive_after_launcher_exits() {
         let token = new_session_token("epic:Hob");

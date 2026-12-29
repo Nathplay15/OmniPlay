@@ -1611,7 +1611,7 @@ fn stop_running_game(state: State<'_, AppState>) -> Result<String, String> {
         let status = cmd
             .status()
             .map_err(|e| format!("Could not close {}: {e}", running.title))?;
-        if !status.success() {
+        if !status.success() && detached == 0 {
             return Err(format!(
                 "Could not close {} (process may have already exited).",
                 running.title
