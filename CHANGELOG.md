@@ -2,14 +2,15 @@
 
 ## Unreleased
 
-- **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
-
-## 0.10.0
-
 - **Built-in launch log viewer**:
   - Captured stdout and stderr of every watched game launch (Wine, Proton, umu, Legendary, Heroic and native executables) into a per-game log under the OmniPlay data folder (`launch-logs/`), capped at 1 MB per session (most recent output kept) and keeping the last 5 sessions per game.
   - Added a controller-navigable **Launch log** viewer (monospace, scrollable, error lines highlighted, session browsing, copy to clipboard, refresh and clear) opened from the new **Launch log** button on the Game Detail page or from the **View log** action on launch-failure toasts.
   - Added path-safe `list_launch_logs`, `read_launch_log` and `clear_launch_logs` Tauri commands (sanitized game folders, validated session ids, symlinks outside the logs folder rejected).
+
+- **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
+
+## 0.10.0
+
 - **Fixed Epic Games launch failures reported as "fsync: up and running"**:
   - `watch_game_child` treated every non-zero exit as a failed launch and used `backends::last_error_line` on the game's stderr, so the informational Wine/Proton startup line `fsync: up and running.` (or unrelated noise such as ProtonFixes warnings and Xalia crash reports) was shown as the error, and games that simply quit with a non-zero code were reported as "Failed to launch".
   - Added `launch_status`: informational Wine, Proton, umu, DXVK, gamescope and winetricks output is never used as an error message; the real cause (for example a missing DLL or a missing executable) is picked instead, falling back to the exit code.
