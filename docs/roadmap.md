@@ -65,6 +65,7 @@ or platform wiring remains.
 - [ ] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*).
 - [ ] **Per-Game Controller Remapping UI**: expose `omniplay-core::controllers` remapping profiles in Game Settings alongside per-game performance profiles.
 - [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions (quick-link button added; Amazon's GraphQL endpoint currently returns HTTP 403 without session cookies, so live drops await an official public API).
+- [x] **Multiple user profiles & parental controls**: profile picker at startup, per-profile favorites, recent, hidden games and UI preferences, child profiles with allowed-games list or age-rating limit, daily play-time limit with warning, play-hour windows, store/settings blocks, and an Argon2id-hashed admin PIN. See `docs/profiles.md`.
 - [ ] **Real-hardware & live-account validation**: end-to-end testing on ROG Xbox Ally X, Apple Silicon macOS, Linux handhelds, and live Steam / Epic / GOG / Amazon / itch.io accounts.
 
 ## Packaging & Distribution (Later)

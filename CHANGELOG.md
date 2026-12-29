@@ -30,6 +30,12 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
   - Added `omniplay_core::screenshots` scanning Steam userdata screenshots, OmniPlay per-game captures, and game `screenshots/` directories with cross-platform safe `file://` URLs, native screenshot import, and a fullscreen controller-navigable lightbox (`#shot-lightbox`).
   - Added a 1-click **Prime Gaming ↗** button in the Weekly Free Games panel (live Amazon Prime Gaming drops were skipped because `gaming.amazon.com/graphql` returns HTTP 403 without session cookies and no public unauthenticated API exists).
 - **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0 and what remains for v1.0.0.
+- **Multiple user profiles & parental controls**:
+  - Added `omniplay_core::users`: local profiles with name, avatar and color, per-profile favorites, recent games, hidden games and UI preferences, stored in `profiles.json` (atomic writes, `0600` on Unix). Existing installs get a single default admin profile and behave exactly as before; older profile layouts are migrated on load.
+  - Added a controller- and keyboard-navigable profile picker at startup (only when more than one profile exists) and a profile switcher in the guide sidebar.
+  - Added parental controls for child profiles: allowed-games list or age-rating limit (admin-assigned ratings; unknown ratings fail closed), hidden games, daily play-time limit with a warning before the end, allowed play-hour windows, and blocks on store pages, purchase links and settings. Restrictions are enforced in the backend launch, install, store and settings commands.
+  - Added an admin PIN required to leave a child profile or edit controls from it, stored as an Argon2id hash and verified in constant time, with a lockout after repeated failures.
+  - Documented the feature in `docs/profiles.md`.
 
 ## 0.9.0
 
