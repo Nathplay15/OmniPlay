@@ -33,7 +33,7 @@ screen, community translations, annual Wrapped recap.
 See docs/features.md for what each module does and what transport
 or platform wiring remains.
 
-## Shipped (v0.3.0 – v0.10.0)
+## Shipped (v0.3.0 – v0.11.0)
 
 - [x] Epic connector wiring through Legendary (in-app WebView OAuth, library, install/uninstall, direct launch via `--json` + Proton on Linux)
 - [x] GOG connector wiring through gogdl (in-app OAuth, owned + installed library, download, native Linux & Proton launch)
@@ -41,7 +41,6 @@ or platform wiring remains.
 - [x] itch.io local scan + owned library via API key
 - [x] Steam owned-games import via Web API key (auto `SteamID64`)
 - [x] GE-Proton one-click installer & ProtonDB ratings
-- [x] **Compatibility tool manager (Linux)**: detect Proton/Wine runners (Steam, GE-Proton, Heroic, Lutris, system Wine, umu-launcher), install/remove GE-Proton releases with checksum verification and progress, global and per-game runner choice applied at launch, per-game and shared shader cache sizes with cleanup
 - [x] Signed OTA self-updates (`tauri-plugin-updater`, stable / prerelease channels, automated changelog release notes)
 - [x] Xbox PC App + Xbox Full Screen Experience UI (`Big Picture` + `Desktop` bottom dock switcher, `LB`/`RB` bumper navigation, fixed sidebar with Most Recent list)
 - [x] Full Xbox-style Game Detail sheet (HD hero backdrop, `2:3` poster, playtime/size/store/path stats, description, ProtonDB, Uninstall)
@@ -66,6 +65,19 @@ or platform wiring remains.
 - [x] **More Reliable Game Launch Tracking**: clearer launch errors for Epic and other watched games (informational Wine/Proton output is no longer treated as an error), and tracking of detached Wine/Proton processes
 - [x] **Modernized CI & Release Packaging**: updated workflow actions, Rust caching, pinned macOS runners, fixed Windows release-notes extraction, and independent Flatpak publishing
 
+### Shipped in v0.11.0
+
+- [x] **Handheld Big Picture (ROG Ally X and other handhelds)**: hardware auto-detection, boot directly into Big Picture, fast cold start, sleep/resume recovery, in-game Quick Menu, battery and Wi-Fi top bar, controller on-screen keyboard, and touch/swipe navigation
+- [x] **Compatibility tool manager (Linux)**: detect Proton/Wine runners (Steam, GE-Proton, Heroic, Lutris, system Wine, umu-launcher), install/remove GE-Proton releases with checksum verification and progress, global and per-game runner choice applied at launch, per-game and shared shader cache sizes with cleanup
+- [x] **Built-in Launch Log Viewer**: show the Wine / Proton / umu log of a game that fails to start, to diagnose launch failures without a terminal.
+- [x] **Close Invisible Steam After Play**: automatically close the hidden Steam client when the Steam game session ends, instead of waiting until OmniPlay exits.
+- [x] **ROM Import & Emulation**: ROM folders scanned into the unified library with system badges and filters, per-OS emulator and RetroArch core detection (Flatpak included), per-system defaults and per-game overrides, libretro-thumbnails box art with local cache, and missing BIOS reporting. No ROMs or BIOS files are bundled or downloaded.
+- [x] **Playtime Statistics**: per-game and per-day playtime with a monthly recap.
+- [x] **Multiple User Profiles & Parental Controls**: several user profiles on one machine, with parental controls (profile picker, per-profile favorites/recent/hidden games/UI preferences, child profiles with allowed games or age limits, daily play-time limits, play hours, store/settings blocks, Argon2id admin PIN). See `docs/profiles.md`.
+- [x] **Microsoft Store Games on Windows Only**: native Microsoft Store and PC Game Pass games are disabled on Linux and macOS, with Xbox Cloud Gaming offered when available
+- [x] **Accurate Store Logos**: official brand marks for Epic Games, GOG, Amazon, Xbox, Ubisoft Connect, Battle.net and other stores
+- [x] **Epic Games Launch Reliability**: case-insensitive path resolution, better tracking of launcher hand-offs, clearer exit code diagnostics, and guidance to install GE-Proton when system Wine fails
+
 ## Upcoming (v1.0.0)
 
 - [ ] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*).
@@ -81,16 +93,10 @@ or platform wiring remains.
 
 ## Planned (post-1.0)
 
-- [x] **Built-in Launch Log Viewer**: show the Wine / Proton / umu log of a game that fails to start, to diagnose launch failures without a terminal.
-- [ ] **Per-Game Compatibility Tools & Shader Caches**: select the Proton, GE-Proton, or Wine version for each game with built-in downloads, and manage shader caches.
-- [x] **Close Invisible Steam After Play**: automatically close the hidden Steam client when the Steam game session ends, instead of waiting until OmniPlay exits.
 - [ ] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG cloud sync, like Steam Cloud.
 - [ ] **Achievements Beyond Steam**: support GOG and Epic achievements, plus RetroAchievements for emulated games.
-- [x] **ROM Import & Emulation** (done, v0.11.0): ROM folders scanned into the unified library with system badges and filters, per-OS emulator and RetroArch core detection (Flatpak included), per-system defaults and per-game overrides, libretro-thumbnails box art with local cache, and missing BIOS reporting. No ROMs or BIOS files are bundled or downloaded.
 - [ ] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld.
 - [ ] **Handheld Extras**: gyroscope, back paddle mapping, and per-game TDP profiles on ROG Ally and Steam Deck.
-- [x] **Playtime Statistics**: per-game and per-day playtime with a monthly recap.
-- [x] **Multiple User Profiles & Parental Controls**: several user profiles on one machine, with parental controls (profile picker, per-profile favorites/recent/hidden games/UI preferences, child profiles with allowed games or age limits, daily play-time limits, play hours, store/settings blocks, Argon2id admin PIN). See `docs/profiles.md`.
 
 ## Non-goals
 
