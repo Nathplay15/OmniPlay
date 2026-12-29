@@ -57,6 +57,7 @@ or platform wiring remains.
 - [x] **Console Power Menu (Gamepad-first)** in the Quit dialog (*Quit OmniPlay*, *Sleep*, *Restart*, *Shut Down*)
 - [x] **Per-Game Performance & Upscaling Profiles**: persisted performance profile (*Eco / Balanced / Turbo*), FPS cap (`gamescope -r` / MangoHud `fps_limit`), render/output resolution, FSR sharpness, `vkBasalt`, and custom Wine/Proton prefix
 - [x] **Handheld Performance Recommendations** & **Quick Shuffle** (*Surprise Me!*) wired from `omniplay-core` into the Quick Console drawer
+- [x] **Invisible Steam & Optional SteamCMD**: silent background Steam client orchestration per OS (preserving DRM/Steamworks), live `appmanifest_*.acf` install progress, optional SteamCMD CLI downloads, and controller-navigable **Settings → Steam**
 - [x] **Per-Game & Global Controller Remapping UI**: full 18-button remapping, built-in presets, stick deadzone, Y-axis inversion, and turbo toggles persisted per game (with global default inheritance) and applied at launch via `SDL_GAMECONTROLLERCONFIG`
 
 ## Upcoming (v1.0.0)
