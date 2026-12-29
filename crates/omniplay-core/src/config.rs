@@ -37,6 +37,8 @@ pub struct AppConfig {
     pub moonlight_mac: Option<String>,
     /// Reversible Gaming Mode settings.
     pub gaming_mode: crate::gaming_mode::GamingModeConfig,
+    /// Invisible Steam (background client) & optional SteamCMD settings.
+    pub steam_background: crate::steam_client::SteamBackgroundConfig,
 }
 
 impl AppConfig {

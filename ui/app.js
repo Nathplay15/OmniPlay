@@ -860,6 +860,7 @@ const ADVANCED_FEATURES = [
   ["Stores & library", [
     ["Steam local & owned", "steam", "working", "Scans Steam libraries automatically; optional Web API key adds owned games.", "stores"],
     ["Steam owned games", "steam_owned", "working", "Fetches owned-but-not-installed Steam games with your Steam Web API key.", "stores"],
+    ["Invisible Steam & SteamCMD", "steam_client", "working", "Runs the official Steam client silently in the background for DRM/Steamworks games, tracks install progress, and supports optional SteamCMD downloads.", "settings"],
     ["Backend engine installer", "backend_install", "working", "Downloads official Legendary/gogdl/Nile binaries into OmniPlay, SHA-256 verified.", "stores"],
     ["Epic / GOG / Amazon backends", "backends", "working", "In-app WebView sign-in, JSON libraries with covers, in-app downloads, and Proton/umu launch.", "stores"],
     ["Stores overview", "stores", "working", "Honest connection status, real SVG brand logos, one-click sign-in and account management.", "stores"],
@@ -2137,11 +2138,85 @@ function renderScanFolders() {
   });
 }
 
+function readSteamBgForm() {
+  const pathVal = document.getElementById("set-steamcmd-path")?.value.trim() || "";
+  const userVal = document.getElementById("set-steamcmd-user")?.value.trim() || "";
+  return {
+    enabled: !!document.getElementById("set-steam-bg-enabled")?.checked,
+    start_on_launch: !!document.getElementById("set-steam-bg-startup")?.checked,
+    shutdown_after_session: !!document.getElementById("set-steam-bg-shutdown")?.checked,
+    use_steamcmd: !!document.getElementById("set-steamcmd-enabled")?.checked,
+    steamcmd_path: pathVal || null,
+    steamcmd_username: userVal || null,
+  };
+}
+
+function applySteamStatusUi(st) {
+  const badge = document.getElementById("set-steam-badge");
+  const msgEl = document.getElementById("set-steam-status");
+  const startBtn = document.getElementById("set-steam-start");
+  const stopBtn = document.getElementById("set-steam-stop");
+  const cmdEl = document.getElementById("set-steamcmd-status");
+  const cmdToggle = document.getElementById("set-steamcmd-enabled");
+  const cmdLogin = document.getElementById("set-steamcmd-login");
+  if (!badge || !msgEl) return;
+
+  const labels = {
+    not_installed: ["Not installed", ""],
+    stopped: ["Stopped", ""],
+    starting: ["Starting…", "ready"],
+    running_hidden: ["Running hidden", "ok"],
+    running: ["Running", "ok"],
+    stopping: ["Stopping…", "ready"],
+  };
+  const [label, cls] = labels[st?.state] || ["Unknown", ""];
+  badge.textContent = label;
+  badge.className = "store-pill" + (cls ? " " + cls : "");
+  msgEl.textContent = st?.message || "";
+  if (startBtn) {
+    startBtn.disabled = !st?.installed || st.state === "running_hidden" || st.state === "running" || st.state === "starting";
+  }
+  if (stopBtn) {
+    stopBtn.disabled = !st?.installed || (st.state !== "running_hidden" && st.state !== "running");
+  }
+  if (cmdEl) {
+    cmdEl.textContent = st?.steamcmd_available
+      ? `Detected: ${st.steamcmd_path}`
+      : "Not detected. Install SteamCMD (or set a custom path below) to enable CLI downloads.";
+  }
+  if (cmdToggle && !st?.steamcmd_available && !document.getElementById("set-steamcmd-path")?.value.trim()) {
+    cmdToggle.title = "Install SteamCMD or set a custom path to use CLI downloads.";
+  }
+  if (cmdLogin) {
+    cmdLogin.disabled = !st?.steamcmd_available;
+  }
+}
+
+async function refreshSteamStatus() {
+  if (!invoke) {
+    applySteamStatusUi({
+      state: "stopped",
+      installed: true,
+      steamcmd_available: false,
+      message: "Demo mode: Invisible Steam manages the local Steam client in the installed app.",
+    });
+    return;
+  }
+  try {
+    const st = await invoke("steam_status");
+    applySteamStatusUi(st);
+  } catch (e) {
+    const msgEl = document.getElementById("set-steam-status");
+    if (msgEl) msgEl.textContent = String(e);
+  }
+}
+
 async function syncRustConfig() {
   if (!invoke || !rustConfig) return;
   rustConfig.install_dir = settings.downloadDir || null;
   rustConfig.default_proton = settings.protonDefault || null;
   rustConfig.extra_folders = [...settings.scanFolders];
+  rustConfig.steam_background = readSteamBgForm();
   try {
     rustConfig = await invoke("save_config", { config: rustConfig });
   } catch (e) {
@@ -2170,7 +2245,21 @@ async function refreshSettingsDynamic() {
         }
         renderScanFolders();
       }
+      const sb = rustConfig.steam_background || {};
+      const elEnabled = document.getElementById("set-steam-bg-enabled");
+      const elStartup = document.getElementById("set-steam-bg-startup");
+      const elShutdown = document.getElementById("set-steam-bg-shutdown");
+      const elCmdEnabled = document.getElementById("set-steamcmd-enabled");
+      const elCmdPath = document.getElementById("set-steamcmd-path");
+      const elCmdUser = document.getElementById("set-steamcmd-user");
+      if (elEnabled) elEnabled.checked = sb.enabled !== false;
+      if (elStartup) elStartup.checked = !!sb.start_on_launch;
+      if (elShutdown) elShutdown.checked = !!sb.shutdown_after_session;
+      if (elCmdEnabled) elCmdEnabled.checked = !!sb.use_steamcmd;
+      if (elCmdPath) elCmdPath.value = sb.steamcmd_path || "";
+      if (elCmdUser) elCmdUser.value = sb.steamcmd_username || "";
     } catch { /* demo */ }
+    await refreshSteamStatus();
     try {
       detectedProtons = await invoke("proton_builds");
       const sel = document.getElementById("set-proton-default");
@@ -3011,6 +3100,92 @@ document.getElementById("set-download-save").addEventListener("click", async () 
   toast("Install folder saved.");
 });
 
+// Invisible Steam & SteamCMD settings bindings
+for (const id of [
+  "set-steam-bg-enabled",
+  "set-steam-bg-startup",
+  "set-steam-bg-shutdown",
+  "set-steamcmd-enabled",
+]) {
+  document.getElementById(id)?.addEventListener("change", async () => {
+    await syncRustConfig();
+    await refreshSteamStatus();
+  });
+}
+
+document.getElementById("set-steamcmd-save")?.addEventListener("click", async () => {
+  await syncRustConfig();
+  await refreshSteamStatus();
+  toast("Steam settings saved.");
+});
+
+document.getElementById("set-steamcmd-user")?.addEventListener("change", async () => {
+  await syncRustConfig();
+});
+
+document.getElementById("set-steamcmd-browse")?.addEventListener("click", async () => {
+  if (!invoke) {
+    toast("File picker works in the installed app.");
+    return;
+  }
+  try {
+    const picked = await invoke("pick_executable");
+    if (picked?.path) {
+      document.getElementById("set-steamcmd-path").value = picked.path;
+      await syncRustConfig();
+      await refreshSteamStatus();
+      toast("SteamCMD path saved.");
+    }
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("set-steam-start")?.addEventListener("click", async () => {
+  if (!invoke) {
+    toast("Invisible Steam works in the installed app.");
+    return;
+  }
+  toast("Starting Steam silently in the background…");
+  try {
+    const st = await invoke("steam_start_hidden");
+    applySteamStatusUi(st);
+    toast("Steam is running in the background.");
+  } catch (e) {
+    toast(String(e));
+    await refreshSteamStatus();
+  }
+});
+
+document.getElementById("set-steam-stop")?.addEventListener("click", async () => {
+  if (!invoke) return;
+  try {
+    const st = await invoke("steam_shutdown");
+    applySteamStatusUi(st);
+    toast("Steam shut down.");
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("set-steam-refresh")?.addEventListener("click", async () => {
+  await refreshSteamStatus();
+});
+
+document.getElementById("set-steamcmd-login")?.addEventListener("click", async () => {
+  await syncRustConfig();
+  if (!invoke) {
+    toast("SteamCMD login terminal works in the installed app.");
+    return;
+  }
+  try {
+    const msg = await invoke("steamcmd_open_login");
+    toast(msg);
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
 document.getElementById("set-text-size").value = String(textScaleIndex);
 document.getElementById("set-text-size").addEventListener("change", (e) => {
   textScaleIndex = Number(e.target.value) || 0;
@@ -3198,6 +3373,10 @@ if (listen) {
     } else if (payload.status === "cancelled") {
       toast(payload.message || `Cancelled ${payload.title}.`);
     }
+  });
+
+  listen("steam-status", (event) => {
+    if (event.payload) applySteamStatusUi(event.payload);
   });
 
   listen("artwork-updated", (event) => {

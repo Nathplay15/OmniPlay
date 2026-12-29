@@ -26,8 +26,8 @@ use omniplay_core::stores::StoreStatus;
 use omniplay_core::streaming;
 use omniplay_core::updates::{Channel, Decision};
 use omniplay_core::{
-    backend_install, geproton, launch, metadata, proton, scan_all_with_refresh, steam, stores,
-    updates,
+    backend_install, geproton, launch, metadata, proton, scan_all_with_refresh, steam,
+    steam_client, stores, updates,
 };
 use serde::Serialize;
 use std::collections::HashMap;
@@ -37,7 +37,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_dialog::DialogExt;
@@ -59,6 +59,7 @@ struct AppState {
     cancelled: Mutex<HashMap<String, bool>>,
     gaming_mode: Mutex<GamingModeHandle>,
     running_game: Mutex<Option<RunningGame>>,
+    steam_lifecycle: Mutex<steam_client::SteamLifecycle>,
 }
 
 fn record_running_game(
@@ -89,6 +90,9 @@ impl Default for AppState {
             cancelled: Mutex::new(HashMap::new()),
             gaming_mode: Mutex::new(GamingModeHandle::default()),
             running_game: Mutex::new(None),
+            steam_lifecycle: Mutex::new(steam_client::SteamLifecycle::new(
+                steam_client::detect_steam_client().is_some(),
+            )),
         }
     }
 }
@@ -560,6 +564,547 @@ async fn store_disconnect(store: String) -> Result<String, String> {
     Ok(format!("Disconnected from {label}."))
 }
 
+// ---- Invisible Steam & optional SteamCMD ---------------------------
+
+fn emit_steam_status(app: &tauri::AppHandle, state: &AppState) -> steam_client::SteamStatus {
+    let cfg = AppConfig::load();
+    let status = if let Ok(mut lc) = state.steam_lifecycle.lock() {
+        steam_client::current_status(&mut lc, &cfg.steam_background)
+    } else {
+        let mut lc = steam_client::SteamLifecycle::default();
+        steam_client::current_status(&mut lc, &cfg.steam_background)
+    };
+    let _ = app.emit("steam-status", &status);
+    status
+}
+
+fn ensure_steam_running_silently(
+    app: &tauri::AppHandle,
+    state: &AppState,
+) -> Result<steam_client::SteamInstallation, String> {
+    let install = steam_client::detect_steam_client()
+        .ok_or_else(|| steam_client::not_installed_message().to_string())?;
+    if steam_client::is_steam_running() {
+        emit_steam_status(app, state);
+        return Ok(install);
+    }
+    if let Ok(mut lc) = state.steam_lifecycle.lock() {
+        lc.mark_starting();
+    }
+    emit_steam_status(app, state);
+
+    let cmd = steam_client::silent_start_command_for(std::env::consts::OS, &install);
+    let mut proc = std::process::Command::new(&cmd.program);
+    proc.args(&cmd.args);
+    if let Some(dir) = &cmd.working_dir {
+        proc.current_dir(dir);
+    }
+    proc.spawn()
+        .map_err(|e| format!("Could not start Steam silently ({}): {e}", cmd.program))?;
+
+    if steam_client::wait_until_ready(Duration::from_secs(15), Duration::from_millis(300)) {
+        if let Ok(mut lc) = state.steam_lifecycle.lock() {
+            lc.mark_ready_hidden();
+        }
+        emit_steam_status(app, state);
+        Ok(install)
+    } else {
+        if let Ok(mut lc) = state.steam_lifecycle.lock() {
+            lc.mark_stopped();
+        }
+        emit_steam_status(app, state);
+        Err("Timed out waiting for Steam to start in the background.".into())
+    }
+}
+
+fn dispatch_steam_uri(
+    app: &tauri::AppHandle,
+    state: &AppState,
+    cfg: &AppConfig,
+    action: steam_client::SteamUriAction,
+    appid: &str,
+) -> Result<(), String> {
+    let uri = steam_client::build_steam_uri(action, appid)
+        .ok_or_else(|| format!("Invalid Steam AppID: {appid}"))?;
+    let install = steam_client::detect_steam_client()
+        .ok_or_else(|| steam_client::not_installed_message().to_string())?;
+    if cfg.steam_background.enabled {
+        let ready_install = ensure_steam_running_silently(app, state)?;
+        let cmd = steam_client::uri_launch_command_for(std::env::consts::OS, &ready_install, &uri)
+            .ok_or_else(|| "Refusing to dispatch unsafe Steam URI.".to_string())?;
+        let mut proc = std::process::Command::new(&cmd.program);
+        proc.args(&cmd.args);
+        if let Some(dir) = &cmd.working_dir {
+            proc.current_dir(dir);
+        }
+        proc.spawn()
+            .map_err(|e| format!("Could not send command to Steam: {e}"))?;
+        Ok(())
+    } else {
+        let _ = install;
+        let command = launch::uri_command_for(&uri, std::env::consts::OS);
+        std::process::Command::new(&command.program)
+            .args(&command.args)
+            .spawn()
+            .map_err(|e| format!("Could not open Steam URI: {e}"))?;
+        Ok(())
+    }
+}
+
+fn format_bytes_human(bytes: u64) -> String {
+    const GB: f64 = 1024.0 * 1024.0 * 1024.0;
+    const MB: f64 = 1024.0 * 1024.0;
+    if bytes as f64 >= GB {
+        format!("{:.1} GB", bytes as f64 / GB)
+    } else {
+        format!("{:.0} MB", bytes as f64 / MB)
+    }
+}
+
+fn spawn_steam_install_watcher(app: tauri::AppHandle, id: String, title: String, appid: String) {
+    if let Ok(mut m) = app.state::<AppState>().downloads.lock() {
+        m.insert(id.clone(), 0);
+    }
+    if let Ok(mut c) = app.state::<AppState>().cancelled.lock() {
+        c.remove(&id);
+    }
+    let _ = app.emit(
+        "download-progress",
+        DownloadProgressEvent {
+            id: id.clone(),
+            title: title.clone(),
+            store: "steam".into(),
+            status: "downloading".into(),
+            percent: None,
+            eta: None,
+            speed: None,
+            message: Some("Starting Steam install in background…".into()),
+        },
+    );
+
+    std::thread::spawn(move || {
+        let started = Instant::now();
+        let mut saw_manifest = false;
+        let mut last_percent: Option<u64> = None;
+        let mut last_state: Option<steam::SteamAppState> = None;
+
+        loop {
+            std::thread::sleep(Duration::from_millis(1500));
+            let is_cancelled = app
+                .state::<AppState>()
+                .cancelled
+                .lock()
+                .ok()
+                .and_then(|m| m.get(&id).copied())
+                .unwrap_or(false);
+            if is_cancelled {
+                let _ = app.emit(
+                    "download-progress",
+                    DownloadProgressEvent {
+                        id: id.clone(),
+                        title: title.clone(),
+                        store: "steam".into(),
+                        status: "cancelled".into(),
+                        percent: None,
+                        eta: None,
+                        speed: None,
+                        message: Some("Stopped tracking Steam download.".into()),
+                    },
+                );
+                break;
+            }
+
+            let connector = steam::SteamConnector::new(steam::SteamConnector::detect_roots());
+            let progress = connector.app_install_progress(&appid);
+            match progress.state {
+                steam::SteamAppState::NotInstalled => {
+                    if saw_manifest {
+                        let _ = app.emit(
+                            "download-progress",
+                            DownloadProgressEvent {
+                                id: id.clone(),
+                                title: title.clone(),
+                                store: "steam".into(),
+                                status: "cancelled".into(),
+                                percent: None,
+                                eta: None,
+                                speed: None,
+                                message: Some("Install cancelled in Steam.".into()),
+                            },
+                        );
+                        break;
+                    }
+                    if started.elapsed() > Duration::from_secs(90) {
+                        // Steam may be waiting for a confirmation or login; stop polling quietly.
+                        break;
+                    }
+                }
+                steam::SteamAppState::Installed => {
+                    let _ = app.emit(
+                        "download-progress",
+                        DownloadProgressEvent {
+                            id: id.clone(),
+                            title: title.clone(),
+                            store: "steam".into(),
+                            status: "done".into(),
+                            percent: Some(100.0),
+                            eta: None,
+                            speed: None,
+                            message: Some(format!("{title} installed!")),
+                        },
+                    );
+                    break;
+                }
+                state_kind => {
+                    saw_manifest = true;
+                    let rounded = progress.percent.map(|p| (p * 10.0) as u64);
+                    if rounded != last_percent || last_state != Some(state_kind) {
+                        last_percent = rounded;
+                        last_state = Some(state_kind);
+                        let msg = match state_kind {
+                            steam::SteamAppState::Paused => "Paused in Steam".to_string(),
+                            steam::SteamAppState::Staging => {
+                                if progress.bytes_to_stage > 0 {
+                                    format!(
+                                        "Staging files… {} / {}",
+                                        format_bytes_human(progress.bytes_staged),
+                                        format_bytes_human(progress.bytes_to_stage)
+                                    )
+                                } else {
+                                    "Staging files…".to_string()
+                                }
+                            }
+                            _ => {
+                                if progress.bytes_to_download > 0 {
+                                    format!(
+                                        "Downloading via Steam… {} / {}",
+                                        format_bytes_human(progress.bytes_downloaded),
+                                        format_bytes_human(progress.bytes_to_download)
+                                    )
+                                } else {
+                                    "Downloading via Steam…".to_string()
+                                }
+                            }
+                        };
+                        let _ = app.emit(
+                            "download-progress",
+                            DownloadProgressEvent {
+                                id: id.clone(),
+                                title: title.clone(),
+                                store: "steam".into(),
+                                status: "downloading".into(),
+                                percent: progress.percent,
+                                eta: None,
+                                speed: None,
+                                message: Some(msg),
+                            },
+                        );
+                    }
+                }
+            }
+        }
+
+        if let Ok(mut m) = app.state::<AppState>().downloads.lock() {
+            m.remove(&id);
+        }
+    });
+}
+
+fn spawn_steamcmd_install(
+    app: tauri::AppHandle,
+    state: &State<'_, AppState>,
+    steamcmd_path: PathBuf,
+    cfg: &AppConfig,
+    id: String,
+    title: String,
+    appid: String,
+) -> Result<String, String> {
+    let connector = steam::SteamConnector::new(steam::SteamConnector::detect_roots());
+    let library_root = connector
+        .primary_library_folder()
+        .unwrap_or_else(|| cfg.install_root().join("steam"));
+    let folder_name = steam_client::safe_install_folder_name(&title, &appid);
+    let game_install_dir = library_root
+        .join("steamapps")
+        .join("common")
+        .join(&folder_name);
+    std::fs::create_dir_all(&game_install_dir).map_err(|e| e.to_string())?;
+
+    let lcmd = steam_client::build_steamcmd_install_command(
+        &steamcmd_path,
+        &game_install_dir,
+        cfg.steam_background.steamcmd_username.as_deref(),
+        &appid,
+    )
+    .ok_or_else(|| {
+        "Invalid SteamCMD configuration (check SteamCMD username and Steam AppID).".to_string()
+    })?;
+
+    let mut proc = std::process::Command::new(&lcmd.program);
+    proc.args(&lcmd.args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    backends::hide_console(&mut proc);
+    let mut child = proc
+        .spawn()
+        .map_err(|e| format!("Could not start SteamCMD ({}): {e}", lcmd.program))?;
+    let pid = child.id();
+
+    if let Ok(mut m) = state.downloads.lock() {
+        m.insert(id.clone(), pid);
+    }
+    if let Ok(mut c) = state.cancelled.lock() {
+        c.remove(&id);
+    }
+
+    let _ = app.emit(
+        "download-progress",
+        DownloadProgressEvent {
+            id: id.clone(),
+            title: title.clone(),
+            store: "steam".into(),
+            status: "downloading".into(),
+            percent: Some(0.0),
+            eta: None,
+            speed: None,
+            message: Some("Starting SteamCMD download…".into()),
+        },
+    );
+
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let needs_auth = Arc::new(AtomicBool::new(false));
+    let last_err = Arc::new(Mutex::new(None::<String>));
+
+    let spawn_reader = |reader: Box<dyn std::io::Read + Send>,
+                        app_r: tauri::AppHandle,
+                        id_r: String,
+                        title_r: String,
+                        auth_flag: Arc<AtomicBool>,
+                        err_slot: Arc<Mutex<Option<String>>>| {
+        std::thread::spawn(move || {
+            let buf = BufReader::new(reader);
+            for line in buf.lines().map_while(Result::ok) {
+                if let Some(ev) = steam_client::parse_steamcmd_progress_line(&line) {
+                    match ev {
+                        steam_client::SteamCmdLineEvent::Progress { percent, stage } => {
+                            let _ = app_r.emit(
+                                "download-progress",
+                                DownloadProgressEvent {
+                                    id: id_r.clone(),
+                                    title: title_r.clone(),
+                                    store: "steam".into(),
+                                    status: "downloading".into(),
+                                    percent: Some(percent),
+                                    eta: None,
+                                    speed: None,
+                                    message: Some(format!("SteamCMD: {stage}… {percent:.0}%")),
+                                },
+                            );
+                        }
+                        steam_client::SteamCmdLineEvent::NeedsInteractiveAuth => {
+                            auth_flag.store(true, Ordering::SeqCst);
+                        }
+                        steam_client::SteamCmdLineEvent::Error(msg) => {
+                            if let Ok(mut g) = err_slot.lock() {
+                                *g = Some(msg);
+                            }
+                        }
+                        steam_client::SteamCmdLineEvent::Success => {}
+                    }
+                }
+            }
+        });
+    };
+
+    if let Some(out) = stdout {
+        spawn_reader(
+            Box::new(out),
+            app.clone(),
+            id.clone(),
+            title.clone(),
+            Arc::clone(&needs_auth),
+            Arc::clone(&last_err),
+        );
+    }
+    if let Some(err) = stderr {
+        spawn_reader(
+            Box::new(err),
+            app.clone(),
+            id.clone(),
+            title.clone(),
+            Arc::clone(&needs_auth),
+            Arc::clone(&last_err),
+        );
+    }
+
+    let app_wait = app.clone();
+    let id_wait = id.clone();
+    let title_wait = title.clone();
+    std::thread::spawn(move || {
+        let status = child.wait();
+        let st = app_wait.state::<AppState>();
+        if let Ok(mut m) = st.downloads.lock() {
+            m.remove(&id_wait);
+        }
+        let was_cancelled = st
+            .cancelled
+            .lock()
+            .ok()
+            .and_then(|mut m| m.remove(&id_wait))
+            .unwrap_or(false);
+
+        let event = if was_cancelled {
+            DownloadProgressEvent {
+                id: id_wait,
+                title: title_wait,
+                store: "steam".into(),
+                status: "cancelled".into(),
+                percent: None,
+                eta: None,
+                speed: None,
+                message: Some("SteamCMD download cancelled.".into()),
+            }
+        } else if needs_auth.load(Ordering::SeqCst) {
+            DownloadProgressEvent {
+                id: id_wait,
+                title: title_wait,
+                store: "steam".into(),
+                status: "error".into(),
+                percent: None,
+                eta: None,
+                speed: None,
+                message: Some(
+                    "SteamCMD needs interactive login / Steam Guard. Open Settings → Steam and click 'Sign in with SteamCMD' once."
+                        .into(),
+                ),
+            }
+        } else if matches!(status, Ok(s) if s.success()) {
+            let _ = steam_client::sync_steamcmd_manifest(
+                &game_install_dir,
+                &library_root,
+                &appid,
+                &folder_name,
+            );
+            DownloadProgressEvent {
+                id: id_wait,
+                title: title_wait.clone(),
+                store: "steam".into(),
+                status: "done".into(),
+                percent: Some(100.0),
+                eta: None,
+                speed: None,
+                message: Some(format!("{title_wait} installed via SteamCMD!")),
+            }
+        } else {
+            let err_msg = last_err
+                .lock()
+                .ok()
+                .and_then(|g| g.clone())
+                .unwrap_or_else(|| "SteamCMD exited with an error.".to_string());
+            DownloadProgressEvent {
+                id: id_wait,
+                title: title_wait,
+                store: "steam".into(),
+                status: "error".into(),
+                percent: None,
+                eta: None,
+                speed: None,
+                message: Some(err_msg),
+            }
+        };
+        let _ = app_wait.emit("download-progress", event);
+    });
+
+    Ok(format!("Downloading {title} via SteamCMD…"))
+}
+
+#[tauri::command]
+fn steam_status(state: State<'_, AppState>) -> steam_client::SteamStatus {
+    let cfg = AppConfig::load();
+    if let Ok(mut lc) = state.steam_lifecycle.lock() {
+        steam_client::current_status(&mut lc, &cfg.steam_background)
+    } else {
+        let mut lc = steam_client::SteamLifecycle::default();
+        steam_client::current_status(&mut lc, &cfg.steam_background)
+    }
+}
+
+#[tauri::command]
+async fn steam_start_hidden(app: tauri::AppHandle) -> Result<steam_client::SteamStatus, String> {
+    let app_clone = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app_clone.state::<AppState>();
+        ensure_steam_running_silently(&app_clone, &st)?;
+        Ok(emit_steam_status(&app_clone, &st))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn steam_shutdown(app: tauri::AppHandle) -> Result<steam_client::SteamStatus, String> {
+    let app_clone = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let st = app_clone.state::<AppState>();
+        let install = steam_client::detect_steam_client()
+            .ok_or_else(|| steam_client::not_installed_message().to_string())?;
+        if let Ok(mut lc) = st.steam_lifecycle.lock() {
+            lc.mark_stopping();
+        }
+        emit_steam_status(&app_clone, &st);
+        let cmd = steam_client::shutdown_command_for(std::env::consts::OS, &install);
+        let mut proc = std::process::Command::new(&cmd.program);
+        proc.args(&cmd.args);
+        if let Some(dir) = &cmd.working_dir {
+            proc.current_dir(dir);
+        }
+        proc.spawn()
+            .map_err(|e| format!("Could not shut down Steam: {e}"))?;
+        // Give Steam a moment to begin shutting down.
+        std::thread::sleep(Duration::from_millis(800));
+        if let Ok(mut lc) = st.steam_lifecycle.lock() {
+            lc.mark_stopped();
+        }
+        Ok(emit_steam_status(&app_clone, &st))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn steam_install_progress(appid: String) -> steam::SteamInstallProgress {
+    let connector = steam::SteamConnector::new(steam::SteamConnector::detect_roots());
+    connector.app_install_progress(&appid)
+}
+
+#[tauri::command]
+fn steamcmd_open_login() -> Result<String, String> {
+    let cfg = AppConfig::load();
+    let steamcmd = steam_client::detect_steamcmd(cfg.steam_background.steamcmd_path.as_deref())
+        .ok_or_else(|| {
+            "SteamCMD was not found on this machine. Install SteamCMD first or set its path in Settings → Steam."
+                .to_string()
+        })?;
+    let cmd = steam_client::build_steamcmd_login_terminal_command_for(
+        std::env::consts::OS,
+        &steamcmd,
+        cfg.steam_background.steamcmd_username.as_deref(),
+    )
+    .ok_or_else(|| "Invalid SteamCMD username (letters, digits, _, -, ., @ only).".to_string())?;
+    std::process::Command::new(&cmd.program)
+        .args(&cmd.args)
+        .spawn()
+        .map_err(|e| {
+            format!(
+                "Could not open SteamCMD login terminal ({}): {e}",
+                cmd.program
+            )
+        })?;
+    Ok("Opened SteamCMD in a terminal. Complete login & Steam Guard there; OmniPlay never stores your password.".into())
+}
+
 // ---- In-app downloads / installs / uninstalls ----------------------
 
 #[derive(Serialize, Clone)]
@@ -599,13 +1144,49 @@ async fn install_game(
 
     match game.store {
         Store::Steam => {
-            let uri = format!("steam://install/{store_id}");
-            let command = launch::uri_command_for(&uri, std::env::consts::OS);
-            std::process::Command::new(&command.program)
-                .args(&command.args)
-                .spawn()
-                .map_err(|e| format!("Could not ask Steam to install {}: {e}", game.title))?;
-            Ok(format!("Steam is installing {}…", game.title))
+            if state
+                .downloads
+                .lock()
+                .map(|m| m.contains_key(&id))
+                .unwrap_or(false)
+            {
+                return Ok(format!("{} is already downloading.", game.title));
+            }
+            let cfg = AppConfig::load();
+            if cfg.steam_background.use_steamcmd {
+                if let Some(steamcmd_path) =
+                    steam_client::detect_steamcmd(cfg.steam_background.steamcmd_path.as_deref())
+                {
+                    return spawn_steamcmd_install(
+                        app,
+                        &state,
+                        steamcmd_path,
+                        &cfg,
+                        id,
+                        game.title,
+                        store_id,
+                    );
+                }
+            }
+            let app_clone = app.clone();
+            let store_id_clone = store_id.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let st = app_clone.state::<AppState>();
+                dispatch_steam_uri(
+                    &app_clone,
+                    &st,
+                    &cfg,
+                    steam_client::SteamUriAction::Install,
+                    &store_id_clone,
+                )
+            })
+            .await
+            .map_err(|e| e.to_string())??;
+            spawn_steam_install_watcher(app, id, game.title.clone(), store_id);
+            Ok(format!(
+                "Steam is installing {} in the background…",
+                game.title
+            ))
         }
         Store::Epic | Store::Gog | Store::Amazon => {
             if state
@@ -812,7 +1393,13 @@ fn cancel_download(state: State<'_, AppState>, id: String) -> Result<String, Str
         .and_then(|m| m.get(&id).copied())
         .ok_or_else(|| "No active download for this game.".to_string())?;
     if let Ok(mut c) = state.cancelled.lock() {
-        c.insert(id, true);
+        c.insert(id.clone(), true);
+    }
+    if pid == 0 {
+        if let Ok(mut m) = state.downloads.lock() {
+            m.remove(&id);
+        }
+        return Ok("Stopped tracking Steam download.".into());
     }
     kill_pid(pid)?;
     Ok("Download cancelled.".into())
@@ -837,20 +1424,32 @@ fn kill_pid(pid: u32) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn uninstall_game(state: State<'_, AppState>, id: String) -> Result<String, String> {
+async fn uninstall_game(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<String, String> {
     let game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
     match game.store {
         Store::Steam => {
             let store_id = game
                 .store_id
-                .as_deref()
+                .clone()
                 .ok_or_else(|| "Missing Steam app id.".to_string())?;
-            let uri = format!("steam://uninstall/{store_id}");
-            let command = launch::uri_command_for(&uri, std::env::consts::OS);
-            std::process::Command::new(&command.program)
-                .args(&command.args)
-                .spawn()
-                .map_err(|e| e.to_string())?;
+            let cfg = AppConfig::load();
+            let app_clone = app.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let st = app_clone.state::<AppState>();
+                dispatch_steam_uri(
+                    &app_clone,
+                    &st,
+                    &cfg,
+                    steam_client::SteamUriAction::Uninstall,
+                    &store_id,
+                )
+            })
+            .await
+            .map_err(|e| e.to_string())??;
             Ok(format!("Steam is uninstalling {}…", game.title))
         }
         Store::Epic | Store::Amazon => {
@@ -1055,7 +1654,7 @@ fn watch_game_child(
 }
 
 #[tauri::command]
-fn launch_game(
+async fn launch_game(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     id: String,
@@ -1088,6 +1687,34 @@ fn launch_game(
     let mut pt = PlaytimeStore::load(omniplay_core::config_dir().join("playtime.json"));
     pt.record_launch(&game.id, now_unix());
     let _ = pt.save();
+
+    // Steam games: use Invisible Steam (background client) when enabled so
+    // DRM/Steamworks games work without popping up the Steam UI.
+    if game.store == Store::Steam && matches!(game.launch, LaunchKind::StoreUri { .. }) {
+        let store_id = game
+            .store_id
+            .clone()
+            .ok_or_else(|| format!("{} has no Steam AppID.", game.title))?;
+        let app_clone = app.clone();
+        let cfg_clone = cfg.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let st = app_clone.state::<AppState>();
+            dispatch_steam_uri(
+                &app_clone,
+                &st,
+                &cfg_clone,
+                steam_client::SteamUriAction::RunGame,
+                &store_id,
+            )
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        return Ok(if cfg.steam_background.enabled {
+            format!("Launching {} (Steam running in background)…", game.title)
+        } else {
+            format!("Launching {}…", game.title)
+        });
+    }
 
     if let Some(connector) = BackendConnector::for_store(game.store) {
         if connector.tool_path().is_some() {
@@ -2104,6 +2731,21 @@ fn main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, String> {
 
 #[tauri::command]
 fn window_close(app: tauri::AppHandle) -> Result<(), String> {
+    let cfg = AppConfig::load();
+    let should_stop = app
+        .state::<AppState>()
+        .steam_lifecycle
+        .lock()
+        .map(|lc| lc.should_shutdown_after_session(&cfg.steam_background))
+        .unwrap_or(false);
+    if should_stop {
+        if let Some(install) = steam_client::detect_steam_client() {
+            let cmd = steam_client::shutdown_command_for(std::env::consts::OS, &install);
+            let mut proc = std::process::Command::new(&cmd.program);
+            proc.args(&cmd.args);
+            let _ = proc.spawn();
+        }
+    }
     main_window(&app)?.close().map_err(|e| e.to_string())
 }
 
@@ -2464,6 +3106,17 @@ fn main() {
                 .args(["--big-screen"])
                 .build(),
         )
+        .setup(|app| {
+            let cfg = AppConfig::load();
+            if cfg.steam_background.enabled && cfg.steam_background.start_on_launch {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    let st = handle.state::<AppState>();
+                    let _ = ensure_steam_running_silently(&handle, &st);
+                });
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             scan_library,
             scan_report,
@@ -2476,6 +3129,11 @@ fn main() {
             store_connect_code,
             store_disconnect,
             install_backend,
+            steam_status,
+            steam_start_hidden,
+            steam_shutdown,
+            steam_install_progress,
+            steamcmd_open_login,
             install_game,
             cancel_download,
             uninstall_game,
