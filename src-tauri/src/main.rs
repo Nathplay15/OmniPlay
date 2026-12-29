@@ -2052,9 +2052,8 @@ async fn launch_game(
             wine_runner.is_some() || backends::find_on_path("wine").is_some(),
             custom.as_deref(),
         )
-        .map_err(|msg| {
-            record_launch_error(&game.id, &game.title, &msg);
-            msg
+        .inspect_err(|msg| {
+            record_launch_error(&game.id, &game.title, msg);
         })?;
         if prepared != game {
             if let LaunchKind::Command { args, .. } = &game.launch {
