@@ -647,7 +647,10 @@ fn command_output(program: &str, args: &[&str]) -> Option<std::process::Output> 
 }
 
 fn steam_roots() -> Vec<PathBuf> {
+    #[cfg(any(windows, target_os = "linux"))]
     let mut roots = SteamConnector::detect_roots();
+    #[cfg(not(any(windows, target_os = "linux")))]
+    let roots = SteamConnector::detect_roots();
     #[cfg(windows)]
     {
         if let Some(out) = command_output(
@@ -692,6 +695,7 @@ fn dedup_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RegistryRead {
+    #[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
     Value(u64),
     Unavailable,
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
