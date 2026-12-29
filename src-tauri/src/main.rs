@@ -1669,6 +1669,7 @@ async fn ge_proton_releases() -> Result<Vec<runners::GeRelease>, String> {
 
 #[tauri::command]
 async fn install_ge_proton_release(app: tauri::AppHandle, tag: String) -> Result<String, String> {
+    profiles_cmd::check_settings_allowed()?;
     tauri::async_runtime::spawn_blocking(move || {
         if !cfg!(target_os = "linux") {
             return Err("GE-Proton is only available on Linux.".to_string());
@@ -1695,6 +1696,7 @@ async fn install_ge_proton_release(app: tauri::AppHandle, tag: String) -> Result
 
 #[tauri::command]
 fn remove_ge_proton(name: String) -> Result<String, String> {
+    profiles_cmd::check_settings_allowed()?;
     let roots = steam::SteamConnector::detect_roots();
     runners::remove_ge_proton(&name, &roots)?;
     Ok(format!("{name} removed."))
@@ -1730,6 +1732,7 @@ fn clear_game_shader_cache(
     state: State<'_, AppState>,
     id: String,
 ) -> Result<runners::ShaderCacheReport, String> {
+    profiles_cmd::check_settings_allowed()?;
     let game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
     let options = GameOptionsStore::load().get(&id);
     let roots = steam::SteamConnector::detect_roots();
@@ -1759,6 +1762,7 @@ fn shared_shader_caches() -> runners::ShaderCacheReport {
 
 #[tauri::command]
 fn clear_shared_shader_caches() -> Result<runners::ShaderCacheReport, String> {
+    profiles_cmd::check_settings_allowed()?;
     let Some(home) = steam::home_dir() else {
         return Err("Home directory not found.".into());
     };
