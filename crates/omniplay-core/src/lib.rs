@@ -43,6 +43,7 @@ pub mod profiles;
 pub mod proton;
 pub mod proton_health;
 pub mod recomp;
+pub mod runners;
 pub mod savesync;
 pub mod screenshots;
 pub mod servers;
