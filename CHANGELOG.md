@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Handheld Big Picture UX (ROG Ally X & Windows/Linux handhelds)**: hardware auto-detection, `--big-picture` boot & fast cold start, Modern Standby sleep/resume recovery, in-game Quick Menu (volume, brightness, driver-free power modes, Resume/Close game, screenshot), sticky top bar with battery & Wi-Fi, built-in controller On-Screen Keyboard, touch/swipe support, navigation haptics, and 120 Hz compositor-only animations.
+
 ## Unreleased
 
 - **Accurate store logos**: Replaced approximate store icons with the official brand marks from Simple Icons, including Epic Games, GOG, Amazon, Xbox, Ubisoft Connect and Battle.net. Added neutral fallbacks for other sources and improved badge contrast and accessibility. Consistent logos now appear on game cards, store filters, store accounts, game details and multi-store badges.

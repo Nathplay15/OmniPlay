@@ -110,6 +110,7 @@
     <div class="search-wrap">
       <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="search" type="search" placeholder="Search games…" aria-label="Search games">
+      <button id="search-osk-btn" type="button" class="osk-trigger" title="On-screen keyboard" aria-label="Open on-screen keyboard">⌨</button>
     </div>
   </div>
   <div class="header-tools">
@@ -124,6 +125,15 @@
     <button id="updates-toggle" type="button" class="hdr-btn" hidden data-i18n="nav_updates">Updates</button>
     <button id="mode-toggle" type="button" class="hdr-btn" hidden data-i18n="nav_advanced">Advanced</button>
     <button id="settings-toggle" type="button" class="hdr-btn bp-only" data-i18n="nav_settings">Settings</button>
+    <span id="hdr-status" class="hdr-status" aria-label="System status">
+      <span id="hdr-wifi" class="hdr-pill-stat" title="Wi-Fi status" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+      </span>
+      <span id="hdr-battery" class="hdr-pill-stat" title="Battery" hidden>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg>
+        <span id="hdr-battery-text">—</span>
+      </span>
+    </span>
     <span id="clock" aria-hidden="true"></span>
     <div class="window-controls" role="group" aria-label="Window">
       <button id="win-minimize" type="button" title="Minimize" aria-label="Minimize">—</button>
@@ -236,6 +246,24 @@
           <p class="setting-hint">Launches with <code>--big-picture</code> at logon (per-user Run key). Advanced reversible shell replacement &amp; Modern Standby tips are in <code>docs/windows-xbox.md</code>.</p></div>
         <div class="setting-row"><label><input id="set-fast-cold-start" type="checkbox" checked> Fast cold start (render cached library first)</label>
           <p class="setting-hint" id="set-handheld-detected">Detected device: checking…</p></div>
+        <div class="setting-row"><label for="set-handheld-scale">Handheld UI scale</label>
+          <select id="set-handheld-scale">
+            <option value="auto">Auto (detect handheld / 7&quot; screen)</option>
+            <option value="off">Off (desktop density)</option>
+            <option value="standard">Handheld Standard</option>
+            <option value="large">Handheld Large (7&quot; touch)</option>
+          </select>
+          <p class="setting-hint">Bigger focus rings, 44 px+ touch targets, and sticky top bar on handhelds.</p></div>
+        <div class="setting-row"><label for="set-overlay-combo">In-game Quick Menu combo</label>
+          <select id="set-overlay-combo">
+            <option value="view_plus_menu">View + Menu (recommended on ROG Ally X)</option>
+            <option value="lb_rb_menu">LB + RB + Menu</option>
+            <option value="guide_long_press">Hold Guide / Xbox button</option>
+            <option value="disabled">Disabled (keyboard Ctrl+Shift+O / F12 only)</option>
+          </select>
+          <p class="setting-hint">Brings OmniPlay Quick Menu over a running game. ASUS Armoury Crate buttons are reserved by Windows/ASUS.</p></div>
+        <div class="setting-row"><label><input id="set-nav-haptics" type="checkbox" checked> Controller navigation haptics (subtle rumble)</label></div>
+        <div class="setting-row"><label><input id="set-osk-enabled" type="checkbox" checked> Built-in controller On-Screen Keyboard for search</label></div>
         <div class="setting-row"><label><input id="set-start-fullscreen" type="checkbox" checked> Start in fullscreen</label></div>
         <div class="setting-row"><label><input id="set-confirm-quit" type="checkbox" checked> Ask before quitting</label>
           <p class="setting-hint">Always asked while a download is running.</p></div>
@@ -452,6 +480,49 @@
       <p class="panel-sub" data-i18n="gm_sub">Boost performance &amp; pause background bloat while playing.</p>
     </div>
     <button id="quick-close" type="button" class="btn-ghost" data-i18n="btn_close">Close</button>
+  </div>
+
+  <div id="quick-sys-strip" class="quick-sys-strip">
+    <span id="quick-clock">--:--</span>
+    <span id="quick-wifi-pill">Wi-Fi: —</span>
+    <span id="quick-batt-pill">Battery: —</span>
+  </div>
+
+  <div id="quick-game-card" class="quick-game-card">
+    <div class="quick-game-head">
+      <span class="tele-label">Now playing</span>
+      <strong id="quick-running-title">No game running</strong>
+    </div>
+    <div class="quick-game-actions">
+      <button id="quick-resume-btn" type="button" class="btn-play" disabled>▶ Resume</button>
+      <button id="quick-close-game-btn" type="button" class="btn-danger" disabled>✕ Close game</button>
+      <button id="quick-shot-btn" type="button" class="btn-glass">📷 Screenshot</button>
+    </div>
+  </div>
+
+  <div id="quick-controls-card" class="quick-controls-card">
+    <div class="quick-slider-row">
+      <label for="quick-vol-slider">🔊 Volume <strong id="quick-vol-val">70%</strong></label>
+      <div class="quick-slider-wrap">
+        <input id="quick-vol-slider" type="range" min="0" max="100" step="5" value="70">
+        <button id="quick-vol-mute" type="button" class="btn-ghost quick-mini-btn" title="Mute / Unmute">Mute</button>
+      </div>
+    </div>
+    <div class="quick-slider-row">
+      <label for="quick-bright-slider">☀ Brightness <strong id="quick-bright-val">80%</strong></label>
+      <div class="quick-slider-wrap">
+        <input id="quick-bright-slider" type="range" min="5" max="100" step="5" value="80">
+      </div>
+    </div>
+    <div class="quick-power-row">
+      <span class="tele-label">Power Mode (Windows Power Overlay)</span>
+      <div id="quick-power-modes" class="quick-seg" role="group" aria-label="Power mode">
+        <button type="button" data-mode="eco" class="quick-seg-btn">Eco</button>
+        <button type="button" data-mode="balanced" class="quick-seg-btn active">Balanced</button>
+        <button type="button" data-mode="turbo" class="quick-seg-btn">Turbo</button>
+      </div>
+      <p class="setting-hint">Safe driver-free OS power mode. For custom per-watt APU TDP on Ally X, use Armoury Crate SE or Handheld Companion.</p>
+    </div>
   </div>
 
   <div class="gm-hero-card">
@@ -1174,5 +1245,23 @@
 <script src="profiles.js"></script>
 <script src="app.js"></script>
 <script src="stats.js"></script>
+<!-- Controller-navigable On-Screen Keyboard -->
+<div id="osk-modal" class="osk-modal" hidden role="dialog" aria-modal="true" aria-label="On-screen keyboard">
+  <div class="osk-shell">
+    <div class="osk-head">
+      <input id="osk-preview" type="text" readonly aria-label="Search query preview" placeholder="Type to search games…">
+      <button id="osk-done" type="button" class="btn-play">Search</button>
+      <button id="osk-close" type="button" class="btn-ghost">Close</button>
+    </div>
+    <div id="osk-grid" class="osk-grid"></div>
+    <div class="osk-hints">
+      <span><kbd>A</kbd> Type</span>
+      <span><kbd>X</kbd> Backspace</span>
+      <span><kbd>Y</kbd> Space</span>
+      <span><kbd>LB/RB</kbd> 123 / ABC</span>
+      <span><kbd>B</kbd> Close</span>
+    </div>
+  </div>
+</div>
 </body>
 </html>

@@ -1041,6 +1041,10 @@ const SETTINGS_DEFAULTS = {
   language: DEFAULT_LANG,
   bigPicture: true,
   fastColdStart: true,
+  handheldScale: "auto",
+  overlayCombo: "view_plus_menu",
+  navHaptics: true,
+  oskEnabled: true,
   startFullscreen: true,
   confirmQuit: true,
   advancedDefault: false,
@@ -3790,7 +3794,22 @@ document.addEventListener("keydown", (e) => {
 // ---- Subtle Console UI Sounds (Web Audio API) -----------------------
 
 let audioCtx = null;
+function triggerNavHaptic(kind) {
+  if (!settings.navHaptics) return;
+  try {
+    const pad = [...(navigator.getGamepads?.() || [])].find(Boolean);
+    if (!pad?.vibrationActuator) return;
+    const isSelect = kind === "select";
+    pad.vibrationActuator.playEffect("dual-rumble", {
+      duration: isSelect ? 32 : 16,
+      strongMagnitude: isSelect ? 0.22 : 0.08,
+      weakMagnitude: isSelect ? 0.28 : 0.12,
+    }).catch(() => {});
+  } catch { /* ignore */ }
+}
+
 function playUiSound(kind) {
+  triggerNavHaptic(kind);
   if (!settings.uiSounds) return;
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -5004,6 +5023,8 @@ function pollGamepad() {
       prevButtons.set(i, pressed);
       return pressed && !was;
     };
+    const oskEl = document.getElementById("osk-modal");
+    const inOsk = !!(oskEl && !oskEl.hidden);
     const llm = document.getElementById("launch-log-modal");
     const inLaunchLog = !!(llm && !llm.hidden);
     const lb = document.getElementById("shot-lightbox");
@@ -5013,7 +5034,18 @@ function pollGamepad() {
     const activeBox = activeModalOrPanel();
     const inPanel = !!activeBox;
 
-    if (inLaunchLog) {
+    if (inOsk) {
+      if (edge(12)) { playUiSound("move"); moveOskFocus(0, -1); }
+      if (edge(13)) { playUiSound("move"); moveOskFocus(0, 1); }
+      if (edge(14)) { playUiSound("move"); moveOskFocus(-1, 0); }
+      if (edge(15)) { playUiSound("move"); moveOskFocus(1, 0); }
+      if (edge(0)) { playUiSound("select"); pressOskActiveKey(); }
+      if (edge(1)) { playUiSound("back"); closeOsk(false); }
+      if (edge(2)) { playUiSound("back"); oskBackspace(); }
+      if (edge(3)) { playUiSound("move"); oskInsert(" "); }
+      if (edge(4) || edge(5)) { playUiSound("move"); toggleOskSymbols(); }
+      if (edge(9)) { playUiSound("select"); closeOsk(true); }
+    } else if (inLaunchLog) {
       if (edge(12)) scrollLaunchLog(-1);
       if (edge(13)) scrollLaunchLog(1);
       if (edge(14)) { playUiSound("move"); movePanelFocus("ArrowLeft"); }
@@ -5040,8 +5072,16 @@ function pollGamepad() {
     } else {
       if (edge(12)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowUp") : move(0, -1); }
       if (edge(13)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowDown") : move(0, 1); }
-      if (edge(14)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowLeft") : move(-1, 0); }
-      if (edge(15)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowRight") : move(1, 0); }
+      if (edge(14)) {
+        playUiSound("move");
+        if (inPanel && !adjustFocusedRange(-1)) movePanelFocus("ArrowLeft");
+        else if (!inPanel) move(-1, 0);
+      }
+      if (edge(15)) {
+        playUiSound("move");
+        if (inPanel && !adjustFocusedRange(1)) movePanelFocus("ArrowRight");
+        else if (!inPanel) move(1, 0);
+      }
       if (edge(0)) {
         if (inPanel) {
           const el = activeBox.contains(document.activeElement)
@@ -5087,7 +5127,7 @@ function pollGamepad() {
         render();
       }
     }
-    if (edge(16)) openQuickPanel(); // Guide / Xbox / PS button
+    checkHandheldOverlayCombo(pad);
 
     const now = performance.now();
     const dz = settings.deadzone || 0.5;
@@ -5096,14 +5136,17 @@ function pollGamepad() {
       const ay = pad.axes[1] || 0;
       if (Math.abs(ax) > dz) {
         playUiSound("move");
-        if (inSwitcher) moveSwitcher(ax > 0 ? 1 : -1);
+        if (inOsk) moveOskFocus(ax > 0 ? 1 : -1, 0);
+        else if (inSwitcher) moveSwitcher(ax > 0 ? 1 : -1);
         else if (inLaunchLog) movePanelFocus(ax > 0 ? "ArrowRight" : "ArrowLeft");
         else if (inPanel) movePanelFocus(ax > 0 ? "ArrowRight" : "ArrowLeft");
         else move(ax > 0 ? 1 : -1, 0);
         lastStickMove = now;
       } else if (Math.abs(ay) > dz) {
         playUiSound("move");
-        if (inLaunchLog) {
+        if (inOsk) {
+          moveOskFocus(0, ay > 0 ? 1 : -1);
+        } else if (inLaunchLog) {
           scrollLaunchLog(ay > 0 ? 1 : -1);
         } else if (!inSwitcher) {
           inPanel ? movePanelFocus(ay > 0 ? "ArrowDown" : "ArrowUp") : move(0, ay > 0 ? 1 : -1);
@@ -5785,3 +5828,468 @@ document.getElementById("launch-log-clear")?.addEventListener("click", async () 
     toast(`Could not clear launch logs: ${e}`, true);
   }
 });
+
+
+// ---- Handheld Layout, Top Bar Status, Quick Menu Controls, OSK & Touch ----
+
+let lastOverlayComboTriggered = false;
+let guideHoldStartAt = 0;
+let quickVolMuted = false;
+
+function isHandheldViewport() {
+  const w = window.innerWidth || 1920;
+  const h = window.innerHeight || 1080;
+  const dpr = window.devicePixelRatio || 1;
+  if (w <= 1366 && h <= 860 && w >= 800) return true;
+  if (dpr >= 1.4 && w <= 1400 && h <= 900) return true;
+  return false;
+}
+
+function applyHandheldLayout() {
+  const pref = settings.handheldScale || "auto";
+  let enable = false;
+  let scale = "standard";
+  if (pref === "off") {
+    enable = false;
+  } else if (pref === "standard") {
+    enable = true;
+    scale = "standard";
+  } else if (pref === "large") {
+    enable = true;
+    scale = "large";
+  } else {
+    enable = !!(detectedHandheldProfile?.is_handheld || isHandheldViewport());
+    scale = "standard";
+  }
+  document.body.classList.toggle("handheld-ui", enable);
+  if (enable) document.body.dataset.handheldScale = scale;
+  else delete document.body.dataset.handheldScale;
+}
+
+function adjustFocusedRange(dir) {
+  const el = document.activeElement;
+  if (!el || el.tagName !== "INPUT" || el.type !== "range") return false;
+  const step = Number(el.step) || 5;
+  const min = Number(el.min) || 0;
+  const max = Number(el.max) || 100;
+  const next = Math.max(min, Math.min(max, Number(el.value) + dir * step));
+  el.value = String(next);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+
+function checkHandheldOverlayCombo(pad) {
+  const combo = settings.overlayCombo || "view_plus_menu";
+  if (combo === "disabled") return;
+  const b = (i) => !!pad.buttons[i]?.pressed;
+  let active = false;
+  if (combo === "view_plus_menu") {
+    active = b(8) && b(9);
+  } else if (combo === "lb_rb_menu") {
+    active = b(4) && b(5) && b(9);
+  } else if (combo === "guide_long_press") {
+    if (b(16)) {
+      if (!guideHoldStartAt) guideHoldStartAt = performance.now();
+      active = performance.now() - guideHoldStartAt >= 450;
+    } else {
+      guideHoldStartAt = 0;
+    }
+  }
+  if (active && !lastOverlayComboTriggered) {
+    lastOverlayComboTriggered = true;
+    toggleHandheldQuickOverlay(true);
+  } else if (!active) {
+    lastOverlayComboTriggered = false;
+  }
+}
+
+async function toggleHandheldQuickOverlay(fromGlobalCombo = false) {
+  const drawer = document.getElementById("quick-panel");
+  if (!drawer) return;
+  const opening = drawer.hidden;
+  if (opening && fromGlobalCombo && invoke) {
+    invoke("handheld_bring_to_front").catch(() => {});
+  }
+  await openQuickPanel();
+  if (opening) {
+    refreshHandheldQuickControls().catch(() => {});
+  }
+}
+
+function updateHeaderStatusUI(st) {
+  const wifiEl = document.getElementById("hdr-wifi");
+  const battWrap = document.getElementById("hdr-battery");
+  const battTxt = document.getElementById("hdr-battery-text");
+  const qClock = document.getElementById("quick-clock");
+  const qWifi = document.getElementById("quick-wifi-pill");
+  const qBatt = document.getElementById("quick-batt-pill");
+
+  const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (qClock) qClock.textContent = nowStr;
+
+  const online = st ? !!st.wifi_connected : navigator.onLine !== false;
+  if (wifiEl) {
+    wifiEl.classList.toggle("online", online);
+    wifiEl.classList.toggle("offline", !online);
+    wifiEl.title = st?.wifi_ssid ? `Wi-Fi: ${st.wifi_ssid}` : online ? "Online" : "Offline";
+  }
+  if (qWifi) {
+    qWifi.textContent = st?.wifi_ssid
+      ? `Wi-Fi: ${st.wifi_ssid}`
+      : online
+        ? "Wi-Fi: Connected"
+        : "Wi-Fi: Offline";
+  }
+
+  const pct = st?.battery_percent;
+  const charging = !!st?.charging;
+  if (typeof pct === "number" && battWrap && battTxt) {
+    battWrap.hidden = false;
+    battTxt.textContent = `${pct}%${charging ? " ⚡" : ""}`;
+    battWrap.classList.toggle("low-batt", !charging && pct <= 20);
+    battWrap.classList.toggle("charging", charging);
+    if (qBatt) qBatt.textContent = `Battery: ${pct}%${charging ? " ⚡" : ""}`;
+  } else if (qBatt) {
+    qBatt.textContent = "Power: AC";
+  }
+}
+
+async function refreshHandheldQuickControls() {
+  const titleEl = document.getElementById("quick-running-title");
+  const resumeBtn = document.getElementById("quick-resume-btn");
+  const closeBtn = document.getElementById("quick-close-game-btn");
+  const hasRunning = !!currentRunningGame;
+  if (titleEl) titleEl.textContent = hasRunning ? currentRunningGame.title : "No game running";
+  if (resumeBtn) resumeBtn.disabled = !hasRunning;
+  if (closeBtn) closeBtn.disabled = !hasRunning;
+
+  if (invoke) {
+    try {
+      const st = await invoke("handheld_quick_status");
+      updateHeaderStatusUI(st);
+      const volSlider = document.getElementById("quick-vol-slider");
+      const volVal = document.getElementById("quick-vol-val");
+      if (typeof st.volume_percent === "number" && volSlider && volVal) {
+        volSlider.value = String(st.volume_percent);
+        volVal.textContent = `${st.volume_percent}%`;
+      }
+      quickVolMuted = !!st.volume_muted;
+      const muteBtn = document.getElementById("quick-vol-mute");
+      if (muteBtn) muteBtn.textContent = quickVolMuted ? "Unmute" : "Mute";
+
+      const brSlider = document.getElementById("quick-bright-slider");
+      const brVal = document.getElementById("quick-bright-val");
+      if (typeof st.brightness_percent === "number" && brSlider && brVal) {
+        brSlider.value = String(st.brightness_percent);
+        brVal.textContent = `${st.brightness_percent}%`;
+      }
+      if (brSlider) brSlider.disabled = !st.brightness_supported;
+
+      document.querySelectorAll("#quick-power-modes .quick-seg-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.mode === st.power_mode);
+      });
+    } catch { /* ignore on resume */ }
+  } else {
+    let pct = 86;
+    let charging = true;
+    if (navigator.getBattery) {
+      try {
+        const b = await navigator.getBattery();
+        pct = Math.round((b.level || 0.86) * 100);
+        charging = !!b.charging;
+      } catch { /* ignore */ }
+    }
+    updateHeaderStatusUI({ wifi_connected: navigator.onLine !== false, battery_percent: pct, charging });
+  }
+}
+
+// Wire Quick Menu controls
+document.getElementById("quick-resume-btn")?.addEventListener("click", async () => {
+  const drawer = document.getElementById("quick-panel");
+  if (drawer) drawer.hidden = true;
+  if (invoke) {
+    try { await invoke("handheld_resume_game"); } catch { /* ignore */ }
+  }
+  toast(`Resuming ${currentRunningGame?.title || "game"}`);
+});
+
+document.getElementById("quick-close-game-btn")?.addEventListener("click", async () => {
+  if (!invoke || !currentRunningGame) return;
+  try {
+    await invoke("stop_running_game");
+    toast(`Closed ${currentRunningGame.title}`);
+    currentRunningGame = null;
+    refreshHandheldQuickControls();
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("quick-shot-btn")?.addEventListener("click", async () => {
+  if (!invoke) {
+    toast("Screenshot saved (preview mode).");
+    return;
+  }
+  try {
+    const path = await invoke("handheld_take_screenshot");
+    toast(`Screenshot saved: ${path}`);
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+const quickVolSlider = document.getElementById("quick-vol-slider");
+const quickVolVal = document.getElementById("quick-vol-val");
+quickVolSlider?.addEventListener("input", () => {
+  if (quickVolVal) quickVolVal.textContent = `${quickVolSlider.value}%`;
+});
+quickVolSlider?.addEventListener("change", async () => {
+  const v = Number(quickVolSlider.value);
+  if (invoke) {
+    try { await invoke("handheld_set_volume", { percent: v, muted: false }); quickVolMuted = false; }
+    catch (e) { toast(String(e)); }
+  }
+});
+document.getElementById("quick-vol-mute")?.addEventListener("click", async () => {
+  quickVolMuted = !quickVolMuted;
+  const btn = document.getElementById("quick-vol-mute");
+  if (btn) btn.textContent = quickVolMuted ? "Unmute" : "Mute";
+  const v = Number(quickVolSlider?.value || 70);
+  if (invoke) {
+    try { await invoke("handheld_set_volume", { percent: v, muted: quickVolMuted }); }
+    catch (e) { toast(String(e)); }
+  }
+});
+
+const quickBrightSlider = document.getElementById("quick-bright-slider");
+const quickBrightVal = document.getElementById("quick-bright-val");
+quickBrightSlider?.addEventListener("input", () => {
+  if (quickBrightVal) quickBrightVal.textContent = `${quickBrightSlider.value}%`;
+});
+quickBrightSlider?.addEventListener("change", async () => {
+  const v = Number(quickBrightSlider.value);
+  if (invoke) {
+    try { await invoke("handheld_set_brightness", { percent: v }); }
+    catch (e) { toast(String(e)); }
+  }
+});
+
+document.querySelectorAll("#quick-power-modes .quick-seg-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const mode = btn.dataset.mode;
+    document.querySelectorAll("#quick-power-modes .quick-seg-btn").forEach((b) =>
+      b.classList.toggle("active", b === btn)
+    );
+    if (invoke) {
+      try {
+        await invoke("handheld_set_power_mode", { mode });
+        toast(`Power mode: ${mode}`);
+      } catch (e) {
+        toast(String(e));
+      }
+    } else {
+      toast(`Power mode: ${mode}`);
+    }
+  });
+});
+
+// Wire Handheld settings controls
+const setHhScale = document.getElementById("set-handheld-scale");
+if (setHhScale) {
+  setHhScale.value = settings.handheldScale || "auto";
+  setHhScale.addEventListener("change", () => {
+    settings.handheldScale = setHhScale.value;
+    saveSettings();
+    applyHandheldLayout();
+  });
+}
+const setOverlayCombo = document.getElementById("set-overlay-combo");
+if (setOverlayCombo) {
+  setOverlayCombo.value = settings.overlayCombo || "view_plus_menu";
+  setOverlayCombo.addEventListener("change", () => {
+    settings.overlayCombo = setOverlayCombo.value;
+    saveSettings();
+  });
+}
+const setNavHaptics = document.getElementById("set-nav-haptics");
+if (setNavHaptics) {
+  setNavHaptics.checked = settings.navHaptics !== false;
+  setNavHaptics.addEventListener("change", () => {
+    settings.navHaptics = setNavHaptics.checked;
+    saveSettings();
+  });
+}
+const setOskEnabled = document.getElementById("set-osk-enabled");
+if (setOskEnabled) {
+  setOskEnabled.checked = settings.oskEnabled !== false;
+  setOskEnabled.addEventListener("change", () => {
+    settings.oskEnabled = setOskEnabled.checked;
+    saveSettings();
+    const trig = document.getElementById("search-osk-btn");
+    if (trig) trig.hidden = !settings.oskEnabled;
+  });
+}
+
+// Global keyboard shortcuts for Quick Menu: Ctrl+Shift+O or F12
+window.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "o") || e.key === "F12") {
+    e.preventDefault();
+    toggleHandheldQuickOverlay(false);
+  }
+});
+
+// ---- Built-in Controller-Navigable On-Screen Keyboard (OSK) ---------
+
+const OSK_ALPHA = [
+  ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+  ["A", "S", "D", "F", "G", "H", "J", "K", "L", "⌫"],
+  ["Z", "X", "C", "V", "B", "N", "M", "-", "'", "Clear"],
+  ["123", "Space", "Search"],
+];
+const OSK_SYMBOLS = [
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+  ["!", "@", "#", ":", ".", "/", "_", "+", "&", "⌫"],
+  ["(", ")", "[", "]", "?", ",", ";", "=", "*", "Clear"],
+  ["ABC", "Space", "Search"],
+];
+let oskSymbols = false;
+let oskRow = 0;
+let oskCol = 0;
+let oskValue = "";
+
+function renderOsk() {
+  const grid = document.getElementById("osk-grid");
+  const prev = document.getElementById("osk-preview");
+  if (!grid || !prev) return;
+  prev.value = oskValue;
+  const rows = oskSymbols ? OSK_SYMBOLS : OSK_ALPHA;
+  oskRow = Math.max(0, Math.min(oskRow, rows.length - 1));
+  oskCol = Math.max(0, Math.min(oskCol, rows[oskRow].length - 1));
+  grid.innerHTML = rows
+    .map((row, r) => {
+      const btns = row
+        .map((key, c) => {
+          const cls = [
+            "osk-key",
+            key === "Space" ? "space" : key.length > 2 ? "wide" : "",
+            r === oskRow && c === oskCol ? "active" : "",
+          ].filter(Boolean).join(" ");
+          return `<button type="button" class="${cls}" data-r="${r}" data-c="${c}" data-k="${escapeHtml(key)}">${escapeHtml(key)}</button>`;
+        })
+        .join("");
+      return `<div class="osk-row">${btns}</div>`;
+    })
+    .join("");
+  grid.querySelectorAll(".osk-key").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      oskRow = Number(btn.dataset.r);
+      oskCol = Number(btn.dataset.c);
+      handleOskKey(btn.dataset.k);
+    });
+  });
+}
+
+function openOsk() {
+  if (settings.oskEnabled === false) return;
+  const modal = document.getElementById("osk-modal");
+  if (!modal) return;
+  oskValue = searchText || document.getElementById("search")?.value || "";
+  oskRow = 0;
+  oskCol = 0;
+  modal.hidden = false;
+  renderOsk();
+}
+
+function closeOsk(applySearch) {
+  const modal = document.getElementById("osk-modal");
+  if (modal) modal.hidden = true;
+  if (applySearch) {
+    const searchEl = document.getElementById("search");
+    if (searchEl) {
+      searchEl.value = oskValue;
+      searchText = oskValue;
+      focusRow = 0;
+      focusIndex = 0;
+      render();
+    }
+  }
+}
+
+function oskInsert(ch) {
+  oskValue += ch;
+  renderOsk();
+}
+
+function oskBackspace() {
+  oskValue = oskValue.slice(0, -1);
+  renderOsk();
+}
+
+function toggleOskSymbols() {
+  oskSymbols = !oskSymbols;
+  renderOsk();
+}
+
+function handleOskKey(key) {
+  if (key === "⌫") oskBackspace();
+  else if (key === "Clear") { oskValue = ""; renderOsk(); }
+  else if (key === "Space") oskInsert(" ");
+  else if (key === "123" || key === "ABC") toggleOskSymbols();
+  else if (key === "Search") closeOsk(true);
+  else oskInsert(key.toLowerCase());
+}
+
+function moveOskFocus(dx, dy) {
+  const rows = oskSymbols ? OSK_SYMBOLS : OSK_ALPHA;
+  oskRow = (oskRow + dy + rows.length) % rows.length;
+  const cols = rows[oskRow].length;
+  oskCol = (oskCol + dx + cols) % cols;
+  renderOsk();
+}
+
+function pressOskActiveKey() {
+  const rows = oskSymbols ? OSK_SYMBOLS : OSK_ALPHA;
+  const key = rows[oskRow]?.[oskCol];
+  if (key) handleOskKey(key);
+}
+
+document.getElementById("search-osk-btn")?.addEventListener("click", openOsk);
+document.getElementById("osk-done")?.addEventListener("click", () => closeOsk(true));
+document.getElementById("osk-close")?.addEventListener("click", () => closeOsk(false));
+
+// ---- Touch & Swipe Gestures (Edge swipe to open/close Quick Menu) ---
+
+let touchStartX = 0;
+let touchStartY = 0;
+window.addEventListener("touchstart", (e) => {
+  const t = e.touches?.[0];
+  if (!t) return;
+  touchStartX = t.clientX;
+  touchStartY = t.clientY;
+}, { passive: true });
+
+window.addEventListener("touchend", (e) => {
+  const t = e.changedTouches?.[0];
+  if (!t) return;
+  const dx = t.clientX - touchStartX;
+  const dy = Math.abs(t.clientY - touchStartY);
+  if (dy > 60) return;
+  const drawer = document.getElementById("quick-panel");
+  if (!drawer) return;
+  // Swipe left from right edge -> open Quick Menu
+  if (drawer.hidden && touchStartX > window.innerWidth - 38 && dx < -55) {
+    toggleHandheldQuickOverlay(false);
+  } else if (!drawer.hidden && dx > 70) {
+    // Swipe right -> dismiss Quick Menu
+    drawer.hidden = true;
+  }
+}, { passive: true });
+
+// Initialize Handheld Layout & Top Bar Status polling
+window.addEventListener("resize", applyHandheldLayout);
+applyHandheldLayout();
+refreshHandheldQuickControls();
+setInterval(() => {
+  refreshHandheldQuickControls().catch(() => {});
+}, 30000);
