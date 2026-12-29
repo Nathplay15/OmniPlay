@@ -42,6 +42,8 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
   - Added a controller-navigable 18-button remapping, deadzone stepper, Y-axis inversion, and Turbo editor to both **Game Settings** and **Settings → Controller**, plus gamepad `A`/`X` cycling for focused dropdowns in panels.
 - **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0, new Unreleased features, and what remains for v1.0.0.
 
+- **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
+
 ## 0.9.0
 
 Security hardening, integrated **Xbox Cloud Gaming (Game Pass)**, **Weekly Free Games tracker**, **Xbox Ally X App Switcher**, **Smart Shelves**, and **Console Power Menu**:
