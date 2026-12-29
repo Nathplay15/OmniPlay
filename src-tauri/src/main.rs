@@ -42,6 +42,7 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+mod handheld_sys;
 mod profiles_cmd;
 
 use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
@@ -3546,6 +3547,63 @@ async fn install_update(app: tauri::AppHandle, channel: String) -> Result<(), St
 }
 
 #[tauri::command]
+async fn handheld_quick_status() -> Result<handheld_sys::QuickSystemStatus, String> {
+    tauri::async_runtime::spawn_blocking(handheld_sys::quick_status)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn handheld_set_brightness(percent: u8) -> Result<u8, String> {
+    tauri::async_runtime::spawn_blocking(move || handheld_sys::set_brightness(percent))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn handheld_set_volume(percent: u8, muted: Option<bool>) -> Result<u8, String> {
+    tauri::async_runtime::spawn_blocking(move || handheld_sys::set_volume(percent, muted))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn handheld_set_power_mode(mode: String) -> Result<String, String> {
+    let parsed = omniplay_core::handheld::parse_power_mode(&mode)
+        .ok_or_else(|| format!("Unsupported power mode: {mode}"))?;
+    tauri::async_runtime::spawn_blocking(move || handheld_sys::set_power_mode(parsed))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn handheld_take_screenshot() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(handheld_sys::take_screenshot)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn handheld_bring_to_front(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_always_on_top(true);
+        let _ = win.set_focus();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn handheld_resume_game(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_always_on_top(false);
+        let _ = win.minimize();
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn get_boot_flags(state: State<'_, AppState>) -> omniplay_core::handheld::BootArgs {
     state.boot_args.clone()
 }
@@ -4089,6 +4147,13 @@ fn main() {
             app_version,
             check_update,
             install_update,
+            handheld_quick_status,
+            handheld_set_brightness,
+            handheld_set_volume,
+            handheld_set_power_mode,
+            handheld_take_screenshot,
+            handheld_bring_to_front,
+            handheld_resume_game,
             get_boot_flags,
             detect_handheld_device,
             autostart_status,

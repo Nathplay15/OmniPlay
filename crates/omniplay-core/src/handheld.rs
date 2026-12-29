@@ -338,6 +338,56 @@ impl Default for HandheldConfig {
     }
 }
 
+// ---- Quick-menu system control helpers ----------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PowerMode {
+    Eco,
+    Balanced,
+    Turbo,
+}
+
+/// Clamp screen brightness to a safe readable floor (5%..=100%) so a user
+/// on a handheld never accidentally blacks out their panel.
+pub fn clamp_brightness(percent: u8) -> u8 {
+    percent.clamp(5, 100)
+}
+
+/// Clamp audio volume to 0%..=100%.
+pub fn clamp_volume(percent: u8) -> u8 {
+    percent.min(100)
+}
+
+pub fn parse_power_mode(raw: &str) -> Option<PowerMode> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "eco" | "power_saver" | "power-saver" | "battery" | "silent" => Some(PowerMode::Eco),
+        "balanced" | "normal" | "performance" => Some(PowerMode::Balanced),
+        "turbo" | "best_performance" | "best-performance" | "high" | "max" => {
+            Some(PowerMode::Turbo)
+        }
+        _ => None,
+    }
+}
+
+pub fn power_mode_label(mode: PowerMode) -> &'static str {
+    match mode {
+        PowerMode::Eco => "eco",
+        PowerMode::Balanced => "balanced",
+        PowerMode::Turbo => "turbo",
+    }
+}
+
+/// Standard Windows 10/11 Power Overlay Scheme GUIDs for
+/// `PowerSetActiveOverlayScheme` (kernel-driver-free, per-session safe).
+pub fn windows_power_overlay_guid(mode: PowerMode) -> &'static str {
+    match mode {
+        PowerMode::Eco => "961cc777-2547-4f9d-8174-7d86181b8a7a",
+        PowerMode::Balanced => "00000000-0000-0000-0000-000000000000",
+        PowerMode::Turbo => "ded574b5-45a0-4f42-8737-46345c09c238",
+    }
+}
+
 // ---- Sensors, performance profiles & travel mode --------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -604,6 +654,28 @@ mod tests {
         assert_eq!(
             format_overlay_combo(OverlayCombo::ViewPlusMenu),
             "View + Menu"
+        );
+    }
+
+    #[test]
+    fn quick_menu_clamping_and_power_modes() {
+        assert_eq!(clamp_brightness(0), 5);
+        assert_eq!(clamp_brightness(4), 5);
+        assert_eq!(clamp_brightness(72), 72);
+        assert_eq!(clamp_brightness(140), 100);
+        assert_eq!(clamp_volume(0), 0);
+        assert_eq!(clamp_volume(55), 55);
+        assert_eq!(clamp_volume(180), 100);
+
+        assert_eq!(parse_power_mode("eco"), Some(PowerMode::Eco));
+        assert_eq!(parse_power_mode("power-saver"), Some(PowerMode::Eco));
+        assert_eq!(parse_power_mode("balanced"), Some(PowerMode::Balanced));
+        assert_eq!(parse_power_mode("turbo"), Some(PowerMode::Turbo));
+        assert_eq!(parse_power_mode("best-performance"), Some(PowerMode::Turbo));
+        assert_eq!(parse_power_mode("invalid"), None);
+        assert_eq!(
+            windows_power_overlay_guid(PowerMode::Turbo),
+            "ded574b5-45a0-4f42-8737-46345c09c238"
         );
     }
 

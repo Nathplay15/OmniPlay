@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Handheld Big Picture UX (ROG Ally X & Windows/Linux handhelds)**: hardware auto-detection, `--big-picture` boot & fast cold start, Modern Standby sleep/resume recovery, in-game Quick Menu (volume, brightness, driver-free power modes, Resume/Close game, screenshot), sticky top bar with battery & Wi-Fi, built-in controller On-Screen Keyboard, touch/swipe support, navigation haptics, and 120 Hz compositor-only animations.
+
 ## Unreleased
 
 - **Microsoft Store platform availability**: On Linux and macOS, Microsoft Store and PC Game Pass library scanning is skipped, and native installation and launching of these games are blocked in both the interface and the backend. Such games appear greyed out with a Windows-only badge, offer **Play in the cloud** when Xbox Cloud Gaming supports the title, and can be hidden with **Only playable**. Settings and Stores & accounts explain the limitation. Windows behaviour is unchanged. EA app, Ubisoft Connect, Battle.net and Rockstar Windows launchers now use Wine or Proton outside Windows and are never started directly there.
