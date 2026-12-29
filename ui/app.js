@@ -914,6 +914,7 @@ const ADVANCED_FEATURES = [
     ["Achievements", "achievements", "working", "Steam Web API achievements with icons, rarity percentages, and local caching in Game Detail."],
     ["Screenshot gallery", "screenshots", "working", "Per-game local screenshot gallery (Steam, OmniPlay captures, game folders) with fullscreen lightbox."],
     ["Playtime tracking", "playtime", "working", "Local session history persisted per game."],
+    ["Playtime statistics", "sessions", "working", "Stats page with total and per-game playtime, daily charts, streaks and a monthly recap."],
     ["Wishlist, prices & free games", "wishlist", "logic", "Best price, historical low, alerts, free-game claim deadlines."],
     ["Random pick (Surprise Me!)", "shuffle", "working", "Pick a random game in 1 click from the Quick Console panel.", "quick"],
     ["Gaming journal", "journal", "logic", "Sessions, notes, streaks, Markdown export. Local only."],
