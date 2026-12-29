@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
+
 ## 0.10.0
 
 - **Fixed Epic Games launch failures reported as "fsync: up and running"**:
@@ -42,8 +46,6 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
   - Added a controller-navigable 18-button remapping, deadzone stepper, Y-axis inversion, and Turbo editor to both **Game Settings** and **Settings → Controller**, plus gamepad `A`/`X` cycling for focused dropdowns in panels.
 - **CI & release packaging**: modernized GitHub workflows, pinned macOS runners to `macos-15`, fixed the Windows release-notes encoding failure, and made Flatpak publishing independent of unrelated platform build failures.
 - **Docs**: updated `docs/roadmap.md` to match what shipped in v0.10.0 and what remains for v1.0.0.
-
-- **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
 
 ## 0.9.0
 
