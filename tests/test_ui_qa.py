@@ -190,6 +190,12 @@ check("steam_status" in shell and "steam_start_hidden" in shell and "steam_shutd
       "Invisible Steam commands missing in shell")
 check("set-steam-bg-enabled" in html and "refreshSteamStatus" in js,
       "Settings -> Steam UI not wired")
+check("fetch_game_hltb" in shell and "fetch_game_achievements" in shell,
+      "HLTB / achievements commands missing in shell")
+check("list_game_screenshots" in shell and "import_game_screenshot" in shell,
+      "screenshot gallery commands missing in shell")
+check('"shot-lightbox"' in js and 'id="shot-lightbox"' in html,
+      "screenshot lightbox missing or not registered in OVERLAY_IDS")
 
 if failures:
     print("UI QA failures:")

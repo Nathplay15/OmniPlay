@@ -635,12 +635,29 @@
       <p class="panel-sub" data-i18n="free_sub">Live free game drops from Epic Games Store — claim them before they expire.</p>
     </div>
     <div class="panel-head-actions">
+      <button id="free-prime-link" type="button" class="btn-glass" data-i18n="free_prime_btn">Prime Gaming ↗</button>
       <button id="free-refresh" type="button" class="btn-primary" data-i18n="btn_rescan_short">Refresh</button>
       <button id="free-close" type="button" class="btn-ghost" data-i18n="btn_close">Close</button>
     </div>
   </div>
   <div id="free-list" class="free-grid"></div>
 </section>
+
+<!-- Fullscreen Screenshot Lightbox -->
+<div id="shot-lightbox" class="shot-lightbox" hidden role="dialog" aria-modal="true" aria-label="Screenshot viewer">
+  <div class="shot-lb-bar">
+    <div class="shot-lb-info">
+      <strong id="shot-lb-caption"></strong>
+      <span id="shot-lb-counter" class="setting-hint"></span>
+    </div>
+    <button id="shot-lb-close" type="button" class="btn-ghost" data-i18n="btn_close">Close</button>
+  </div>
+  <div class="shot-lb-stage">
+    <button id="shot-lb-prev" type="button" class="btn-glass shot-lb-nav" aria-label="Previous screenshot">‹</button>
+    <img id="shot-lb-img" class="shot-lb-img" alt="">
+    <button id="shot-lb-next" type="button" class="btn-glass shot-lb-nav" aria-label="Next screenshot">›</button>
+  </div>
+</div>
 
 <!-- Xbox Ally X style App Switcher / Quick Resume overlay (Tab) -->
 <div id="switcher-overlay" class="switcher-overlay" hidden role="dialog" aria-modal="true" aria-label="App Switcher">
@@ -906,6 +923,62 @@
   <div class="panel-card gd-about">
     <h3 data-i18n="gd_about">About this game</h3>
     <p id="gd-description" class="gd-desc"></p>
+  </div>
+
+  <div id="gd-hltb-card" class="panel-card gd-insights-card">
+    <div class="gd-section-head">
+      <h3 data-i18n="gd_hltb">HowLongToBeat</h3>
+      <div class="gd-section-actions">
+        <button id="gd-hltb-refresh" type="button" class="btn-ghost" data-i18n="btn_rescan_short">Refresh</button>
+        <button id="gd-hltb-link" type="button" class="btn-glass">HLTB ↗</button>
+      </div>
+    </div>
+    <p id="gd-hltb-status" class="setting-hint" hidden></p>
+    <div id="gd-hltb-grid" class="gd-hltb-grid">
+      <div class="gd-hltb-tile">
+        <span class="tele-label" data-i18n="gd_hltb_main">Main Story</span>
+        <strong id="gd-hltb-main">—</strong>
+      </div>
+      <div class="gd-hltb-tile">
+        <span class="tele-label" data-i18n="gd_hltb_plus">Main + Sides</span>
+        <strong id="gd-hltb-plus">—</strong>
+      </div>
+      <div class="gd-hltb-tile">
+        <span class="tele-label" data-i18n="gd_hltb_complete">Completionist</span>
+        <strong id="gd-hltb-complete">—</strong>
+      </div>
+    </div>
+  </div>
+
+  <div id="gd-achievements-card" class="panel-card gd-insights-card">
+    <div class="gd-section-head">
+      <div class="gd-section-title">
+        <h3 data-i18n="gd_achievements">Achievements</h3>
+        <span id="gd-ach-pill" class="hero-pill" hidden></span>
+      </div>
+      <div class="gd-section-actions">
+        <button id="gd-ach-refresh" type="button" class="btn-ghost" data-i18n="btn_rescan_short">Refresh</button>
+      </div>
+    </div>
+    <div id="gd-ach-progress-wrap" class="gd-ach-progress" hidden>
+      <div id="gd-ach-progress-fill" class="gd-ach-fill"></div>
+    </div>
+    <p id="gd-ach-status" class="setting-hint" hidden></p>
+    <div id="gd-ach-list" class="gd-ach-list"></div>
+  </div>
+
+  <div id="gd-screenshots-card" class="panel-card gd-insights-card">
+    <div class="gd-section-head">
+      <div class="gd-section-title">
+        <h3 data-i18n="gd_screenshots">Screenshots</h3>
+        <span id="gd-shots-count" class="hero-pill" hidden></span>
+      </div>
+      <div class="gd-section-actions">
+        <button id="gd-shots-import" type="button" class="btn-glass" data-i18n="gd_import_shot">+ Import screenshot</button>
+      </div>
+    </div>
+    <p id="gd-shots-status" class="setting-hint" hidden></p>
+    <div id="gd-shots-grid" class="gd-shots-grid"></div>
   </div>
 </section>
 

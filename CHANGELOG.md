@@ -24,6 +24,11 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
   - Extended `omniplay-core::steam` with `StateFlags` and byte-level `appmanifest_*.acf` install progress parsing, streaming live Steam install progress into OmniPlay's Downloads panel.
   - Added optional SteamCMD detection, terminal-based Steam Guard login hand-off (no passwords ever stored), live progress parsing, and automatic `appmanifest_*.acf` sync into the primary Steam library folder.
   - Added controller-navigable **Settings → Steam** page with live client status, Start/Shut down controls, background/startup/shutdown toggles, and SteamCMD configuration, plus `docs/steam-invisible.md`.
+- **Game Detail library insights (HowLongToBeat, Achievements & Screenshots)**:
+  - Added `omniplay_core::hltb` with 10-second HTTP timeouts, 14-day persistent local cache (`hltb_cache.json`), title-similarity matching, graceful offline fallback, and wiring into both Game Detail (*Main Story*, *Main + Sides*, *Completionist*) and *Surprise Me!* session-length filtering.
+  - Added `omniplay_core::achievements` using the official Steam Web API (`GetPlayerAchievements`, `GetSchemaForGame`, `GetGlobalAchievementPercentagesForApp`) with 6-hour local caching, icons, unlock timestamps, global rarity percentages, and graceful degradation for non-Steam stores or unconfigured API keys.
+  - Added `omniplay_core::screenshots` scanning Steam userdata screenshots, OmniPlay per-game captures, and game `screenshots/` directories with cross-platform safe `file://` URLs, native screenshot import, and a fullscreen controller-navigable lightbox (`#shot-lightbox`).
+  - Added a 1-click **Prime Gaming ↗** button in the Weekly Free Games panel (live Amazon Prime Gaming drops were skipped because `gaming.amazon.com/graphql` returns HTTP 403 without session cookies and no public unauthenticated API exists).
 - **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0 and what remains for v1.0.0.
 
 ## 0.9.0

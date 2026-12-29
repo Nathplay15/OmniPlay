@@ -61,10 +61,10 @@ or platform wiring remains.
 
 ## Upcoming (v1.0.0)
 
-- [ ] **HowLongToBeat, Achievements & Screenshots in Game Detail**: display main story / completionist playtimes, local screenshot gallery per game, and unlocked achievements.
+- [x] **HowLongToBeat, Achievements & Screenshots in Game Detail**: display main story / Main + Sides / completionist playtimes (cached locally), Steam Web API achievements with icons & rarity percentages (graceful fallback for other stores), and per-game local screenshot gallery with fullscreen controller-navigable lightbox.
 - [ ] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*).
 - [ ] **Per-Game Controller Remapping UI**: expose `omniplay-core::controllers` remapping profiles in Game Settings alongside per-game performance profiles.
-- [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions.
+- [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions (quick-link button added; Amazon's GraphQL endpoint currently returns HTTP 403 without session cookies, so live drops await an official public API).
 - [ ] **Real-hardware & live-account validation**: end-to-end testing on ROG Xbox Ally X, Apple Silicon macOS, Linux handhelds, and live Steam / Epic / GOG / Amazon / itch.io accounts.
 
 ## Packaging & Distribution (Later)
