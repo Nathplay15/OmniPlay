@@ -73,6 +73,8 @@ struct AppState {
     /// so the resulting non-zero exit is not reported as a failed launch.
     stop_requested: Mutex<Option<String>>,
     steam_lifecycle: Mutex<steam_client::SteamLifecycle>,
+    boot_args: omniplay_core::handheld::BootArgs,
+    handheld_profile: omniplay_core::handheld::HandheldProfile,
 }
 
 fn record_running_game(
@@ -113,6 +115,8 @@ impl Default for AppState {
             steam_lifecycle: Mutex::new(steam_client::SteamLifecycle::new(
                 steam_client::detect_steam_client().is_some(),
             )),
+            boot_args: omniplay_core::handheld::parse_boot_args(std::env::args()),
+            handheld_profile: omniplay_core::handheld::detect_current_handheld(),
         }
     }
 }
@@ -3216,6 +3220,16 @@ async fn install_update(app: tauri::AppHandle, channel: String) -> Result<(), St
 }
 
 #[tauri::command]
+fn get_boot_flags(state: State<'_, AppState>) -> omniplay_core::handheld::BootArgs {
+    state.boot_args.clone()
+}
+
+#[tauri::command]
+fn detect_handheld_device(state: State<'_, AppState>) -> omniplay_core::handheld::HandheldProfile {
+    state.handheld_profile.clone()
+}
+
+#[tauri::command]
 fn autostart_status(app: tauri::AppHandle) -> Result<bool, String> {
     app.autolaunch().is_enabled().map_err(|e| e.to_string())
 }
@@ -3630,10 +3644,17 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_autostart::Builder::new()
-                .args(["--big-screen"])
+                .args(["--big-picture"])
                 .build(),
         )
         .setup(|app| {
+            let boot = app.state::<AppState>().boot_args.clone();
+            if boot.big_picture && !boot.windowed {
+                if let Some(win) = app.get_webview_window("main") {
+                    let _ = win.set_fullscreen(true);
+                    let _ = win.set_focus();
+                }
+            }
             let cfg = AppConfig::load();
             if cfg.steam_background.enabled && cfg.steam_background.start_on_launch {
                 let handle = app.handle().clone();
@@ -3737,6 +3758,8 @@ fn main() {
             app_version,
             check_update,
             install_update,
+            get_boot_flags,
+            detect_handheld_device,
             autostart_status,
             autostart_set,
             window_close,

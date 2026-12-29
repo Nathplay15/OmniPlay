@@ -1,67 +1,69 @@
-# Replacing the Xbox launcher at startup on Windows
+# Replacing the Xbox launcher at startup on Windows (ROG Ally X & Handhelds)
 
-Goal: sign in on a Windows handheld (ROG Xbox Ally / Ally X) or
-PC and land in OmniPlay fullscreen, not in the Xbox app. This is
-possible, with honest limits below. Nothing here needs admin
-rights, registry hacks beyond the standard per-user startup entry,
-or third-party tools.
+Goal: power on a Windows handheld (ROG Ally, ROG Ally X, ROG Xbox Ally, Legion Go, MSI Claw) and land straight in OmniPlay Big Picture, instead of the Xbox app or Windows desktop.
 
-## The clean setup
+---
 
-1. **Turn off the Xbox full-screen startup.** Windows Settings →
-   Gaming → **Xbox mode** (older builds: **Full screen
-   experience**) → turn off **Enter Xbox mode on startup**, or
-   set **Choose home app** to **None** to disable Xbox mode
-   entirely. On the ROG Xbox Ally this is the ASUS-documented
-   path; the exact labels depend on your Windows build.
-   This step matters: while Xbox mode owns startup, normal
-   startup apps are deferred until you first switch to the
-   desktop, so OmniPlay would not appear at sign-in.
-2. **Enable OmniPlay at sign-in.** In OmniPlay: **Updates**
-   button → **Startup** → tick "Start OmniPlay when I sign in,
-   straight into fullscreen Big Screen". That registers the
-   standard per-user startup entry (Windows `Run` registry key
-   under your account, via tauri-plugin-autostart; LaunchAgent on
-   macOS, XDG autostart on Linux). Untick it any time to remove
-   the entry; Windows Settings → Apps → Startup shows the same
-   switch from the Windows side.
-3. Restart and sign in: OmniPlay opens fullscreen, gamepad-first,
-   like a console home screen. Your games from Steam, Epic, GOG,
-   itch.io and manual entries are one library, which is the
-   point.
+## Option A — Recommended: Per-user Sign-in Autostart (Safe, 2 Toggles)
 
-## What cannot be replaced, honestly
+Nothing here needs admin rights, registry edits, or third-party tools.
 
-- **The Xbox / Guide button is reserved by Windows.** It opens
-  Game Bar (long-press: Task View on the Ally). No supported
-  Windows API lets an app claim that button, and OmniPlay does
-  not try. Armoury Crate can remap some Ally buttons, and
-  third-party remappers exist, but intercepting the Guide button
-  is fragile, can break with Windows updates, and input-hook
-  tools can trip anti-cheat in online games. Recommendation:
-  leave the Guide button to Game Bar, use OmniPlay's own
-  navigation (D-pad/stick, A/B/X) for everything else.
-- **OmniPlay cannot register as the Xbox mode "home app".**
-  Windows only offers supported home apps there (Xbox, with
-  other stores announced); there is no public registration API
-  for third-party launchers. So OmniPlay cannot get Xbox mode's
-  shell benefits (deferred desktop, trimmed background
-  processes) — it runs as a normal fullscreen app on the
-  desktop session. In practice that costs some RAM versus Xbox
-  mode; it buys a launcher that is actually yours.
-- **Autostart happens after sign-in**, not at the lock screen,
-  and only for your user account. That is how every per-user
-  startup app on Windows works.
-- The Xbox app and Game Bar remain installed and reachable
-  (Win+G, or re-enable Xbox mode in Settings). OmniPlay does
-  not disable or remove Microsoft components; reversing this
-  setup is two toggles.
+1. **Turn off Xbox Full Screen Experience startup.**
+   Open **Windows Settings → Gaming → Xbox mode** (older builds: **Full screen experience**) → turn off **Enter Xbox mode on startup**, or set **Choose home app** to **None**.
+   *(While Xbox mode owns startup, Windows defers normal startup apps until you switch to the desktop.)*
+2. **Enable OmniPlay at sign-in.**
+   In OmniPlay: **Settings → General → "Start OmniPlay in Big Picture at sign-in"**.
+   This registers a standard per-user Windows `Run` entry launching `omniplay.exe --big-picture`. Untick it at any time to remove it.
+3. **Restart and sign in.** OmniPlay opens straight into fullscreen Big Picture with instant cached library rendering.
 
-## If OmniPlay does not appear at sign-in
+---
 
-- Check Xbox mode startup is really off (step 1) — it defers
-  startup apps.
-- Check Windows Settings → Apps → Startup: OmniPlay must be On.
-- Re-tick the option in OmniPlay; the entry points at the
-  installed executable, so reinstalling/moving OmniPlay needs
-  one re-tick.
+## Option B — Advanced (Opt-in): Replace Windows Shell for Your User Account
+
+> **Warning:** Replacing the shell prevents `explorer.exe` (taskbar and desktop) from starting automatically at sign-in. This saves RAM and removes the desktop flash on boot, similar to Xbox FSE, **but you should only use it if you are comfortable opening Task Manager (`Ctrl+Shift+Esc`) to recover**.
+
+### How to enable (reversible, per-user only)
+
+Save a small launcher script (e.g. `%LOCALAPPDATA%\OmniPlay\shell-boot.cmd`) that starts OmniPlay and **automatically falls back to `explorer.exe`** if OmniPlay is missing or exits:
+
+```cmd
+@echo off
+set "OMNI=%LOCALAPPDATA%\OmniPlay\omniplay.exe"
+if exist "%OMNI%" (
+  "%OMNI%" --big-picture
+)
+start "" explorer.exe
+```
+
+Then point **only your user account's** Winlogon Shell at that script in PowerShell:
+
+```powershell
+Set-ItemProperty -Path "HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" -Name "Shell" -Value "$env:LOCALAPPDATA\OmniPlay\shell-boot.cmd"
+```
+
+### How to revert at any time
+
+1. Press **`Ctrl+Shift+Esc`** (or quit OmniPlay, which runs `explorer.exe` via the fallback line above).
+2. In PowerShell or **File → Run new task**, remove the per-user override:
+
+```powershell
+Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Winlogon" -Name "Shell" -ErrorAction SilentlyContinue
+```
+
+Windows immediately falls back to the system default `explorer.exe` on the next sign-in.
+
+---
+
+## Sleep, Resume & Power Button Behavior (Modern Standby)
+
+- **Power button:** On the ROG Ally / Ally X, Windows **Modern Standby (S0ix)** is the default sleep mode. A short press of the power button suspends the handheld; pressing it again resumes directly into OmniPlay.
+- **Hibernate for travel:** If Modern Standby drains battery in a bag, configure **Windows Control Panel → Power Options → Choose what the power buttons do → Hibernate** for battery power. OmniPlay automatically refreshes battery, Wi-Fi, running game status, and controller state when Windows wakes from either Sleep or Hibernate.
+- **In-game Quick Menu combo:** Press **`View + Menu`** on your controller (configurable in **Settings → Handheld**, or `Ctrl+Shift+O` / `F12` on a keyboard) to bring OmniPlay's Quick Menu over a running game for volume, brightness, power mode, screenshot, Resume, or Close game.
+
+---
+
+## Honest Platform Limits
+
+- **Xbox / Guide button & ASUS Armoury Crate buttons:** Windows reserves the Guide button for Game Bar, and ASUS's hardware service owns the two dedicated Ally side buttons. OmniPlay does not install fragile input hooks (which can break after Windows updates or trip online anti-cheat).
+- **Power modes without kernel drivers:** OmniPlay's Quick Menu switches Windows' built-in power mode overlays (Eco / Balanced / Turbo via `PowerSetActiveOverlayScheme`). For custom per-watt APU TDP curves on the Ally X, continue using Armoury Crate SE or Handheld Companion alongside OmniPlay.
+- **Xbox FSE home-app slot:** Windows does not expose a public API for third-party launchers to register as the native Xbox Mode home app. Option A (or Option B for advanced users) is the clean, reversible alternative.

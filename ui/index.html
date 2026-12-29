@@ -10,6 +10,7 @@
 </head>
 <body>
 <div id="ambient" aria-hidden="true"></div>
+<div id="cold-splash" aria-hidden="true"><div class="cold-splash-inner"><span class="cold-splash-dot"></span><strong>OmniPlay</strong><span class="cold-splash-sub">Loading library…</span></div></div>
 
 <!-- Xbox-style Left Sidebar (visible in Desktop mode, hidden in Full Screen Experience) -->
 <nav id="guide" aria-label="Guide">
@@ -231,8 +232,10 @@
             <option value="ar">العربية</option>
           </select>
           <p class="setting-hint" data-i18n="set_language_hint">Interface language. Game titles stay as the stores name them.</p></div>
-        <div class="setting-row"><label><input id="set-autostart" type="checkbox"> Start OmniPlay when I sign in</label>
-          <p class="setting-hint">Fullscreen Big Screen at sign-in, like a console.</p></div>
+        <div class="setting-row"><label><input id="set-autostart" type="checkbox"> Start OmniPlay in Big Picture at sign-in</label>
+          <p class="setting-hint">Launches with <code>--big-picture</code> at logon (per-user Run key). Advanced reversible shell replacement &amp; Modern Standby tips are in <code>docs/windows-xbox.md</code>.</p></div>
+        <div class="setting-row"><label><input id="set-fast-cold-start" type="checkbox" checked> Fast cold start (render cached library first)</label>
+          <p class="setting-hint" id="set-handheld-detected">Detected device: checking…</p></div>
         <div class="setting-row"><label><input id="set-start-fullscreen" type="checkbox" checked> Start in fullscreen</label></div>
         <div class="setting-row"><label><input id="set-confirm-quit" type="checkbox" checked> Ask before quitting</label>
           <p class="setting-hint">Always asked while a download is running.</p></div>

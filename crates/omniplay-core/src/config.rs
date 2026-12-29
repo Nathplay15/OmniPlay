@@ -41,6 +41,8 @@ pub struct AppConfig {
     pub steam_background: crate::steam_client::SteamBackgroundConfig,
     /// Global default in-game controller remapping profile (used when a game has no custom override).
     pub default_controller_profile: Option<crate::controllers::ControllerProfile>,
+    /// Handheld UI, quick-overlay combo, haptics and fast cold start settings.
+    pub handheld: crate::handheld::HandheldConfig,
 }
 
 impl AppConfig {
