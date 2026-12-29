@@ -158,7 +158,10 @@ mod platform {
             if let Some((k, v)) = trimmed.split_once(':') {
                 let key = k.trim().to_ascii_lowercase();
                 let val = v.trim();
-                if key == "state" && val.to_ascii_lowercase().contains("connected") && !val.to_ascii_lowercase().contains("disconnected") {
+                if key == "state"
+                    && val.to_ascii_lowercase().contains("connected")
+                    && !val.to_ascii_lowercase().contains("disconnected")
+                {
                     connected = true;
                 } else if key == "ssid" && !val.is_empty() {
                     ssid = Some(val.to_string());
@@ -218,7 +221,9 @@ mod platform {
         let script = format!(
             "$m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop | Select-Object -First 1; Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{{ Timeout = [uint32]1; Brightness = [byte]{v} }} | Out-Null"
         );
-        ps(&script).ok_or_else(|| "Display brightness control is not supported on this monitor.".to_string())?;
+        ps(&script).ok_or_else(|| {
+            "Display brightness control is not supported on this monitor.".to_string()
+        })?;
         Ok(v)
     }
 
@@ -280,7 +285,7 @@ $ep.SetMasterVolumeLevelScalar([float]{scalar:.3}, [Guid]::Empty) | Out-Null
         let dir = screenshots_dir();
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let dest = dir.join(format!("omniplay-{}.png", timestamp_slug()));
-        let escaped = dest.to_string_lossy().replace(''', "''");
+        let escaped = dest.to_string_lossy().replace("'", "''");
         let script = format!(
             "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $bmp.Save('{escaped}',[System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()"
         );
@@ -329,7 +334,14 @@ mod platform {
             if out.status.success() {
                 for line in String::from_utf8_lossy(&out.stdout).lines() {
                     if let Some(ssid) = line.strip_prefix("yes:") {
-                        return (true, if ssid.is_empty() { None } else { Some(ssid.to_string()) });
+                        return (
+                            true,
+                            if ssid.is_empty() {
+                                None
+                            } else {
+                                Some(ssid.to_string())
+                            },
+                        );
                     }
                 }
             }
@@ -390,7 +402,9 @@ mod platform {
     fn read_power_mode() -> String {
         if let Ok(out) = Command::new("powerprofilesctl").arg("get").output() {
             if out.status.success() {
-                let s = String::from_utf8_lossy(&out.stdout).trim().to_ascii_lowercase();
+                let s = String::from_utf8_lossy(&out.stdout)
+                    .trim()
+                    .to_ascii_lowercase();
                 if s.contains("power-saver") {
                     return "eco".to_string();
                 }
@@ -439,7 +453,11 @@ mod platform {
         let v = clamp_volume(percent);
         if let Some(m) = muted {
             let _ = Command::new("wpctl")
-                .args(["set-mute", "@DEFAULT_AUDIO_SINK@", if m { "1" } else { "0" }])
+                .args([
+                    "set-mute",
+                    "@DEFAULT_AUDIO_SINK@",
+                    if m { "1" } else { "0" },
+                ])
                 .output();
         }
         if let Ok(out) = Command::new("wpctl")
@@ -496,81 +514,4 @@ mod platform {
         }
         Err("No screenshot tool found (grim, gnome-screenshot, or scrot).".to_string())
     }
-}
-
-// ---- macOS / other fallback -----------------------------------------
-
-#[cfg(not(any(target_os = "windows", target_os = "linux")))]
-mod platform {
-    use super::*;
-    use std::process::Command;
-
-    pub fn quick_status() -> QuickSystemStatus {
-        QuickSystemStatus {
-            battery_percent: None,
-            charging: false,
-            wifi_connected: true,
-            wifi_ssid: None,
-            volume_percent: None,
-            volume_muted: false,
-            brightness_percent: None,
-            power_mode: "balanced".to_string(),
-            brightness_supported: false,
-            volume_supported: true,
-            power_mode_supported: false,
-        }
-    }
-
-    pub fn set_brightness(_percent: u8) -> Result<u8, String> {
-        Err("Brightness control is only supported on Windows and Linux handhelds.".to_string())
-    }
-
-    pub fn set_volume(percent: u8, muted: Option<bool>) -> Result<u8, String> {
-        let v = clamp_volume(percent);
-        let mute_clause = match muted {
-            Some(true) => " with output muted",
-            Some(false) => " without output muted",
-            None => "",
-        };
-        let _ = Command::new("osascript")
-            .args(["-e", &format!("set volume output volume {v}{mute_clause}")])
-            .output();
-        Ok(v)
-    }
-
-    pub fn set_power_mode(_mode: PowerMode) -> Result<String, String> {
-        Err("Power mode presets are only supported on Windows and Linux.".to_string())
-    }
-
-    pub fn take_screenshot() -> Result<String, String> {
-        let dir = screenshots_dir();
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let dest = dir.join(format!("omniplay-{}.png", timestamp_slug()));
-        let dest_str = dest.to_string_lossy().to_string();
-        let out = Command::new("screencapture")
-            .args(["-x", &dest_str])
-            .output()
-            .map_err(|e| e.to_string())?;
-        if out.status.success() {
-            Ok(dest_str)
-        } else {
-            Err("Could not capture screenshot.".to_string())
-        }
-    }
-}
-
-pub fn quick_status() -> QuickSystemStatus {
-    platform::quick_status()
-}
-pub fn set_brightness(percent: u8) -> Result<u8, String> {
-    platform::set_brightness(percent)
-}
-pub fn set_volume(percent: u8, muted: Option<bool>) -> Result<u8, String> {
-    platform::set_volume(percent, muted)
-}
-pub fn set_power_mode(mode: PowerMode) -> Result<String, String> {
-    platform::set_power_mode(mode)
-}
-pub fn take_screenshot() -> Result<String, String> {
-    platform::take_screenshot()
 }
