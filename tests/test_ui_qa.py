@@ -186,6 +186,10 @@ check("handheld_recommendation" in shell and "pick_random_game" in shell,
       "handheld/shuffle core commands missing in shell")
 check("allowCountries=FR" not in shell,
       "free games API still hardcoded to FR")
+check("steam_status" in shell and "steam_start_hidden" in shell and "steam_shutdown" in shell,
+      "Invisible Steam commands missing in shell")
+check("set-steam-bg-enabled" in html and "refreshSteamStatus" in js,
+      "Settings -> Steam UI not wired")
 
 if failures:
     print("UI QA failures:")

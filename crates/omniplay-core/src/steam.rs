@@ -10,7 +10,75 @@
 use crate::connector::{Connector, ConnectorError, ConnectorResult};
 use crate::model::{Game, LaunchKind, Store};
 use crate::vdf;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+
+/// High-level installation state derived from Steam's `appmanifest_*.acf`
+/// `StateFlags` bitmask.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SteamAppState {
+    NotInstalled,
+    Downloading,
+    Staging,
+    Updating,
+    Paused,
+    Installed,
+}
+
+/// Live installation/update progress read from `appmanifest_<appid>.acf`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SteamInstallProgress {
+    pub appid: String,
+    pub name: Option<String>,
+    pub state: SteamAppState,
+    pub state_flags: u32,
+    pub bytes_downloaded: u64,
+    pub bytes_to_download: u64,
+    pub bytes_staged: u64,
+    pub bytes_to_stage: u64,
+    pub percent: Option<f64>,
+    pub install_dir: Option<PathBuf>,
+}
+
+/// Classify Steam's `StateFlags` bitmask into a `SteamAppState`.
+///
+/// Key Valve flag bits:
+/// - `1` (0x0001): Invalid / Uninstalled
+/// - `2` (0x0002): Update Required
+/// - `4` (0x0004): Fully Installed
+/// - `64` (0x0040): Update Running
+/// - `256` (0x0100): Update Paused
+/// - `512` (0x0200): Update Started
+/// - `1024` (0x0400): Downloading
+/// - `2048` (0x0800): Staging
+/// - `4096` (0x1000): Committing
+/// - `65536` (0x10000): Reconfiguring / Validating
+/// - `131072` (0x20000): Preallocating
+pub fn classify_state_flags(flags: u32) -> SteamAppState {
+    if flags == 0 || (flags & 1) != 0 {
+        return SteamAppState::NotInstalled;
+    }
+    if (flags & 256) != 0 {
+        return SteamAppState::Paused;
+    }
+    if (flags & 1024) != 0 || (flags & 131072) != 0 {
+        return SteamAppState::Downloading;
+    }
+    if (flags & (2048 | 4096)) != 0 {
+        return SteamAppState::Staging;
+    }
+    if (flags & (64 | 512 | 65536)) != 0 {
+        return SteamAppState::Updating;
+    }
+    if (flags & 4) != 0 {
+        return SteamAppState::Installed;
+    }
+    if (flags & 2) != 0 {
+        return SteamAppState::Updating;
+    }
+    SteamAppState::NotInstalled
+}
 
 pub struct SteamConnector {
     /// Steam root directories to inspect (usually one).
@@ -75,6 +143,42 @@ impl SteamConnector {
         folders
     }
 
+    /// Primary Steam library folder (the first detected library root).
+    pub fn primary_library_folder(&self) -> Option<PathBuf> {
+        self.roots
+            .first()
+            .and_then(|root| Self::library_folders(root).into_iter().next())
+    }
+
+    /// Inspect `appmanifest_<appid>.acf` across all detected Steam library
+    /// folders and return the current installation state and progress.
+    pub fn app_install_progress(&self, appid: &str) -> SteamInstallProgress {
+        let filename = format!("appmanifest_{appid}.acf");
+        for root in &self.roots {
+            for library in Self::library_folders(root) {
+                let steamapps = library.join("steamapps");
+                let path = steamapps.join(&filename);
+                if let Ok(text) = std::fs::read_to_string(&path) {
+                    if let Some(progress) = parse_appmanifest_progress(&text, &steamapps) {
+                        return progress;
+                    }
+                }
+            }
+        }
+        SteamInstallProgress {
+            appid: appid.to_string(),
+            name: None,
+            state: SteamAppState::NotInstalled,
+            state_flags: 0,
+            bytes_downloaded: 0,
+            bytes_to_download: 0,
+            bytes_staged: 0,
+            bytes_to_stage: 0,
+            percent: None,
+            install_dir: None,
+        }
+    }
+
     fn scan_library(library: &Path) -> Vec<Game> {
         let steamapps = library.join("steamapps");
         let mut games = Vec::new();
@@ -125,6 +229,63 @@ pub fn parse_appmanifest(text: &str, steamapps: &Path) -> Option<Game> {
     // Steam serves cover art from a predictable CDN path.
     apply_art(&mut game, &appid);
     Some(game)
+}
+
+/// Parse an `appmanifest_*.acf` document into installation state & progress.
+pub fn parse_appmanifest_progress(text: &str, steamapps: &Path) -> Option<SteamInstallProgress> {
+    let doc = vdf::parse(text)?;
+    let app = doc.get("AppState")?;
+    let appid = app.get("appid")?.as_str()?.to_string();
+    let name = app.get("name").and_then(|v| v.as_str()).map(str::to_string);
+    let parse_u64 = |key: &str| -> u64 {
+        app.get(key)
+            .and_then(|v| v.as_str())
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(0)
+    };
+    let state_flags = app
+        .get("StateFlags")
+        .and_then(|v| v.as_str())
+        .and_then(|s| s.parse::<u32>().ok())
+        .unwrap_or(4);
+    let state = classify_state_flags(state_flags);
+    let bytes_downloaded = parse_u64("BytesDownloaded");
+    let bytes_to_download = parse_u64("BytesToDownload");
+    let bytes_staged = parse_u64("BytesStaged");
+    let bytes_to_stage = parse_u64("BytesToStage");
+    let percent = match state {
+        SteamAppState::Installed => Some(100.0),
+        SteamAppState::Staging if bytes_to_stage > 0 => {
+            Some(((bytes_staged as f64 / bytes_to_stage as f64) * 100.0).clamp(0.0, 100.0))
+        }
+        SteamAppState::Downloading | SteamAppState::Updating | SteamAppState::Paused
+            if bytes_to_download > 0 =>
+        {
+            Some(((bytes_downloaded as f64 / bytes_to_download as f64) * 100.0).clamp(0.0, 100.0))
+        }
+        SteamAppState::Downloading | SteamAppState::Updating | SteamAppState::Paused
+            if bytes_to_stage > 0 =>
+        {
+            Some(((bytes_staged as f64 / bytes_to_stage as f64) * 100.0).clamp(0.0, 100.0))
+        }
+        _ => None,
+    };
+    let install_dir = app
+        .get("installdir")
+        .and_then(|v| v.as_str())
+        .map(|d| steamapps.join("common").join(d));
+    Some(SteamInstallProgress {
+        appid,
+        name,
+        state,
+        state_flags,
+        bytes_downloaded,
+        bytes_to_download,
+        bytes_staged,
+        bytes_to_stage,
+        percent,
+        install_dir,
+    })
 }
 
 /// Steam serves every app's art from predictable CDN paths.
@@ -258,5 +419,47 @@ mod tests {
         assert_eq!(games.len(), 1);
         assert_eq!(games[0].title, "Dota 2");
         std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn state_flags_classify_install_lifecycle() {
+        assert_eq!(classify_state_flags(0), SteamAppState::NotInstalled);
+        assert_eq!(classify_state_flags(1), SteamAppState::NotInstalled);
+        assert_eq!(classify_state_flags(4), SteamAppState::Installed);
+        assert_eq!(classify_state_flags(1026), SteamAppState::Downloading);
+        assert_eq!(classify_state_flags(2050), SteamAppState::Staging);
+        assert_eq!(classify_state_flags(260), SteamAppState::Paused);
+        assert_eq!(classify_state_flags(66), SteamAppState::Updating);
+    }
+
+    #[test]
+    fn appmanifest_progress_computes_download_and_stage_percent() {
+        let downloading = r#""AppState" {
+            "appid" "570"
+            "name" "Dota 2"
+            "installdir" "dota 2 beta"
+            "StateFlags" "1026"
+            "BytesToDownload" "1000"
+            "BytesDownloaded" "250"
+        }"#;
+        let p = parse_appmanifest_progress(downloading, Path::new("/lib/steamapps")).unwrap();
+        assert_eq!(p.state, SteamAppState::Downloading);
+        assert_eq!(p.percent, Some(25.0));
+
+        let staging = r#""AppState" {
+            "appid" "570"
+            "name" "Dota 2"
+            "StateFlags" "2048"
+            "BytesToStage" "400"
+            "BytesStaged" "300"
+        }"#;
+        let p2 = parse_appmanifest_progress(staging, Path::new("/lib/steamapps")).unwrap();
+        assert_eq!(p2.state, SteamAppState::Staging);
+        assert_eq!(p2.percent, Some(75.0));
+
+        let done = r#""AppState" { "appid" "570" "name" "Dota 2" "StateFlags" "4" }"#;
+        let p3 = parse_appmanifest_progress(done, Path::new("/lib/steamapps")).unwrap();
+        assert_eq!(p3.state, SteamAppState::Installed);
+        assert_eq!(p3.percent, Some(100.0));
     }
 }

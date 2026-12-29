@@ -46,6 +46,7 @@ pub mod shuffle;
 pub mod spectator;
 pub mod stats;
 pub mod steam;
+pub mod steam_client;
 pub mod steam_owned;
 pub mod stores;
 pub mod streaming;
