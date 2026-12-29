@@ -58,12 +58,12 @@ or platform wiring remains.
 - [x] **Per-Game Performance & Upscaling Profiles**: persisted performance profile (*Eco / Balanced / Turbo*), FPS cap (`gamescope -r` / MangoHud `fps_limit`), render/output resolution, FSR sharpness, `vkBasalt`, and custom Wine/Proton prefix
 - [x] **Handheld Performance Recommendations** & **Quick Shuffle** (*Surprise Me!*) wired from `omniplay-core` into the Quick Console drawer
 - [x] **Invisible Steam & Optional SteamCMD**: silent background Steam client orchestration per OS (preserving DRM/Steamworks), live `appmanifest_*.acf` install progress, optional SteamCMD CLI downloads, and controller-navigable **Settings → Steam**
+- [x] **Per-Game & Global Controller Remapping UI**: full 18-button remapping, built-in presets, stick deadzone, Y-axis inversion, and turbo toggles persisted per game (with global default inheritance) and applied at launch via `SDL_GAMECONTROLLERCONFIG`
 
 ## Upcoming (v1.0.0)
 
 - [x] **HowLongToBeat, Achievements & Screenshots in Game Detail**: display main story / Main + Sides / completionist playtimes (cached locally), Steam Web API achievements with icons & rarity percentages (graceful fallback for other stores), and per-game local screenshot gallery with fullscreen controller-navigable lightbox.
 - [ ] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*).
-- [ ] **Per-Game Controller Remapping UI**: expose `omniplay-core::controllers` remapping profiles in Game Settings alongside per-game performance profiles.
 - [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions (quick-link button added; Amazon's GraphQL endpoint currently returns HTTP 403 without session cookies, so live drops await an official public API).
 - [ ] **Real-hardware & live-account validation**: end-to-end testing on ROG Xbox Ally X, Apple Silicon macOS, Linux handhelds, and live Steam / Epic / GOG / Amazon / itch.io accounts.
 

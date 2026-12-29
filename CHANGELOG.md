@@ -36,7 +36,11 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
   - Added `omniplay_core::achievements` using the official Steam Web API (`GetPlayerAchievements`, `GetSchemaForGame`, `GetGlobalAchievementPercentagesForApp`) with 6-hour local caching, icons, unlock timestamps, global rarity percentages, and graceful degradation for non-Steam stores or unconfigured API keys.
   - Added `omniplay_core::screenshots` scanning Steam userdata screenshots, OmniPlay per-game captures, and game `screenshots/` directories with cross-platform safe `file://` URLs, native screenshot import, and a fullscreen controller-navigable lightbox (`#shot-lightbox`).
   - Added a 1-click **Prime Gaming ↗** button in the Weekly Free Games panel (live Amazon Prime Gaming drops were skipped because `gaming.amazon.com/graphql` returns HTTP 403 without session cookies and no public unauthenticated API exists).
-- **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0 and what remains for v1.0.0.
+- **Per-game & global controller remapping**:
+  - Extended `omniplay_core::controllers::ControllerProfile` with built-in presets (*Nintendo Swap*, *Bumper Jumper*, *Tactical*, *Handheld Back Paddles*, *Inverted Camera*), profile sanitization, and cross-platform `SDL_GAMECONTROLLERCONFIG` + `OMNIPLAY_CONTROLLER_*` launch environment generation.
+  - Persisted per-game `controller_profile` in `GameOptions` (`games.json`) and global `default_controller_profile` in `AppConfig` (`config.json`), with automatic per-game override vs. global default inheritance resolved at launch.
+  - Added a controller-navigable 18-button remapping, deadzone stepper, Y-axis inversion, and Turbo editor to both **Game Settings** and **Settings → Controller**, plus gamepad `A`/`X` cycling for focused dropdowns in panels.
+- **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0, new Unreleased features, and what remains for v1.0.0.
 
 ## 0.9.0
 
