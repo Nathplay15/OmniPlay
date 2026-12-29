@@ -12,6 +12,7 @@
   - Reports missing PlayStation / PlayStation 2 BIOS files. OmniPlay never bundles or downloads ROMs or BIOS files.
   - ROM launches and the Console Hub ROM list respect parental controls, and Console Hub keeps launching previously supported systems such as Nintendo 3DS, Wii U and Dreamcast.
 
+- **Accurate store logos**: Replaced approximate store icons with the official brand marks from Simple Icons, including Epic Games, GOG, Amazon, Xbox, Ubisoft Connect and Battle.net. Added neutral fallbacks for other sources and improved badge contrast and accessibility. Consistent logos now appear on game cards, store filters, store accounts, game details and multi-store badges.
 - **Built-in launch log viewer**:
   - Captured stdout and stderr of every watched game launch (Wine, Proton, umu, Legendary, Heroic and native executables) into a per-game log under the OmniPlay data folder (`launch-logs/`), capped at 1 MB per session (most recent output kept) and keeping the last 5 sessions per game.
   - Added a controller-navigable **Launch log** viewer (monospace, scrollable, error lines highlighted, session browsing, copy to clipboard, refresh and clear) opened from the new **Launch log** button on the Game Detail page or from the **View log** action on launch-failure toasts.

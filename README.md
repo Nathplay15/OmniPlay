@@ -110,10 +110,15 @@ for proving the model, [Legendary](https://github.com/legendary-gl/legendary),
 [umu-launcher](https://github.com/Open-Wine-Components/umu-launcher)
 and [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom).
 
+Store icons are from [Simple Icons](https://github.com/simple-icons/simple-icons)
+(CC0 1.0). Brand names and logos belong to their respective owners; see
+[Store icons](docs/store-icons.md).
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)
 - [Services matrix](docs/services.md)
+- [Store icons](docs/store-icons.md)
 - [Invisible Steam & SteamCMD](docs/steam-invisible.md)
 - [Proton on Linux](docs/proton.md)
 - [Gaming on macOS](docs/macos.md)
