@@ -12,6 +12,12 @@
   - Reports missing PlayStation / PlayStation 2 BIOS files. OmniPlay never bundles or downloads ROMs or BIOS files.
   - ROM launches and the Console Hub ROM list respect parental controls, and Console Hub keeps launching previously supported systems such as Nintendo 3DS, Wii U and Dreamcast.
 
+- **Built-in launch log viewer**:
+  - Captured stdout and stderr of every watched game launch (Wine, Proton, umu, Legendary, Heroic and native executables) into a per-game log under the OmniPlay data folder (`launch-logs/`), capped at 1 MB per session (most recent output kept) and keeping the last 5 sessions per game.
+  - Added a controller-navigable **Launch log** viewer (monospace, scrollable, error lines highlighted, session browsing, copy to clipboard, refresh and clear) opened from the new **Launch log** button on the Game Detail page or from the **View log** action on launch-failure toasts.
+  - Redacted authentication codes, tokens and passwords from recorded commands and output, and made log files readable only by their owner on Unix.
+  - Added path-safe `list_launch_logs`, `read_launch_log` and `clear_launch_logs` Tauri commands (sanitized game folders, validated session ids, symlinks outside the logs folder rejected).
+
 - **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
 - **Compatibility tool manager (Linux)**:
   - Added `omniplay_core::runners`: detects Proton and Wine builds from Steam, `compatibilitytools.d` (GE-Proton and other custom tools), Heroic and Lutris (native and Flatpak) and system Wine, and reports umu-launcher availability.

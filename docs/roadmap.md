@@ -81,7 +81,7 @@ or platform wiring remains.
 
 ## Planned (post-1.0)
 
-- [ ] **Built-in Launch Log Viewer**: show the Wine / Proton / umu log of a game that fails to start, to diagnose launch failures without a terminal.
+- [x] **Built-in Launch Log Viewer**: show the Wine / Proton / umu log of a game that fails to start, to diagnose launch failures without a terminal.
 - [ ] **Per-Game Compatibility Tools & Shader Caches**: select the Proton, GE-Proton, or Wine version for each game with built-in downloads, and manage shader caches.
 - [x] **Close Invisible Steam After Play**: automatically close the hidden Steam client when the Steam game session ends, instead of waiting until OmniPlay exits.
 - [ ] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG cloud sync, like Steam Cloud.

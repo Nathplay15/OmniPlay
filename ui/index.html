@@ -687,6 +687,30 @@
   <div id="free-list" class="free-grid"></div>
 </section>
 
+<!-- Launch Log Viewer -->
+<div id="launch-log-modal" class="launch-log-modal" hidden role="dialog" aria-modal="true" aria-label="Launch log">
+  <div class="launch-log-box">
+    <div class="launch-log-head">
+      <div class="launch-log-title">
+        <strong id="launch-log-title">Launch log</strong>
+        <span id="launch-log-meta" class="setting-hint"></span>
+      </div>
+      <button id="launch-log-close" type="button" class="btn-ghost">Close</button>
+    </div>
+    <div class="launch-log-toolbar">
+      <button id="launch-log-prev" type="button" class="btn-glass" aria-label="Older session">&#8249; Older</button>
+      <span id="launch-log-session" class="setting-hint"></span>
+      <button id="launch-log-next" type="button" class="btn-glass" aria-label="Newer session">Newer &#8250;</button>
+      <span class="launch-log-spacer"></span>
+      <button id="launch-log-copy" type="button" class="btn-glass">Copy</button>
+      <button id="launch-log-refresh" type="button" class="btn-glass">Refresh</button>
+      <button id="launch-log-clear" type="button" class="btn-danger">Clear logs</button>
+    </div>
+    <pre id="launch-log-body" class="launch-log-body" tabindex="0" aria-label="Launch log output"></pre>
+    <p class="setting-hint launch-log-hints"><kbd>&uarr;</kbd><kbd>&darr;</kbd> Scroll &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> Move between buttons &middot; <kbd>LB</kbd><kbd>RB</kbd> Older / newer session &middot; <kbd class="xb xb-b">B</kbd> Close</p>
+  </div>
+</div>
+
 <!-- Fullscreen Screenshot Lightbox -->
 <div id="shot-lightbox" class="shot-lightbox" hidden role="dialog" aria-modal="true" aria-label="Screenshot viewer">
   <div class="shot-lb-bar">
@@ -964,6 +988,7 @@
           <button id="gd-fav" type="button" class="btn-glass">☆ Favorite</button>
           <button id="gd-options" type="button" class="btn-glass" data-i18n="btn_game_settings">Game settings</button>
           <button id="gd-uninstall" type="button" class="btn-danger" hidden data-i18n="btn_uninstall">Uninstall</button>
+        <button id="gd-launch-log" type="button" class="btn-glass">Launch log</button>
         </div>
       </div>
     </div>
