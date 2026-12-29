@@ -24,7 +24,10 @@ pub struct QuickSystemStatus {
 }
 
 fn screenshots_dir() -> PathBuf {
-    let base = dirs::picture_dir().unwrap_or_else(omniplay_core::config_dir);
+    let base = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(|h| PathBuf::from(h).join("Pictures"))
+        .unwrap_or_else(omniplay_core::config_dir);
     base.join("OmniPlay Screenshots")
 }
 
@@ -508,10 +511,87 @@ mod platform {
         ] {
             if let Ok(out) = Command::new(prog).args(&args).output() {
                 if out.status.success() {
-                    return Ok(dest_str);
+                    return Ok(dest_str.clone());
                 }
             }
         }
         Err("No screenshot tool found (grim, gnome-screenshot, or scrot).".to_string())
     }
+}
+
+// ---- macOS / other fallback -----------------------------------------
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+mod platform {
+    use super::*;
+    use std::process::Command;
+
+    pub fn quick_status() -> QuickSystemStatus {
+        QuickSystemStatus {
+            battery_percent: None,
+            charging: false,
+            wifi_connected: true,
+            wifi_ssid: None,
+            volume_percent: None,
+            volume_muted: false,
+            brightness_percent: None,
+            power_mode: "balanced".to_string(),
+            brightness_supported: false,
+            volume_supported: true,
+            power_mode_supported: false,
+        }
+    }
+
+    pub fn set_brightness(_percent: u8) -> Result<u8, String> {
+        Err("Brightness control is only supported on Windows and Linux handhelds.".to_string())
+    }
+
+    pub fn set_volume(percent: u8, muted: Option<bool>) -> Result<u8, String> {
+        let v = clamp_volume(percent);
+        let mute_clause = match muted {
+            Some(true) => " with output muted",
+            Some(false) => " without output muted",
+            None => "",
+        };
+        let _ = Command::new("osascript")
+            .args(["-e", &format!("set volume output volume {v}{mute_clause}")])
+            .output();
+        Ok(v)
+    }
+
+    pub fn set_power_mode(_mode: PowerMode) -> Result<String, String> {
+        Err("Power mode presets are only supported on Windows and Linux.".to_string())
+    }
+
+    pub fn take_screenshot() -> Result<String, String> {
+        let dir = screenshots_dir();
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let dest = dir.join(format!("omniplay-{}.png", timestamp_slug()));
+        let dest_str = dest.to_string_lossy().to_string();
+        let out = Command::new("screencapture")
+            .args(["-x", &dest_str])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if out.status.success() {
+            Ok(dest_str)
+        } else {
+            Err("Could not capture screenshot.".to_string())
+        }
+    }
+}
+
+pub fn quick_status() -> QuickSystemStatus {
+    platform::quick_status()
+}
+pub fn set_brightness(percent: u8) -> Result<u8, String> {
+    platform::set_brightness(percent)
+}
+pub fn set_volume(percent: u8, muted: Option<bool>) -> Result<u8, String> {
+    platform::set_volume(percent, muted)
+}
+pub fn set_power_mode(mode: PowerMode) -> Result<String, String> {
+    platform::set_power_mode(mode)
+}
+pub fn take_screenshot() -> Result<String, String> {
+    platform::take_screenshot()
 }
