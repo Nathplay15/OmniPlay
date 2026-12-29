@@ -8,6 +8,16 @@
   - The launch watcher now also reads stdout, follows the game process (by executable name or install directory) instead of a launcher or URI shim that exits right away, and does not report a failure when the shim exits after handing off to the game.
   - Exit code 53 is explained in the error message, and each Epic launch writes diagnostics (launch method, command line with Epic credentials redacted, exit code and its meaning, output) to `logs/launch/<game>.log` in the OmniPlay config folder, and records the launch method, whether the game process was observed and the exit code meaning in the built-in launch log viewer.
   - The "Arc Games" text under Hob is the developer/publisher from Epic's metadata, not a store: the Epic badge on the card is correct.
+- **ROM library & emulation**:
+  - Added an `emulation` store backend (`omniplay-core::rom_library`): ROM folders added in Console Hub are scanned recursively by extension and folder name into NES, SNES, Nintendo 64, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Mega Drive / Genesis, PlayStation, PlayStation 2, PSP, GameCube, Wii, Switch and arcade. Cue sheets hide their `.bin` tracks, `.m3u` playlists group multi-disc sets, and BIOS folders are skipped.
+  - ROMs join the unified library with a system badge and a controller-focusable system filter.
+  - Detects installed emulators per OS (RetroArch and its cores, Dolphin, PCSX2, DuckStation, PPSSPP, melonDS, mGBA, Snes9x, Mesen, MAME, Switch emulators), including Flatpak apps on Linux, Program Files folders on Windows and `.app` bundles on macOS, and builds the right command line for each.
+  - Per-system default emulator/core and per-game overrides, stored in `emulation.json`.
+  - Box art from libretro-thumbnails by normalized name, cached locally with remembered misses and graceful fallback to local covers or the title card.
+  - ROM launches go through the normal launch path with session tracking and exit-error reporting; ROM paths coming from the UI must resolve inside a configured ROM folder.
+  - Reports missing PlayStation / PlayStation 2 BIOS files. OmniPlay never bundles or downloads ROMs or BIOS files.
+  - ROM launches and the Console Hub ROM list respect parental controls, and Console Hub keeps launching previously supported systems such as Nintendo 3DS, Wii U and Dreamcast.
+
 - **Accurate store logos**: Replaced approximate store icons with the official brand marks from Simple Icons, including Epic Games, GOG, Amazon, Xbox, Ubisoft Connect and Battle.net. Added neutral fallbacks for other sources and improved badge contrast and accessibility. Consistent logos now appear on game cards, store filters, store accounts, game details and multi-store badges.
 - **Built-in launch log viewer**:
   - Captured stdout and stderr of every watched game launch (Wine, Proton, umu, Legendary, Heroic and native executables) into a per-game log under the OmniPlay data folder (`launch-logs/`), capped at 1 MB per session (most recent output kept) and keeping the last 5 sessions per game.

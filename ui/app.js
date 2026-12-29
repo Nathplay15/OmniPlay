@@ -997,6 +997,7 @@ const ADVANCED_FEATURES = [
     ["Instant resume", "suspend", "logic", "Honest per platform: suspend on Linux handhelds, relaunch-only on Windows/macOS."],
     ["Guides & maps overlay", "guides", "logic", "Your bookmarks and guide files, ordered for the overlay."],
     ["Spectator mode", "spectator", "logic", "Watch-only guests, promotable to co-op input."],
+    ["ROM library", "rom_library", "working", "Your ROM folders in the unified library with system badges, emulator detection (RetroArch cores, Dolphin, PCSX2, DuckStation, PPSSPP, melonDS, Flatpak), libretro box art and BIOS checks.", "tools"],
     ["Emulators & Switch 1", "emulators", "working", "Switch 1 (Ryujinx, Eden, Citron, Sudachi, Suyu, Torzu, Yuzu) + multi-console ROM scanner & direct launch.", "tools"],
     ["Recomp Launcher", "recomp", "working", "Integrated launcher for static recompilations (Zelda64Recomp, UnleashedRecomp, Ship of Harkinian, OpenGOAL, SM64…).", "tools"],
     ["Controller remapping & glyphs", "controllers", "working", "Auto Xbox/PlayStation/Nintendo glyphs, UI sounds, deadzone, remapping & rumble.", "settings"],
@@ -1499,7 +1500,7 @@ function cardHtml(item, focused, rowIdx, idx) {
   const meta = formatPlaytime(item.playtime_minutes) || (item.developer || "");
   const btnLabel = isDl ? t("btn_downloading") : item.installed ? t("btn_play") : t("btn_install");
   return `
-    <article class="card ${focused ? "focused" : ""}" data-row="${rowIdx}" data-idx="${idx}" style="--card-tint:${tint}">
+    <article class="card ${focused ? "focused" : ""}" data-row="${rowIdx}" data-idx="${idx}" data-game-id="${escapeHtml(item.id || "")}" style="--card-tint:${tint}">
       <div class="card-art">
         ${
           art
