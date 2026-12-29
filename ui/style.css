@@ -2876,6 +2876,44 @@ html[dir="rtl"] .drawer { right: auto; left: 0; border-left: 0; border-right: 1p
   height: 16px;
 }
 
+/* Fast cold-start splash screen (compositor-only opacity fade) */
+#cold-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, #16202a 0%, #0b0e12 72%);
+  opacity: 1;
+  transition: opacity 0.22s ease-out;
+  pointer-events: none;
+}
+#cold-splash.done {
+  opacity: 0;
+  visibility: hidden;
+}
+.cold-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #f3f5f8;
+  font-size: 1.35rem;
+  letter-spacing: 0.02em;
+}
+.cold-splash-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent, #22c55e);
+  box-shadow: 0 0 24px rgba(34, 197, 94, 0.7);
+}
+.cold-splash-sub {
+  font-size: 0.85rem;
+  color: var(--muted, #9aa4b2);
+}
+
 /* Native games that require Windows remain visible but subdued. */
 .card-windows-only .card-art,
 .card-windows-only > img,
