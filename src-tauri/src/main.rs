@@ -15,6 +15,7 @@ use omniplay_core::emulators::{self, EmulatorInfo, RomEntry, System};
 use omniplay_core::gaming_mode::{self, GamingModeHandle, SystemStatus};
 use omniplay_core::handheld::{self, HandheldReadings, PerfSettings};
 use omniplay_core::hltb::{self, HltbEntry};
+use omniplay_core::launch_log;
 use omniplay_core::manual::{ManualEntry, ManualStore};
 use omniplay_core::metadata::ProtonDbRating;
 use omniplay_core::model::{Game, LaunchKind, Library, Store};
@@ -1578,24 +1579,55 @@ struct GameExitedEvent {
     error: Option<String>,
 }
 
+/// Start capturing a launched game's stdout/stderr into its launch log.
+fn start_launch_log(
+    game_id: &str,
+    title: &str,
+    command: &str,
+) -> Option<launch_log::LaunchLogSink> {
+    launch_log::LaunchLogSink::start(&launch_log::default_logs_root(), game_id, title, command).ok()
+}
+
+/// Record a launch that failed before a game process could be watched.
+fn record_launch_error(game_id: &str, title: &str, message: &str) {
+    launch_log::record_launch_error(&launch_log::default_logs_root(), game_id, title, message);
+}
+
 fn watch_game_child(
     app: tauri::AppHandle,
     mut child: std::process::Child,
     game_id: String,
     title: String,
     auto_gaming_mode: bool,
+    log: Option<launch_log::LaunchLogSink>,
 ) {
     let started = Instant::now();
     std::thread::spawn(move || {
-        let mut stderr_buf = String::new();
+        let output_buf = Arc::new(Mutex::new(String::new()));
+        let log_done = Arc::new(AtomicBool::new(false));
+        if let Some(sink) = &log {
+            launch_log::flush_periodically(sink.clone(), log_done.clone());
+        }
+        // Drain stdout and stderr concurrently so a full pipe can never
+        // block the game, and keep every line in the per-game launch log.
+        let mut readers = Vec::new();
+        if let Some(out) = child.stdout.take() {
+            let (sink, buf) = (log.clone(), output_buf.clone());
+            readers.push(std::thread::spawn(move || {
+                launch_log::pump_stream(out, "out", sink, Some(buf));
+            }));
+        }
         if let Some(err) = child.stderr.take() {
-            let reader = BufReader::new(err);
-            for line in reader.lines().map_while(Result::ok) {
-                stderr_buf.push_str(&line);
-                stderr_buf.push('\n');
-            }
+            let (sink, buf) = (log.clone(), output_buf.clone());
+            readers.push(std::thread::spawn(move || {
+                launch_log::pump_stream(err, "err", sink, Some(buf));
+            }));
         }
         let status = child.wait();
+        for reader in readers {
+            let _ = reader.join();
+        }
+        let output = output_buf.lock().map(|b| b.clone()).unwrap_or_default();
         let elapsed_secs = started.elapsed().as_secs();
         let minutes = if elapsed_secs >= 30 {
             elapsed_secs.div_ceil(60)
@@ -1606,23 +1638,32 @@ fn watch_game_child(
             Ok(s) => !s.success(),
             Err(_) => true,
         };
+        let exit_code = status
+            .as_ref()
+            .ok()
+            .and_then(|s| s.code())
+            .map(|c| c.to_string())
+            .unwrap_or_else(|| "signal".into());
         let error = if failed {
-            let detail = backends::last_error_line(&stderr_buf);
+            let detail = backends::last_error_line(&output);
             if detail == "unknown error" {
-                Some(format!(
-                    "Process exited with code {}",
-                    status
-                        .ok()
-                        .and_then(|s| s.code())
-                        .map(|c| c.to_string())
-                        .unwrap_or_else(|| "?".into())
-                ))
+                Some(format!("Process exited with code {exit_code}"))
             } else {
                 Some(detail)
             }
         } else {
             None
         };
+        log_done.store(true, Ordering::Relaxed);
+        if let Some(sink) = &log {
+            sink.note(&format!(
+                "Process exited with code {exit_code} after {elapsed_secs}s"
+            ));
+            match &error {
+                Some(detail) => sink.finish("failed", Some(detail)),
+                None => sink.finish("ok", None),
+            }
+        }
 
         if !failed && minutes > 0 {
             let mut pt = PlaytimeStore::load(omniplay_core::config_dir().join("playtime.json"));
@@ -1726,10 +1767,9 @@ async fn launch_game(
                 &builds,
             );
             if matches!(compat, Compat::Wine { .. }) && backends::find_on_path("wine").is_none() {
-                return Err(
-                    "No Proton or Wine installation found on this Linux machine. Install GE-Proton in Settings → Proton first."
-                        .into(),
-                );
+                let msg = "No Proton or Wine installation found on this Linux machine. Install GE-Proton in Settings → Proton first.";
+                record_launch_error(&game.id, &game.title, msg);
+                return Err(msg.into());
             }
 
             // Epic Games: ask Legendary for exact launch parameters (`--json`)
@@ -1742,10 +1782,10 @@ async fn launch_game(
                         .legendary_launch_plan(store_id, options.offline)
                         .map_err(|e| format!("Could not prepare {}: {e}", game.title))?;
                     if !plan.executable.exists() {
-                        return Err(format!(
-                            "Game executable not found: {}",
-                            plan.executable.display()
-                        ));
+                        let msg =
+                            format!("Game executable not found: {}", plan.executable.display());
+                        record_launch_error(&game.id, &game.title, &msg);
+                        return Err(msg);
                     }
                     let (compat_wrapper, compat_env) = compat.wrapper_and_env(&game.id);
                     let mut prefix_cmd: Vec<String> = options.wrappers();
@@ -1793,12 +1833,23 @@ async fn launch_game(
                     for (k, v) in options.env_pairs() {
                         proc.env(k, v);
                     }
-                    proc.stderr(Stdio::piped());
-                    let child = proc
-                        .spawn()
-                        .map_err(|e| format!("Could not start {} ({program}): {e}", game.title))?;
+                    proc.stdout(Stdio::piped()).stderr(Stdio::piped());
+                    let command_line = format!("{program} {}", full_args.join(" "));
+                    let child = proc.spawn().map_err(|e| {
+                        let msg = format!("Could not start {} ({program}): {e}", game.title);
+                        record_launch_error(&game.id, &game.title, &msg);
+                        msg
+                    })?;
+                    let log = start_launch_log(&game.id, &game.title, &command_line);
                     record_running_game(&app, &state, &game.id, &game.title, child.id());
-                    watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
+                    watch_game_child(
+                        app,
+                        child,
+                        game.id.clone(),
+                        game.title.clone(),
+                        auto_gm,
+                        log,
+                    );
                     return Ok(format!("Launching {}…", game.title));
                 }
             }
@@ -1815,12 +1866,22 @@ async fn launch_game(
                     }
                 }
                 let mut proc = bcmd.command_visible();
-                proc.stderr(Stdio::piped());
+                proc.stdout(Stdio::piped()).stderr(Stdio::piped());
                 let child = proc.spawn().map_err(|e| {
-                    format!("Could not start {} ({}): {e}", game.title, bcmd.display())
+                    let msg = format!("Could not start {} ({}): {e}", game.title, bcmd.display());
+                    record_launch_error(&game.id, &game.title, &msg);
+                    msg
                 })?;
+                let log = start_launch_log(&game.id, &game.title, &bcmd.display());
                 record_running_game(&app, &state, &game.id, &game.title, child.id());
-                watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
+                watch_game_child(
+                    app,
+                    child,
+                    game.id.clone(),
+                    game.title.clone(),
+                    auto_gm,
+                    log,
+                );
                 return Ok(format!("Launching {}…", game.title));
             }
         }
@@ -1839,10 +1900,12 @@ async fn launch_game(
     let mut command =
         launch::build_command(&game, &builds, proton::umu_available(), Some(compat_dir))
             .ok_or_else(|| {
-                format!(
+                let msg = format!(
                     "OmniPlay does not know how to launch {} on this platform yet.",
                     game.title
-                )
+                );
+                record_launch_error(&game.id, &game.title, &msg);
+                msg
             })?;
 
     let is_uri = matches!(game.launch, LaunchKind::StoreUri { .. });
@@ -1859,15 +1922,17 @@ async fn launch_game(
         cmd.env(key, value);
     }
     if !is_uri {
-        cmd.stderr(Stdio::piped());
+        cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     }
     let child = cmd.spawn().map_err(|e| {
-        format!(
+        let msg = format!(
             "Could not start {} ({} {}): {e}",
             game.title,
             command.program,
             command.args.join(" ")
-        )
+        );
+        record_launch_error(&game.id, &game.title, &msg);
+        msg
     })?;
     if !is_uri {
         let mut auto_gm = false;
@@ -1881,9 +1946,52 @@ async fn launch_game(
             }
         }
         record_running_game(&app, &state, &game.id, &game.title, child.id());
-        watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
+        let command_line = format!("{} {}", command.program, command.args.join(" "));
+        let log = start_launch_log(&game.id, &game.title, &command_line);
+        watch_game_child(
+            app,
+            child,
+            game.id.clone(),
+            game.title.clone(),
+            auto_gm,
+            log,
+        );
     }
     Ok(format!("Launching {}…", game.title))
+}
+
+// ---- Launch logs ----------------------------------------------------
+
+#[tauri::command]
+fn list_launch_logs(id: String) -> Result<Vec<launch_log::LaunchLogSession>, String> {
+    if id.trim().is_empty() {
+        return Err("Missing game id.".into());
+    }
+    Ok(launch_log::list_sessions(
+        &launch_log::default_logs_root(),
+        &id,
+    ))
+}
+
+#[tauri::command]
+fn read_launch_log(
+    id: String,
+    session: Option<String>,
+) -> Result<launch_log::LaunchLogView, String> {
+    launch_log::read_log(
+        &launch_log::default_logs_root(),
+        &id,
+        session.as_deref().filter(|s| !s.is_empty()),
+    )
+}
+
+#[tauri::command]
+fn clear_launch_logs(id: String) -> Result<String, String> {
+    let removed = launch_log::clear_logs(&launch_log::default_logs_root(), &id)?;
+    Ok(format!(
+        "Cleared {removed} launch log{}.",
+        if removed == 1 { "" } else { "s" }
+    ))
 }
 
 // ---- Native OS file / folder / image pickers -----------------------
@@ -3188,7 +3296,10 @@ fn main() {
             window_minimize,
             window_toggle_fullscreen,
             window_set_fullscreen,
-            window_is_fullscreen
+            window_is_fullscreen,
+            list_launch_logs,
+            read_launch_log,
+            clear_launch_logs
         ])
         .run(tauri::generate_context!())
         .expect("error while running OmniPlay");

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Built-in launch log viewer**:
+  - Captured stdout and stderr of every watched game launch (Wine, Proton, umu, Legendary, Heroic and native executables) into a per-game log under the OmniPlay data folder (`launch-logs/`), capped at 1 MB per session (most recent output kept) and keeping the last 5 sessions per game.
+  - Added a controller-navigable **Launch log** viewer (monospace, scrollable, error lines highlighted, session browsing, copy to clipboard, refresh and clear) opened from the new **Launch log** button on the Game Detail page or from the **View log** action on launch-failure toasts.
+  - Added path-safe `list_launch_logs`, `read_launch_log` and `clear_launch_logs` Tauri commands (sanitized game folders, validated session ids, symlinks outside the logs folder rejected).
+
 Security hardening, wired per-game performance & upscaling profiles, live running-game App Switcher, and universal controller navigation:
 
 - **Security & reliability hardening**:
