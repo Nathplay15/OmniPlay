@@ -86,7 +86,7 @@ or platform wiring remains.
 - [x] **Close Invisible Steam After Play**: automatically close the hidden Steam client when the Steam game session ends, instead of waiting until OmniPlay exits.
 - [ ] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG cloud sync, like Steam Cloud.
 - [ ] **Achievements Beyond Steam**: support GOG and Epic achievements, plus RetroAchievements for emulated games.
-- [ ] **ROM Import & Emulation**: import ROMs with artwork and launch them with RetroArch or a standalone emulator.
+- [x] **ROM Import & Emulation** (done, v0.11.0): ROM folders scanned into the unified library with system badges and filters, per-OS emulator and RetroArch core detection (Flatpak included), per-system defaults and per-game overrides, libretro-thumbnails box art with local cache, and missing BIOS reporting. No ROMs or BIOS files are bundled or downloaded.
 - [ ] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld.
 - [ ] **Handheld Extras**: gyroscope, back paddle mapping, and per-game TDP profiles on ROG Ally and Steam Deck.
 - [x] **Playtime Statistics**: per-game and per-day playtime with a monthly recap.
