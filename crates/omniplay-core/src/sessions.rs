@@ -99,6 +99,12 @@ impl Default for SessionLog {
     }
 }
 
+/// Which games a profile is allowed to see in its statistics.
+fn game_visible(profile: &crate::users::UserProfile, game_id: &str) -> bool {
+    !profile.hidden.iter().any(|h| h == game_id)
+        && crate::users::check_game_content(profile, game_id, None).is_ok()
+}
+
 /// Store id from a game id such as "steam:570" or "manual:recomp:x".
 pub fn store_of(game_id: &str) -> String {
     game_id.split(':').next().unwrap_or("").to_string()
@@ -109,6 +115,13 @@ pub fn sessions_path() -> PathBuf {
 }
 
 impl SessionLog {
+    /// Remove games hidden or blocked for this profile from this in-memory
+    /// log. The stored history is left unchanged.
+    pub fn retain_visible_for(&mut self, profile: &crate::users::UserProfile) {
+        self.sessions.retain(|s| game_visible(profile, &s.game_id));
+        self.baselines.retain(|id, _| game_visible(profile, id));
+    }
+
     /// Load the log. A missing or unreadable file yields an empty log;
     /// a bare JSON array is accepted as a plain session list.
     pub fn load(path: PathBuf) -> Self {
@@ -856,6 +869,23 @@ pub fn stats_snapshot(games: &[crate::model::Game]) -> PlaytimeStats {
         let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         SessionLog::load_default()
     };
+    stats_from_log(log, games)
+}
+
+/// Snapshot limited to the games visible to the active profile. Filtering
+/// happens before aggregation so charts, totals and the monthly recap do
+/// not reveal hidden or blocked games either.
+pub fn stats_snapshot_active_profile(games: &[crate::model::Game]) -> PlaytimeStats {
+    let mut log = {
+        let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        SessionLog::load_default()
+    };
+    let profiles = crate::users::ProfileStore::load();
+    log.retain_visible_for(profiles.active());
+    stats_from_log(log, games)
+}
+
+fn stats_from_log(log: SessionLog, games: &[crate::model::Game]) -> PlaytimeStats {
     let mut stats = compute_stats(&log, &SystemClock, now_unix());
     let titles: HashMap<&str, (&str, &str)> = games
         .iter()
@@ -1057,5 +1087,35 @@ mod tests {
         let utc_day = days_from_civil(2026, 12, 29);
         assert!((day - utc_day).abs() <= 1);
         assert!(secs < 86_400);
+    }
+    #[test]
+    fn profile_filter_removes_hidden_and_blocked_games() {
+        let mut log = SessionLog::default();
+        let start = utc_midnight(2026, 12, 29);
+        assert!(log.add_session("manual:a", "", "Allowed", start, start + 600));
+        assert!(log.add_session("manual:b", "", "Blocked", start, start + 1200));
+        assert!(log.add_session("manual:c", "", "Hidden", start, start + 1800));
+        log.set_store_baseline("steam:9", "steam", "Blocked baseline", 100, start);
+
+        let mut profile = crate::users::UserProfile {
+            is_admin: false,
+            hidden: vec!["manual:c".into()],
+            ..Default::default()
+        };
+        profile.parental.child = true;
+        profile.parental.access_mode = crate::users::AccessMode::AllowList;
+        profile.parental.allowed_games = vec!["manual:a".into(), "manual:c".into()];
+
+        let mut admin_log = log.clone();
+        admin_log.retain_visible_for(&crate::users::UserProfile::default_admin());
+        assert_eq!(admin_log.sessions.len(), 3);
+        assert_eq!(admin_log.baselines.len(), 1);
+
+        log.retain_visible_for(&profile);
+        let stats = compute_stats(&log, &FixedOffset { seconds: 0 }, start + 3600);
+        assert_eq!(stats.games.len(), 1);
+        assert_eq!(stats.games[0].game_id, "manual:a");
+        assert_eq!(stats.total_seconds, 600);
+        assert_eq!(stats.month.seconds, 600);
     }
 }
