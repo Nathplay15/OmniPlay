@@ -33,7 +33,7 @@ screen, community translations, annual Wrapped recap.
 See docs/features.md for what each module does and what transport
 or platform wiring remains.
 
-## Shipped (v0.3.0 – v0.8.0)
+## Shipped (v0.3.0 – v0.9.0)
 
 - [x] Epic connector wiring through Legendary (in-app WebView OAuth, library, install/uninstall, direct launch via `--json` + Proton on Linux)
 - [x] GOG connector wiring through gogdl (in-app OAuth, owned + installed library, download, native Linux & Proton launch)
@@ -51,15 +51,20 @@ or platform wiring remains.
 - [x] 14 built-in languages with OS auto-detection (EN, FR, ES, DE, IT, PT, NL, PL, RU, JA, KO, ZH, TR, AR + RTL)
 - [x] Accent themes (Xbox Green, Violet, Cyan, Amber, Monochrome) & accessibility text scaling
 - [x] Flatpak manifest (`packaging/flatpak`, `docs/flatpak.md`)
+- [x] **Xbox Cloud Gaming (Game Pass)** dedicated panel + Xodus / OpenXCloud / Greenlight companion detection
+- [x] **Weekly Free Games Tracker** powered by the Epic Games Store promotions API (region-agnostic, 1-click claim links)
+- [x] **App Switcher / Quick Resume (`Tab`)** with live running-game tracking (`A Resume` / `X Close Game`) and full gamepad/keyboard carousel navigation
+- [x] **Console Power Menu (Gamepad-first)** in the Quit dialog (*Quit OmniPlay*, *Sleep*, *Restart*, *Shut Down*)
+- [x] **Per-Game Performance & Upscaling Profiles**: persisted performance profile (*Eco / Balanced / Turbo*), FPS cap (`gamescope -r` / MangoHud `fps_limit`), render/output resolution, FSR sharpness, `vkBasalt`, and custom Wine/Proton prefix
+- [x] **Handheld Performance Recommendations** & **Quick Shuffle** (*Surprise Me!*) wired from `omniplay-core` into the Quick Console drawer
 
-## Upcoming (v0.9.0 – v1.0.0)
+## Upcoming (v1.0.0)
 
-- [ ] **App Switcher / Quick Resume (Xbox Ally X style)**: carousel triggered by Guide button / internal `Alt+Tab` showing the running game in a large centered card (`A Resume` / `X Close Game`) alongside recent games.
 - [ ] **HowLongToBeat, Achievements & Screenshots in Game Detail**: display main story / completionist playtimes, local screenshot gallery per game, and unlocked achievements.
-- [ ] **Smart Collections & Custom Home Shelves**: pin dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*, *"Under 10 GB"*, *"Unplayed"*) directly onto the Home screen.
-- [ ] **Weekly Free Games Tracker**: automatically detect Epic Games weekly freebies & Amazon Prime Gaming drops in a dedicated **Free / Deals** tab.
-- [ ] **Per-Game Performance & Controller Profiles**: remember Gaming Mode rules, background apps to pause, TDP/FPS cap, FSR/Lossless Scaling, and controller remapping per game.
-- [ ] **Console Power Menu (Gamepad-first)**: in Big Picture's Quit dialog, offer *Quit OmniPlay*, *Sleep*, *Restart*, and *Shut Down PC* directly from the controller.
+- [ ] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*).
+- [ ] **Per-Game Controller Remapping UI**: expose `omniplay-core::controllers` remapping profiles in Game Settings alongside per-game performance profiles.
+- [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions.
+- [ ] **Real-hardware & live-account validation**: end-to-end testing on ROG Xbox Ally X, Apple Silicon macOS, Linux handhelds, and live Steam / Epic / GOG / Amazon / itch.io accounts.
 
 ## Packaging & Distribution (Later)
 

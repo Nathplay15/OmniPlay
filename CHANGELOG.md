@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+Security hardening, wired per-game performance & upscaling profiles, live running-game App Switcher, and universal controller navigation:
+
+- **Security & reliability hardening**:
+  - Tightened `launch::is_safe_uri` to reject control characters, whitespace, parentheses, and `!`, and made `launch::build_command` return `None` instead of spawning an empty `cmd.exe` on unsafe `StoreUri` values.
+  - Created `config.json` atomically with `0600` permissions on Unix via `OpenOptionsExt::mode(0o600)` to eliminate the TOCTOU window for saved API keys.
+  - Enforced strict parsed-URL host (`www.xbox.com`) and `/play` path validation in `launch_xbox_cloud`.
+  - Removed the hardcoded `country=FR&allowCountries=FR` query restriction from `fetch_free_games` and added a 12-second HTTP timeout.
+  - Escaped single quotes in `escapeHtml()`, hardened `safeArtUrl()` against quotes/parentheses/control characters, and applied `safeArtUrl()` to Game Detail poster artwork.
+- **Per-game performance, upscaling & custom prefix wiring**:
+  - Extended `GameOptions` with `perf_profile`, `fps_cap`, `upscaler`, `render_resolution`, `upscale_quality`, and `custom_prefix`, persisted to `games.json` and applied during game launch (`gamescope` render/output resolution, FPS cap, FSR sharpness, `ENABLE_VKBASALT`, MangoHud `fps_limit`, and custom Proton/Wine prefix directory).
+  - Added **Performance profile** and **FPS cap** selectors to the Game Settings panel.
+- **Live running-game App Switcher & Quick Resume**:
+  - Tracked the active game's ID, title, and PID in `AppState`, emitted `game-started` events, and added `get_running_game` / `stop_running_game` commands.
+  - Highlighted the running game in the App Switcher with a `RUNNING NOW` badge, `A Resume`, `X Close Game`, and full gamepad + keyboard carousel navigation.
+- **Controller-first UX & core module wiring**:
+  - Made all modal overlays and drawers (Quit / Power Menu, App Switcher, Quick Console, First-Run Welcome) navigable by gamepad and keyboard with automatic initial focus and no background input bleed.
+  - Wired `omniplay_core::handheld::recommend_perf` into the Quick Console telemetry card and `omniplay_core::shuffle::pick_for_time` into *Surprise Me!*.
+- **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0 and what remains for v1.0.0.
+
 ## 0.9.0
 
 Security hardening, integrated **Xbox Cloud Gaming (Game Pass)**, **Weekly Free Games tracker**, **Xbox Ally X App Switcher**, **Smart Shelves**, and **Console Power Menu**:
