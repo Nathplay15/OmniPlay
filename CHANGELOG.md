@@ -31,6 +31,8 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
   - Added a 1-click **Prime Gaming ↗** button in the Weekly Free Games panel (live Amazon Prime Gaming drops were skipped because `gaming.amazon.com/graphql` returns HTTP 403 without session cookies and no public unauthenticated API exists).
 - **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0 and what remains for v1.0.0.
 
+- **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
+
 ## 0.9.0
 
 Security hardening, integrated **Xbox Cloud Gaming (Game Pass)**, **Weekly Free Games tracker**, **Xbox Ally X App Switcher**, **Smart Shelves**, and **Console Power Menu**:

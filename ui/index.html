@@ -333,6 +333,11 @@
           <label><input id="set-steam-bg-shutdown" type="checkbox"> Shut down Steam when closing OmniPlay</label>
           <p class="setting-hint">Only shuts down Steam if OmniPlay started it; manually opened Steam sessions are left untouched.</p>
         </div>
+        <div class="setting-row">
+          <label><input id="set-steam-bg-close-game" type="checkbox" checked> Close Steam when game ends</label>
+          <p class="setting-hint">Waits for Steam Cloud saves, updates and downloads to finish. Only closes Steam if OmniPlay started it and no other Steam game is running.</p>
+          <button id="set-steam-bg-close-delay" type="button" class="btn-ghost" data-seconds="30">Delay before closing Steam: 30 seconds</button>
+        </div>
 
         <div class="setting-row">
           <strong>Advanced: SteamCMD downloads</strong>

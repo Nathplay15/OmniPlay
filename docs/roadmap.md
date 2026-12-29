@@ -58,6 +58,7 @@ or platform wiring remains.
 - [x] **Per-Game Performance & Upscaling Profiles**: persisted performance profile (*Eco / Balanced / Turbo*), FPS cap (`gamescope -r` / MangoHud `fps_limit`), render/output resolution, FSR sharpness, `vkBasalt`, and custom Wine/Proton prefix
 - [x] **Handheld Performance Recommendations** & **Quick Shuffle** (*Surprise Me!*) wired from `omniplay-core` into the Quick Console drawer
 - [x] **Invisible Steam & Optional SteamCMD**: silent background Steam client orchestration per OS (preserving DRM/Steamworks), live `appmanifest_*.acf` install progress, optional SteamCMD CLI downloads, and controller-navigable **Settings → Steam**
+- [x] **Close Steam when game ends**: track Steam game sessions in the App Switcher and close Steam started by OmniPlay after a configurable delay, waiting for cloud saves, downloads, and other games (see [docs/steam-invisible.md](steam-invisible.md))
 
 ## Upcoming (v1.0.0)
 
