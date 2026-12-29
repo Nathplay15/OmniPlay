@@ -42,6 +42,8 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+mod profiles_cmd;
+
 use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_dialog::DialogExt;
@@ -161,6 +163,8 @@ async fn scan_library(state: State<'_, AppState>) -> Result<Library, String> {
             games: library.games.clone(),
         };
     }
+    let mut library = library;
+    profiles_cmd::filter_games_for_active(&mut library.games);
     Ok(library)
 }
 
@@ -221,8 +225,10 @@ async fn scan_report(
             games: library.games.clone(),
         };
     }
+    let mut games = library.games;
+    profiles_cmd::filter_games_for_active(&mut games);
     Ok(ScanReport {
-        games: library.games,
+        games,
         errors: err_strings,
         stores: store_list,
     })
@@ -237,12 +243,14 @@ fn get_config() -> AppConfig {
 
 #[tauri::command]
 fn save_config(config: AppConfig) -> Result<AppConfig, String> {
+    profiles_cmd::check_settings_allowed()?;
     config.save().map_err(|e| e.to_string())?;
     Ok(config)
 }
 
 #[tauri::command]
 fn save_store_key(store: String, key: String, steam_id: Option<String>) -> Result<String, String> {
+    profiles_cmd::check_settings_allowed()?;
     let mut cfg = AppConfig::load();
     let trimmed = key.trim().to_string();
     let opt = (!trimmed.is_empty()).then_some(trimmed);
@@ -280,6 +288,7 @@ fn get_game_options(id: String) -> GameOptions {
 
 #[tauri::command]
 fn save_game_options(id: String, mut options: GameOptions) -> Result<String, String> {
+    profiles_cmd::check_settings_allowed()?;
     if let Some(profile) = options.controller_profile.as_mut() {
         profile.game_id = id.clone();
         *profile = profile.sanitized();
@@ -324,6 +333,7 @@ fn save_default_controller_profile(
 
 #[tauri::command]
 fn add_manual_game(title: String, executable: String, profile: String) -> Result<String, String> {
+    profiles_cmd::check_settings_allowed()?;
     let title = title.trim().to_string();
     let executable = executable.trim().to_string();
     if title.is_empty() || executable.is_empty() {
@@ -356,6 +366,7 @@ fn add_manual_game(title: String, executable: String, profile: String) -> Result
 
 #[tauri::command]
 fn remove_manual_game(title: String) -> Result<String, String> {
+    profiles_cmd::check_settings_allowed()?;
     let store = ManualStore::new(omniplay_core::config_dir().join("manual.json"));
     let mut entries = store.load().map_err(|e| e.to_string())?;
     let before = entries.len();
@@ -387,6 +398,7 @@ struct StoreAuthEvent {
 
 #[tauri::command]
 async fn install_backend(app: tauri::AppHandle, store: String) -> Result<String, String> {
+    profiles_cmd::check_settings_allowed()?;
     let spec = backend_install::spec_for_id(&store)
         .ok_or_else(|| format!("{store} has no downloadable backend engine"))?;
     let store_id = store.clone();
@@ -426,6 +438,7 @@ async fn store_connect(
     state: State<'_, AppState>,
     store: String,
 ) -> Result<String, String> {
+    profiles_cmd::check_store_allowed()?;
     let connector = BackendConnector::for_id(&store)
         .ok_or_else(|| format!("{store} does not support in-app sign-in."))?;
     let store_enum = connector.store;
@@ -587,6 +600,7 @@ async fn store_connect_code(
     store: String,
     code: String,
 ) -> Result<String, String> {
+    profiles_cmd::check_store_allowed()?;
     let code = code.trim().to_string();
     if code.is_empty() {
         return Err("Paste the authorization code first.".to_string());
@@ -607,6 +621,7 @@ async fn store_connect_code(
 
 #[tauri::command]
 async fn store_disconnect(store: String) -> Result<String, String> {
+    profiles_cmd::check_store_allowed()?;
     let connector = BackendConnector::for_id(&store)
         .ok_or_else(|| format!("{store} cannot be disconnected here."))?;
     let label = connector.store.label().to_string();
@@ -1151,6 +1166,7 @@ fn steam_install_progress(appid: String) -> steam::SteamInstallProgress {
 
 #[tauri::command]
 fn steamcmd_open_login() -> Result<String, String> {
+    profiles_cmd::check_store_allowed()?;
     let cfg = AppConfig::load();
     let steamcmd = steam_client::detect_steamcmd(cfg.steam_background.steamcmd_path.as_deref())
         .ok_or_else(|| {
@@ -1206,6 +1222,7 @@ async fn install_game(
     state: State<'_, AppState>,
     id: String,
 ) -> Result<String, String> {
+    profiles_cmd::check_launch_allowed(&id)?;
     let game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
     let store_id = game
         .store_id
@@ -1499,6 +1516,7 @@ async fn uninstall_game(
     state: State<'_, AppState>,
     id: String,
 ) -> Result<String, String> {
+    profiles_cmd::check_settings_allowed()?;
     let game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
     match game.store {
         Store::Steam => {
@@ -1797,6 +1815,7 @@ async fn launch_game(
     state: State<'_, AppState>,
     id: String,
 ) -> Result<String, String> {
+    profiles_cmd::check_launch_allowed(&id)?;
     let mut game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
     let cfg = AppConfig::load();
     let options = GameOptionsStore::load()
@@ -2454,6 +2473,7 @@ fn gaming_mode_toggle(
     state: State<'_, AppState>,
     enabled: bool,
 ) -> Result<String, String> {
+    profiles_cmd::check_settings_allowed()?;
     let cfg = AppConfig::load().gaming_mode;
     let mut guard = state.gaming_mode.lock().map_err(|e| e.to_string())?;
     let actions = if enabled {
@@ -2496,6 +2516,7 @@ fn detect_emulators() -> Vec<EmulatorInfo> {
 
 #[tauri::command]
 fn launch_rom(path: String, system: System) -> Result<String, String> {
+    profiles_cmd::check_launch_allowed(&format!("rom:{path}"))?;
     let emus = emulators::detect_emulators();
     let rom = RomEntry {
         title: emulators::rom_title(Path::new(&path)),
@@ -2952,6 +2973,7 @@ fn autostart_status(app: tauri::AppHandle) -> Result<bool, String> {
 
 #[tauri::command]
 fn autostart_set(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
+    profiles_cmd::check_settings_allowed()?;
     let manager = app.autolaunch();
     if enabled {
         manager.enable().map_err(|e| e.to_string())?;
@@ -3037,6 +3059,7 @@ fn detect_xbox_ecosystem() -> XboxEcosystemStatus {
 
 #[tauri::command]
 async fn launch_xbox_cloud(app: tauri::AppHandle, url: Option<String>) -> Result<String, String> {
+    profiles_cmd::check_store_allowed()?;
     let target = url
         .as_deref()
         .map(str::trim)
@@ -3322,6 +3345,7 @@ fn system_power_action(action: String) -> Result<String, String> {
 
 #[tauri::command]
 fn open_external_url(url: String) -> Result<String, String> {
+    profiles_cmd::check_store_allowed()?;
     if !launch::is_safe_uri(&url) {
         return Err("Refusing to open unsafe URL.".into());
     }
@@ -3352,9 +3376,24 @@ fn main() {
                     let _ = ensure_steam_running_silently(&handle, &st);
                 });
             }
+            profiles_cmd::spawn_time_guard(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            profiles_cmd::profiles_snapshot,
+            profiles_cmd::profiles_switch,
+            profiles_cmd::profiles_create,
+            profiles_cmd::profiles_update,
+            profiles_cmd::profiles_delete,
+            profiles_cmd::profiles_set_parental,
+            profiles_cmd::profiles_set_admin_pin,
+            profiles_cmd::profiles_verify_admin_pin,
+            profiles_cmd::profiles_save_prefs,
+            profiles_cmd::profiles_blocked_games,
+            profiles_cmd::profiles_time_status,
+            profiles_cmd::profiles_check_game,
+            profiles_cmd::profiles_session_started,
+            profiles_cmd::profiles_session_ended,
             scan_library,
             scan_report,
             get_config,
