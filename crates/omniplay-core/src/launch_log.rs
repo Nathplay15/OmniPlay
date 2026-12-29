@@ -270,6 +270,150 @@ pub fn clean_line(line: &str) -> String {
     out
 }
 
+/// Whether a command-line option, query parameter or field holds a credential.
+fn is_secret_key(key: &str) -> bool {
+    let key = key
+        .trim_start_matches('-')
+        .to_ascii_lowercase()
+        .replace(['-', '.'], "_");
+    matches!(
+        key.as_str(),
+        "password"
+            | "passwd"
+            | "token"
+            | "secret"
+            | "authorization"
+            | "proxy_authorization"
+            | "api_key"
+            | "apikey"
+            | "auth_code"
+            | "authcode"
+            | "authorization_code"
+            | "exchange_code"
+            | "exchangecode"
+    ) || [
+        "_password",
+        "_passwd",
+        "_token",
+        "_secret",
+        "_api_key",
+        "_apikey",
+        "_authorization_code",
+    ]
+    .iter()
+    .any(|suffix| key.ends_with(suffix))
+}
+
+/// Hide credentials (such as the Epic exchange code passed to games) before
+/// writing a launch log, since users copy these logs into bug reports.
+pub fn redact_secrets(line: &str) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    let n = chars.len();
+    let is_key = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.');
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    while i < n {
+        if !is_key(chars[i]) {
+            out.push(chars[i]);
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < n && is_key(chars[i]) {
+            i += 1;
+        }
+        let original: String = chars[start..i].iter().collect();
+        out.push_str(&original);
+
+        let lower = original.to_ascii_lowercase();
+        let bearer = lower == "bearer";
+        if !is_secret_key(&original) && !bearer {
+            continue;
+        }
+
+        let mut j = i;
+        if j < n && matches!(chars[j], '"' | '\'') {
+            j += 1;
+        }
+        let after_quote = j;
+        while j < n && chars[j].is_whitespace() {
+            j += 1;
+        }
+        let mut value_start = None;
+        if j < n && matches!(chars[j], '=' | ':') {
+            j += 1;
+            while j < n && chars[j].is_whitespace() {
+                j += 1;
+            }
+            value_start = Some(j);
+        } else if after_quote == i && j > i && (bearer || original.starts_with('-')) {
+            value_start = Some(j);
+        }
+        let Some(mut v) = value_start else {
+            continue;
+        };
+        if v >= n {
+            continue;
+        }
+        // Never swallow the next option when this one has no value
+        // (AUTH_PASSWORD is empty for offline Epic launches).
+        if chars[v] == '-' && v + 1 < n && chars[v + 1].is_ascii_alphabetic() {
+            continue;
+        }
+
+        if lower.contains("authorization") {
+            let mut k = v;
+            while k < n && chars[k].is_ascii_alphabetic() {
+                k += 1;
+            }
+            let scheme: String = chars[v..k].iter().collect::<String>().to_ascii_lowercase();
+            if matches!(scheme.as_str(), "bearer" | "basic") && k < n && chars[k].is_whitespace() {
+                while k < n && chars[k].is_whitespace() {
+                    k += 1;
+                }
+                v = k;
+            }
+        }
+        if v >= n {
+            continue;
+        }
+
+        out.extend(chars[i..v].iter());
+        if matches!(chars[v], '"' | '\'') {
+            let quote = chars[v];
+            let mut end = v + 1;
+            while end < n && chars[end] != quote {
+                if chars[end] == '\\' && end + 1 < n {
+                    end += 1;
+                }
+                end += 1;
+            }
+            out.push(quote);
+            if end > v + 1 {
+                out.push_str("[redacted]");
+            }
+            if end < n {
+                out.push(quote);
+                end += 1;
+            }
+            i = end;
+        } else {
+            let mut end = v;
+            while end < n
+                && !chars[end].is_whitespace()
+                && !matches!(chars[end], '&' | ',' | ';' | '"' | '\'' | '}' | ']' | ')')
+            {
+                end += 1;
+            }
+            if end > v {
+                out.push_str("[redacted]");
+            }
+            i = end;
+        }
+    }
+    out
+}
+
 /// Whether a log line is worth highlighting as an error in the viewer.
 pub fn is_error_line(line: &str) -> bool {
     let lower = line.trim().to_ascii_lowercase();
@@ -376,9 +520,10 @@ pub fn read_log(
         .any(|l| l.starts_with("=== Earlier output dropped"));
     let lines = text
         .lines()
-        .map(|l| LaunchLogLine {
-            text: l.to_string(),
-            error: is_error_line(l),
+        .map(|l| {
+            let text = redact_secrets(l);
+            let error = is_error_line(&text);
+            LaunchLogLine { text, error }
         })
         .collect();
     Ok(LaunchLogView {
@@ -448,10 +593,14 @@ impl LaunchLogSink {
             n += 1;
         }
         let path = dir.join(format!("{session}.log"));
-        OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)?;
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        options.open(&path)?;
         let sink = LaunchLogSink {
             state: Arc::new(Mutex::new(SinkState {
                 path,
@@ -479,6 +628,8 @@ impl LaunchLogSink {
         if st.finished {
             return;
         }
+        let redacted = redact_secrets(line);
+        let line = redacted.as_str();
         let size = line.len() + 1;
         st.lines.push_back((line.to_string(), size));
         st.bytes += size;
@@ -566,7 +717,8 @@ pub fn pump_stream<R: Read>(
             Ok(0) | Err(_) => break,
             Ok(_) => {
                 let text = String::from_utf8_lossy(&buf);
-                let line = text.trim_end_matches(['\n', '\r']);
+                let line = redact_secrets(text.trim_end_matches(['\n', '\r']));
+                let line = line.as_str();
                 if let Some(s) = &sink {
                     s.write_line(stream, line);
                 }
@@ -781,6 +933,54 @@ mod tests {
             .lines
             .iter()
             .any(|l| l.text.contains("executable not found")));
+        let _ = fs::remove_dir_all(&root);
+    }
+    #[test]
+    fn redacts_credentials_from_commands_and_output() {
+        let root = temp_root("redact");
+        let command = "wine Hob.exe -AUTH_LOGIN=unused -AUTH_PASSWORD=fake-exchange -AUTH_TYPE=exchangecode -epicapp=Hob";
+        let sink = LaunchLogSink::start(&root, "epic:Hob", "Hob", command).unwrap();
+        let collected = Arc::new(Mutex::new(String::new()));
+        let data: &[u8] = b"args: -AUTH_PASSWORD=fake-output -epicapp=Hob\n";
+        pump_stream(data, "err", Some(sink.clone()), Some(collected.clone()));
+        sink.finish(
+            "failed",
+            Some("Could not start Hob.exe --token fake-failure"),
+        );
+        let saved = fs::read_to_string(sink.path()).unwrap();
+        assert!(!saved.contains("fake-"), "{saved}");
+        assert!(saved.contains("-AUTH_PASSWORD=[redacted] -AUTH_TYPE=exchangecode -epicapp=Hob"));
+        assert!(!collected.lock().unwrap().contains("fake-"));
+
+        assert_eq!(
+            redact_secrets(r##"{"access_token": "fake value", "name": "Hob"}"##),
+            r##"{"access_token": "[redacted]", "name": "Hob"}"##
+        );
+        assert_eq!(
+            redact_secrets("https://example.com/?refresh_token=fake&x=1"),
+            "https://example.com/?refresh_token=[redacted]&x=1"
+        );
+        assert_eq!(
+            redact_secrets("Authorization: Bearer fake"),
+            "Authorization: Bearer [redacted]"
+        );
+        assert_eq!(
+            redact_secrets("-AUTH_PASSWORD= -AUTH_TYPE=exchangecode"),
+            "-AUTH_PASSWORD= -AUTH_TYPE=exchangecode"
+        );
+        assert_eq!(
+            redact_secrets("wine: could not load kernel32.dll (é) ==="),
+            "wine: could not load kernel32.dll (é) ==="
+        );
+
+        // Logs written before redaction was added are hidden when read too.
+        fs::write(
+            sink.path(),
+            "-AUTH_PASSWORD=fake-legacy\n=== Session ended: ok ===\n",
+        )
+        .unwrap();
+        let view = read_log(&root, "epic:Hob", None).unwrap();
+        assert_eq!(view.lines[0].text, "-AUTH_PASSWORD=[redacted]");
         let _ = fs::remove_dir_all(&root);
     }
 }
