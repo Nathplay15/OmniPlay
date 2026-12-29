@@ -2133,6 +2133,7 @@ async fn launch_game(
             game.title.clone(),
             false,
             session,
+            GameTrack::default(),
             log,
         );
         return Ok(format!("Launching {} with {}", game.title, launch.emulator));
@@ -3174,7 +3175,16 @@ fn launch_rom(
     let log = start_launch_log(&id, &title, &command_line);
     record_running_game(&app, &state, &id, &title, child.id(), &session);
     profiles_cmd::begin_session(&app, &id, true);
-    watch_game_child(app, child, id, title.clone(), false, session, log);
+    watch_game_child(
+        app,
+        child,
+        id,
+        title.clone(),
+        false,
+        session,
+        GameTrack::default(),
+        log,
+    );
     Ok(format!("Launching {title} ({label})…"))
 }
 
