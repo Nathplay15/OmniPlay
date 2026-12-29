@@ -2476,11 +2476,138 @@ html[dir="rtl"] .drawer { right: auto; left: 0; border-left: 0; border-right: 1p
   flex-shrink: 0;
 }
 
+/* ---- Playtime statistics ------------------------------------------ */
+.stats-body { display: flex; flex-direction: column; gap: 22px; }
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
+}
+.stats-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.stats-card span { opacity: 0.7; font-size: 0.85em; }
+.stats-card strong { font-size: 1.6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats-card small { opacity: 0.65; }
+.stats-range[aria-pressed="true"] { outline: 2px solid var(--accent); }
+.stats-chart {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 14px;
+  padding: 14px;
+}
+.stats-chart h3, .stats-recap h3, .stats-games h3 { margin: 0 0 10px; }
+.stats-chart svg { width: 100%; height: auto; display: block; }
+.stats-bar { fill: var(--accent); }
+.stats-bar.empty { fill: rgba(255, 255, 255, 0.12); }
+.stats-axis { fill: currentColor; opacity: 0.65; font-size: 11px; }
+.stats-value { fill: currentColor; font-size: 10px; opacity: 0.85; }
+.stats-columns { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+@media (max-width: 900px) { .stats-columns { grid-template-columns: 1fr; } }
+.stats-recap {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 35%, transparent), rgba(255, 255, 255, 0.04));
+  border-radius: 14px;
+  padding: 18px;
+}
+.stats-recap-hours { font-size: 2.2em; font-weight: 700; margin: 4px 0 10px; }
+.stats-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.stats-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(60px, 2fr) auto;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.stats-row:focus-visible, .stats-row:focus { border-color: var(--accent); }
+.stats-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats-row-bar { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.stats-row-bar span { display: block; height: 100%; background: var(--accent); }
+.stats-row-time { font-variant-numeric: tabular-nums; opacity: 0.9; }
+.stats-muted { opacity: 0.65; }
 /* Compatibility tool manager (Linux) */
 .runner-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .runner-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
 .runner-list .runner-meta { opacity: 0.75; font-size: 0.85em; }
 #runner-progress { width: 100%; margin-top: 8px; }
+
+/* Launch log viewer */
+.launch-log-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 96;
+  background: rgba(8, 10, 14, 0.88);
+  backdrop-filter: blur(18px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.launch-log-modal[hidden] { display: none; }
+.launch-log-box {
+  width: min(1100px, 94vw);
+  height: min(760px, 90vh);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: var(--radius-sm);
+  background: rgba(18, 23, 36, 0.98);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+.launch-log-head, .launch-log-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.launch-log-head { justify-content: space-between; }
+.launch-log-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.launch-log-spacer { flex: 1; }
+.launch-log-body {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.85em;
+  line-height: 1.45;
+  color: #d6dbe5;
+  background: rgba(6, 8, 12, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.launch-log-body:focus { outline: 2px solid var(--accent, #4f8cff); outline-offset: 1px; }
+.launch-log-line.error { color: #fca5a5; background: rgba(127, 29, 29, 0.35); }
+.launch-log-empty { color: var(--muted); }
+.launch-log-hints { margin: 0; }
+#toast .toast-action {
+  margin-left: 12px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#toast .toast-action:focus { outline: 2px solid #fff; outline-offset: 2px; }
 /* Per-game & global controller remapping UI */
 .gs-full {
   grid-column: 1 / -1;

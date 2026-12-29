@@ -52,6 +52,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16l1 5a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3l1-5zm2 8v6h12v-6"/></svg>
       <span data-i18n="nav_stores">Stores</span>
     </button>
+    <button id="guide-stats" type="button" title="Playtime statistics">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg>
+      <span>Stats</span>
+    </button>
     <button id="guide-tools" type="button" title="Emulators, Recomp, Storage, Saves & Streaming">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M7 11h4M9 9v4M15 10h.01M17 12h.01M8 21h8"/></svg>
       <span data-i18n="nav_hub">Console Hub</span>
@@ -672,6 +676,21 @@
 </section>
 
 <!-- Weekly Free Games Panel -->
+<section id="stats-panel" class="panel" hidden aria-label="Playtime statistics">
+  <div class="panel-head">
+    <div>
+      <h2>Playtime statistics</h2>
+      <p class="panel-sub">Sessions recorded by OmniPlay, plus lifetime playtime reported by Steam.</p>
+    </div>
+    <div class="panel-head-actions">
+      <button id="stats-range-7" type="button" class="btn-glass stats-range" aria-pressed="true">Last 7 days</button>
+      <button id="stats-range-30" type="button" class="btn-glass stats-range" aria-pressed="false">Last 30 days</button>
+      <button id="stats-close" type="button" class="btn-ghost">Close</button>
+    </div>
+  </div>
+  <div id="stats-body" class="stats-body"></div>
+</section>
+
 <section id="free-panel" class="panel" hidden aria-label="Weekly Free Games">
   <div class="panel-head">
     <div>
@@ -686,6 +705,30 @@
   </div>
   <div id="free-list" class="free-grid"></div>
 </section>
+
+<!-- Launch Log Viewer -->
+<div id="launch-log-modal" class="launch-log-modal" hidden role="dialog" aria-modal="true" aria-label="Launch log">
+  <div class="launch-log-box">
+    <div class="launch-log-head">
+      <div class="launch-log-title">
+        <strong id="launch-log-title">Launch log</strong>
+        <span id="launch-log-meta" class="setting-hint"></span>
+      </div>
+      <button id="launch-log-close" type="button" class="btn-ghost">Close</button>
+    </div>
+    <div class="launch-log-toolbar">
+      <button id="launch-log-prev" type="button" class="btn-glass" aria-label="Older session">&#8249; Older</button>
+      <span id="launch-log-session" class="setting-hint"></span>
+      <button id="launch-log-next" type="button" class="btn-glass" aria-label="Newer session">Newer &#8250;</button>
+      <span class="launch-log-spacer"></span>
+      <button id="launch-log-copy" type="button" class="btn-glass">Copy</button>
+      <button id="launch-log-refresh" type="button" class="btn-glass">Refresh</button>
+      <button id="launch-log-clear" type="button" class="btn-danger">Clear logs</button>
+    </div>
+    <pre id="launch-log-body" class="launch-log-body" tabindex="0" aria-label="Launch log output"></pre>
+    <p class="setting-hint launch-log-hints"><kbd>&uarr;</kbd><kbd>&darr;</kbd> Scroll &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> Move between buttons &middot; <kbd>LB</kbd><kbd>RB</kbd> Older / newer session &middot; <kbd class="xb xb-b">B</kbd> Close</p>
+  </div>
+</div>
 
 <!-- Fullscreen Screenshot Lightbox -->
 <div id="shot-lightbox" class="shot-lightbox" hidden role="dialog" aria-modal="true" aria-label="Screenshot viewer">
@@ -964,6 +1007,7 @@
           <button id="gd-fav" type="button" class="btn-glass">☆ Favorite</button>
           <button id="gd-options" type="button" class="btn-glass" data-i18n="btn_game_settings">Game settings</button>
           <button id="gd-uninstall" type="button" class="btn-danger" hidden data-i18n="btn_uninstall">Uninstall</button>
+        <button id="gd-launch-log" type="button" class="btn-glass">Launch log</button>
         </div>
       </div>
     </div>
@@ -1126,5 +1170,6 @@
 
 <script src="profiles.js"></script>
 <script src="app.js"></script>
+<script src="stats.js"></script>
 </body>
 </html>

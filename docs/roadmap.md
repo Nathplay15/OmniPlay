@@ -81,7 +81,7 @@ or platform wiring remains.
 
 ## Planned (post-1.0)
 
-- [ ] **Built-in Launch Log Viewer**: show the Wine / Proton / umu log of a game that fails to start, to diagnose launch failures without a terminal.
+- [x] **Built-in Launch Log Viewer**: show the Wine / Proton / umu log of a game that fails to start, to diagnose launch failures without a terminal.
 - [ ] **Per-Game Compatibility Tools & Shader Caches**: select the Proton, GE-Proton, or Wine version for each game with built-in downloads, and manage shader caches.
 - [x] **Close Invisible Steam After Play**: automatically close the hidden Steam client when the Steam game session ends, instead of waiting until OmniPlay exits.
 - [ ] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG cloud sync, like Steam Cloud.
@@ -89,7 +89,7 @@ or platform wiring remains.
 - [ ] **ROM Import & Emulation**: import ROMs with artwork and launch them with RetroArch or a standalone emulator.
 - [ ] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld.
 - [ ] **Handheld Extras**: gyroscope, back paddle mapping, and per-game TDP profiles on ROG Ally and Steam Deck.
-- [ ] **Playtime Statistics**: per-game and per-day playtime with a monthly recap.
+- [x] **Playtime Statistics**: per-game and per-day playtime with a monthly recap.
 - [x] **Multiple User Profiles & Parental Controls**: several user profiles on one machine, with parental controls (profile picker, per-profile favorites/recent/hidden games/UI preferences, child profiles with allowed games or age limits, daily play-time limits, play hours, store/settings blocks, Argon2id admin PIN). See `docs/profiles.md`.
 
 ## Non-goals

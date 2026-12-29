@@ -6,8 +6,13 @@
   - On Windows, when the Epic Games Launcher is installed, Epic games are now started through the `com.epicgames.launcher://apps/<AppName>?action=launch&silent=true` URI (opened with `explorer.exe`, so the query string never goes through `cmd.exe`). The launcher authenticates the game itself. Legendary's direct launch, which passes the Epic exchange-code arguments, remains the fallback and is still used on Linux and macOS.
   - Legendary paths are normalized (Windows separators on Linux) and resolved case-insensitively, so a manifest whose casing differs from the extracted files no longer points Wine at a file it cannot open. Wine reports that failure as exit code 53 (`STATUS_DLL_NOT_FOUND`).
   - The launch watcher now also reads stdout, follows the game process (by executable name or install directory) instead of a launcher or URI shim that exits right away, and does not report a failure when the shim exits after handing off to the game.
-  - Exit code 53 is explained in the error message, and each Epic launch writes diagnostics (launch method, command line with Epic credentials redacted, exit code and its meaning, output) to `logs/launch/<game>.log` in the OmniPlay config folder.
+  - Exit code 53 is explained in the error message, and each Epic launch writes diagnostics (launch method, command line with Epic credentials redacted, exit code and its meaning, output) to `logs/launch/<game>.log` in the OmniPlay config folder, and records the launch method, whether the game process was observed and the exit code meaning in the built-in launch log viewer.
   - The "Arc Games" text under Hob is the developer/publisher from Epic's metadata, not a store: the Epic badge on the card is correct.
+- **Built-in launch log viewer**:
+  - Captured stdout and stderr of every watched game launch (Wine, Proton, umu, Legendary, Heroic and native executables) into a per-game log under the OmniPlay data folder (`launch-logs/`), capped at 1 MB per session (most recent output kept) and keeping the last 5 sessions per game.
+  - Added a controller-navigable **Launch log** viewer (monospace, scrollable, error lines highlighted, session browsing, copy to clipboard, refresh and clear) opened from the new **Launch log** button on the Game Detail page or from the **View log** action on launch-failure toasts.
+  - Redacted authentication codes, tokens and passwords from recorded commands and output, and made log files readable only by their owner on Unix.
+  - Added path-safe `list_launch_logs`, `read_launch_log` and `clear_launch_logs` Tauri commands (sanitized game folders, validated session ids, symlinks outside the logs folder rejected).
 
 - **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
 - **Compatibility tool manager (Linux)**:
@@ -22,6 +27,12 @@
   - Added parental controls for child profiles: allowed-games list or age-rating limit (admin-assigned ratings; unknown ratings fail closed), hidden games, daily play-time limit with a warning before the end, allowed play-hour windows, and blocks on store pages, purchase links and settings. Restrictions are enforced in the backend launch, install, store and settings commands.
   - Added an admin PIN required to leave a child profile or edit controls from it, stored as an Argon2id hash and verified in constant time, with a lockout after repeated failures.
   - Documented the feature in `docs/profiles.md`.
+- **Playtime statistics**:
+  - Recorded every play session (game id, store, title, start, end, duration) observed by the running-game watcher and the Steam session monitor in `sessions.json`, with a versioned, migration-safe format. Other trackers can plug in through `omniplay_core::sessions::record_session(game_id, store, title, start, end)`.
+  - Added a controller-navigable **Stats** page: total playtime, per-game totals, last 7/30 days bar chart per local day (pure SVG), most played game, current and longest daily streaks, and a monthly recap card (hours, top games, new games played).
+  - Imported Steam Web API lifetime playtime (and legacy `playtime.json` totals) as undated baselines so totals stay accurate without double counting sessions recorded by OmniPlay.
+  - Showed the combined playtime on library cards, the hero and Game Detail.
+  - The Stats page hides games that the active profile has hidden or that parental controls block.
 
 ## 0.10.0
 

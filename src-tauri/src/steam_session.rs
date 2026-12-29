@@ -157,6 +157,15 @@ fn end_displayed(app: &tauri::AppHandle, m: &mut Monitor, index: usize, played: 
         pt.record_session(&game_id, minutes, now_unix());
         let _ = pt.save();
     }
+    // Session history for the Stats page (sessions under 30 seconds are ignored).
+    let ended = now_unix();
+    let _ = omniplay_core::sessions::record_session(
+        &game_id,
+        "steam",
+        &title,
+        ended.saturating_sub(secs),
+        ended,
+    );
 
     let mut other_remaining: Option<usize> = None;
     let was_displayed = m.displayed == Some(token);
