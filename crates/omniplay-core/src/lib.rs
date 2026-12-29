@@ -32,6 +32,7 @@ pub mod journal;
 pub mod lanparty;
 pub mod launch;
 pub mod launch_log;
+pub mod launch_status;
 pub mod manual;
 pub mod media_extras;
 pub mod metadata;

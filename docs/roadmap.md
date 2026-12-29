@@ -58,12 +58,12 @@ or platform wiring remains.
 - [x] **Per-Game Performance & Upscaling Profiles**: persisted performance profile (*Eco / Balanced / Turbo*), FPS cap (`gamescope -r` / MangoHud `fps_limit`), render/output resolution, FSR sharpness, `vkBasalt`, and custom Wine/Proton prefix
 - [x] **Handheld Performance Recommendations** & **Quick Shuffle** (*Surprise Me!*) wired from `omniplay-core` into the Quick Console drawer
 - [x] **Invisible Steam & Optional SteamCMD**: silent background Steam client orchestration per OS (preserving DRM/Steamworks), live `appmanifest_*.acf` install progress, optional SteamCMD CLI downloads, and controller-navigable **Settings → Steam**
+- [x] **Per-Game & Global Controller Remapping UI**: full 18-button remapping, built-in presets, stick deadzone, Y-axis inversion, and turbo toggles persisted per game (with global default inheritance) and applied at launch via `SDL_GAMECONTROLLERCONFIG`
 
 ## Upcoming (v1.0.0)
 
 - [x] **HowLongToBeat, Achievements & Screenshots in Game Detail**: display main story / Main + Sides / completionist playtimes (cached locally), Steam Web API achievements with icons & rarity percentages (graceful fallback for other stores), and per-game local screenshot gallery with fullscreen controller-navigable lightbox.
 - [ ] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*).
-- [ ] **Per-Game Controller Remapping UI**: expose `omniplay-core::controllers` remapping profiles in Game Settings alongside per-game performance profiles.
 - [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions (quick-link button added; Amazon's GraphQL endpoint currently returns HTTP 403 without session cookies, so live drops await an official public API).
 - [ ] **Real-hardware & live-account validation**: end-to-end testing on ROG Xbox Ally X, Apple Silicon macOS, Linux handhelds, and live Steam / Epic / GOG / Amazon / itch.io accounts.
 
@@ -73,6 +73,19 @@ or platform wiring remains.
 - [ ] Windows code signing (removes SmartScreen warning)
 - [ ] macOS notarization (requires Apple Developer account)
 - [ ] Optional self-hosted library sync between machines
+
+## Planned (post-1.0)
+
+- [x] **Built-in Launch Log Viewer**: show the Wine / Proton / umu log of a game that fails to start, to diagnose launch failures without a terminal.
+- [ ] **Per-Game Compatibility Tools & Shader Caches**: select the Proton, GE-Proton, or Wine version for each game with built-in downloads, and manage shader caches.
+- [ ] **Close Invisible Steam After Play**: automatically close the hidden Steam client when the Steam game session ends, instead of waiting until OmniPlay exits.
+- [ ] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG cloud sync, like Steam Cloud.
+- [ ] **Achievements Beyond Steam**: support GOG and Epic achievements, plus RetroAchievements for emulated games.
+- [ ] **ROM Import & Emulation**: import ROMs with artwork and launch them with RetroArch or a standalone emulator.
+- [ ] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld.
+- [ ] **Handheld Extras**: gyroscope, back paddle mapping, and per-game TDP profiles on ROG Ally and Steam Deck.
+- [ ] **Playtime Statistics**: per-game and per-day playtime with a monthly recap.
+- [ ] **Multiple User Profiles & Parental Controls**: several user profiles on one machine, with parental controls.
 
 ## Non-goals
 

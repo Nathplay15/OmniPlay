@@ -39,6 +39,8 @@ pub struct AppConfig {
     pub gaming_mode: crate::gaming_mode::GamingModeConfig,
     /// Invisible Steam (background client) & optional SteamCMD settings.
     pub steam_background: crate::steam_client::SteamBackgroundConfig,
+    /// Global default in-game controller remapping profile (used when a game has no custom override).
+    pub default_controller_profile: Option<crate::controllers::ControllerProfile>,
 }
 
 impl AppConfig {
@@ -161,6 +163,8 @@ pub struct GameOptions {
     pub upscale_quality: Option<u8>,
     /// Optional custom Wine/Proton prefix directory path.
     pub custom_prefix: String,
+    /// Optional per-game controller remapping profile (`None` inherits global default).
+    pub controller_profile: Option<crate::controllers::ControllerProfile>,
 }
 
 fn parse_resolution(raw: &str) -> Option<(String, String)> {
@@ -205,7 +209,27 @@ impl GameOptions {
                 }
             }
         }
+        if let Some(ref profile) = self.controller_profile {
+            for (k, v) in profile.launch_env_pairs() {
+                if !pairs.iter().any(|(existing, _)| existing == &k) {
+                    pairs.push((k, v));
+                }
+            }
+        }
         pairs
+    }
+
+    /// Return a copy of these options with `controller_profile` falling back
+    /// to the global default when this game does not define its own override.
+    pub fn with_default_controller(
+        &self,
+        default_profile: Option<&crate::controllers::ControllerProfile>,
+    ) -> Self {
+        let mut resolved = self.clone();
+        if resolved.controller_profile.is_none() {
+            resolved.controller_profile = default_profile.cloned();
+        }
+        resolved
     }
 
     pub fn arg_list(&self) -> Vec<String> {
@@ -417,5 +441,63 @@ mod tests {
             .env_pairs()
             .iter()
             .any(|(k, v)| k == "ENABLE_VKBASALT" && v == "1"));
+    }
+
+    #[test]
+    fn controller_profile_persistence_and_inheritance() {
+        let dir = std::env::temp_dir().join(format!("omniplay-ctrl-{}", std::process::id()));
+        let cfg_path = dir.join("config.json");
+        let games_path = dir.join("games.json");
+
+        let global =
+            crate::controllers::ControllerProfile::from_preset("global", "nintendo").unwrap();
+        let cfg = AppConfig {
+            default_controller_profile: Some(global.clone()),
+            ..Default::default()
+        };
+        cfg.save_to(&cfg_path).unwrap();
+        let loaded_cfg = AppConfig::load_from(&cfg_path);
+        assert_eq!(loaded_cfg.default_controller_profile, Some(global.clone()));
+
+        // Game without explicit override inherits global default.
+        let inherited = GameOptions::default()
+            .with_default_controller(loaded_cfg.default_controller_profile.as_ref());
+        let env = inherited.env_pairs();
+        assert!(env.iter().any(|(k, _)| k == "SDL_GAMECONTROLLERCONFIG"));
+        assert!(env
+            .iter()
+            .any(|(k, v)| k == "OMNIPLAY_CONTROLLER_PROFILE" && v.contains("Nintendo")));
+
+        // Game with explicit identity override disables the global default.
+        let mut store = GameOptionsStore::load_from(games_path);
+        let explicit_default = GameOptions {
+            controller_profile: Some(crate::controllers::ControllerProfile::identity("steam:42")),
+            ..Default::default()
+        };
+        store.set("steam:42", explicit_default.clone()).unwrap();
+        let reloaded = GameOptionsStore::load_from(store.path.clone()).get("steam:42");
+        assert_eq!(reloaded, explicit_default);
+        let resolved =
+            reloaded.with_default_controller(loaded_cfg.default_controller_profile.as_ref());
+        assert!(!resolved
+            .env_pairs()
+            .iter()
+            .any(|(k, _)| k == "SDL_GAMECONTROLLERCONFIG"));
+
+        // Explicit user SDL_GAMECONTROLLERCONFIG in `env` is never overwritten.
+        let custom_env = GameOptions {
+            env: "SDL_GAMECONTROLLERCONFIG=custom-line".into(),
+            controller_profile: Some(global),
+            ..Default::default()
+        };
+        let pairs = custom_env.env_pairs();
+        let sdl_vals: Vec<&str> = pairs
+            .iter()
+            .filter(|(k, _)| k == "SDL_GAMECONTROLLERCONFIG")
+            .map(|(_, v)| v.as_str())
+            .collect();
+        assert_eq!(sdl_vals, vec!["custom-line"]);
+
+        std::fs::remove_dir_all(dir).ok();
     }
 }
