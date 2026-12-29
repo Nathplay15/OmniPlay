@@ -2160,6 +2160,27 @@ function renderScanFolders() {
   });
 }
 
+function readSteamCloseDelay() {
+  const raw = document.getElementById("set-steam-bg-close-delay")?.dataset.seconds;
+  if (raw === undefined || raw === "") return 30;
+  const value = Number(raw);
+  return Number.isFinite(value) ? Math.min(3600, Math.max(0, Math.round(value))) : 30;
+}
+
+function showSteamCloseDelay(seconds) {
+  const el = document.getElementById("set-steam-bg-close-delay");
+  if (!el) return;
+  el.dataset.seconds = String(seconds);
+  el.textContent = "Delay before closing Steam: " + seconds + " seconds";
+}
+
+document.getElementById("set-steam-bg-close-delay")?.addEventListener("click", async () => {
+  const choices = [5, 15, 30, 60, 120, 300];
+  const current = readSteamCloseDelay();
+  showSteamCloseDelay(choices.find((v) => v > current) ?? choices[0]);
+  await syncRustConfig();
+});
+
 function readSteamBgForm() {
   const pathVal = document.getElementById("set-steamcmd-path")?.value.trim() || "";
   const userVal = document.getElementById("set-steamcmd-user")?.value.trim() || "";
@@ -2167,6 +2188,8 @@ function readSteamBgForm() {
     enabled: !!document.getElementById("set-steam-bg-enabled")?.checked,
     start_on_launch: !!document.getElementById("set-steam-bg-startup")?.checked,
     shutdown_after_session: !!document.getElementById("set-steam-bg-shutdown")?.checked,
+    close_after_game: !!document.getElementById("set-steam-bg-close-game")?.checked,
+    close_after_game_delay_secs: readSteamCloseDelay(),
     use_steamcmd: !!document.getElementById("set-steamcmd-enabled")?.checked,
     steamcmd_path: pathVal || null,
     steamcmd_username: userVal || null,
@@ -2277,6 +2300,12 @@ async function refreshSettingsDynamic() {
       if (elEnabled) elEnabled.checked = sb.enabled !== false;
       if (elStartup) elStartup.checked = !!sb.start_on_launch;
       if (elShutdown) elShutdown.checked = !!sb.shutdown_after_session;
+      const elCloseGame = document.getElementById("set-steam-bg-close-game");
+      const elCloseDelay = document.getElementById("set-steam-bg-close-delay");
+      if (elCloseGame) elCloseGame.checked = sb.close_after_game !== false;
+      if (elCloseDelay) {
+        showSteamCloseDelay(Number.isFinite(sb.close_after_game_delay_secs) ? sb.close_after_game_delay_secs : 30);
+      }
       if (elCmdEnabled) elCmdEnabled.checked = !!sb.use_steamcmd;
       if (elCmdPath) elCmdPath.value = sb.steamcmd_path || "";
       if (elCmdUser) elCmdUser.value = sb.steamcmd_username || "";
@@ -3157,6 +3186,7 @@ for (const id of [
   "set-steam-bg-enabled",
   "set-steam-bg-startup",
   "set-steam-bg-shutdown",
+  "set-steam-bg-close-game",
   "set-steamcmd-enabled",
 ]) {
   document.getElementById(id)?.addEventListener("change", async () => {
@@ -4683,7 +4713,9 @@ if (listen) {
     currentRunningGame = event.payload || null;
   });
   listen("game-exited", async (event) => {
-    currentRunningGame = null;
+    if (!currentRunningGame || !event.payload?.id || currentRunningGame.id === event.payload.id) {
+      currentRunningGame = null;
+    }
     const { title, minutes, error } = event.payload || {};
     if (error) {
       toast(`${t("launch_failed")} ${title || "game"}: ${error}`, true);
