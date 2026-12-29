@@ -10,6 +10,11 @@
   - Box art from libretro-thumbnails by normalized name, cached locally with remembered misses and graceful fallback to local covers or the title card.
   - ROM launches go through the normal launch path with session tracking and exit-error reporting; ROM paths coming from the UI must resolve inside a configured ROM folder.
   - Reports missing PlayStation / PlayStation 2 BIOS files. OmniPlay never bundles or downloads ROMs or BIOS files.
+
+- **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
+
+## 0.10.0
+
 - **Fixed Epic Games launch failures reported as "fsync: up and running"**:
   - `watch_game_child` treated every non-zero exit as a failed launch and used `backends::last_error_line` on the game's stderr, so the informational Wine/Proton startup line `fsync: up and running.` (or unrelated noise such as ProtonFixes warnings and Xalia crash reports) was shown as the error, and games that simply quit with a non-zero code were reported as "Failed to launch".
   - Added `launch_status`: informational Wine, Proton, umu, DXVK, gamescope and winetricks output is never used as an error message; the real cause (for example a missing DLL or a missing executable) is picked instead, falling back to the exit code.
@@ -17,7 +22,7 @@
   - Every launch is stamped with an `OMNIPLAY_SESSION` token; the watcher keeps the game marked as running while any process of that session is alive, so forking launchers no longer end tracking early, and "Close Game" also terminates detached Wine/Proton processes.
   - Applies to every watched launch path: Epic (Legendary direct launch), GOG, Amazon, itch.io and manual games.
 
-Security hardening, wired per-game performance & upscaling profiles, live running-game App Switcher, and universal controller navigation:
+Security hardening, wired per-game performance & upscaling profiles, live running-game App Switcher, universal controller navigation, Invisible Steam, controller remapping, and Game Detail library insights:
 
 - **Security & reliability hardening**:
   - Tightened `launch::is_safe_uri` to reject control characters, whitespace, parentheses, and `!`, and made `launch::build_command` return `None` instead of spawning an empty `cmd.exe` on unsafe `StoreUri` values.
@@ -48,7 +53,8 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
   - Extended `omniplay_core::controllers::ControllerProfile` with built-in presets (*Nintendo Swap*, *Bumper Jumper*, *Tactical*, *Handheld Back Paddles*, *Inverted Camera*), profile sanitization, and cross-platform `SDL_GAMECONTROLLERCONFIG` + `OMNIPLAY_CONTROLLER_*` launch environment generation.
   - Persisted per-game `controller_profile` in `GameOptions` (`games.json`) and global `default_controller_profile` in `AppConfig` (`config.json`), with automatic per-game override vs. global default inheritance resolved at launch.
   - Added a controller-navigable 18-button remapping, deadzone stepper, Y-axis inversion, and Turbo editor to both **Game Settings** and **Settings → Controller**, plus gamepad `A`/`X` cycling for focused dropdowns in panels.
-- **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0, new Unreleased features, and what remains for v1.0.0.
+- **CI & release packaging**: modernized GitHub workflows, pinned macOS runners to `macos-15`, fixed the Windows release-notes encoding failure, and made Flatpak publishing independent of unrelated platform build failures.
+- **Docs**: updated `docs/roadmap.md` to match what shipped in v0.10.0 and what remains for v1.0.0.
 
 ## 0.9.0
 

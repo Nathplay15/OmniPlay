@@ -39,8 +39,47 @@ configurable in **Settings → Steam**):
 - **Shut down Steam when closing OmniPlay** (default off): gracefully runs
   `-shutdown` on exit — **only** if OmniPlay itself started Steam (a Steam
   session you opened manually is never closed).
+- **Close Steam when game ends** (default on): closes Steam a configurable
+  time (default 30 seconds) after a Steam game launched from OmniPlay ends.
+  This is independent of closing Steam when OmniPlay exits.
 - **Steam not installed**: if no local Steam client is detected, OmniPlay
   displays a clear message directing you to install Steam.
+
+## Game Sessions & Closing Steam After a Game
+
+Steam starts games through its own client, so OmniPlay monitors the session
+separately from the command that sent the URI:
+
+| Platform | Detection |
+|---|---|
+| **Windows** | `HKCU\Software\Valve\Steam\RunningAppID`, supplemented by scanning processes for executables in Steam game folders |
+| **Linux (native and Flatpak)** | `RunningAppID` in `~/.steam/registry.vdf` (or `~/.var/app/com.valvesoftware.Steam/.steam/registry.vdf` for Flatpak), plus process scanning. Current Linux Steam clients often leave `RunningAppID` at zero, so OmniPlay always also checks Steam's `reaper SteamLaunch AppId=…` processes, game folders, and Steam's app-identifier environment variables. |
+| **macOS** | Process scanning for executables in the game's Steam installation folders |
+
+Once the game is detected, it appears as **RUNNING NOW** in the App Switcher
+and disappears shortly after it ends. **Close Game** in the App Switcher
+closes the detected game processes without directly closing Steam. OmniPlay
+also records the session's playtime. Tracking and App Switcher updates work
+even when automatic closing is disabled.
+
+When **Close Steam when game ends** is on:
+
+1. OmniPlay waits for the configured delay after the game ends (default
+   30 seconds; choices in Settings are 5, 15, 30, 60, 120, or 300 seconds).
+2. It continues waiting while any other Steam game is running or launching,
+   while another game is tracked by OmniPlay, or while Steam has active
+   downloads, updates, or cloud synchronization. Downloads and updates are
+   read from `appmanifest_*.acf`; cloud activity is read from new entries in
+   Steam's `logs/cloud_log.txt`. A merely pending or paused update does not
+   keep Steam open.
+3. It checks everything once more and runs the platform's graceful
+   `-shutdown` command, **only if OmniPlay started this Steam client**.
+
+Steam is left running if you opened it yourself, if the launched game is
+never detected (OmniPlay stops watching after 10 minutes without launch
+activity), or if a detected cloud sync never reports completion within
+10 minutes of its last activity. If you launch another Steam game during the
+delay, Steam stays open for that game.
 
 ## Installs, Uninstalls & Progress Tracking
 
