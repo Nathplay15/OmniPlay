@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
 - **Playtime statistics**:
   - Recorded every play session (game id, store, title, start, end, duration) observed by the running-game watcher and the Steam session monitor in `sessions.json`, with a versioned, migration-safe format. Other trackers can plug in through `omniplay_core::sessions::record_session(game_id, store, title, start, end)`.
   - Added a controller-navigable **Stats** page: total playtime, per-game totals, last 7/30 days bar chart per local day (pure SVG), most played game, current and longest daily streaks, and a monthly recap card (hours, top games, new games played).
@@ -50,8 +51,6 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
   - Added a controller-navigable 18-button remapping, deadzone stepper, Y-axis inversion, and Turbo editor to both **Game Settings** and **Settings → Controller**, plus gamepad `A`/`X` cycling for focused dropdowns in panels.
 - **CI & release packaging**: modernized GitHub workflows, pinned macOS runners to `macos-15`, fixed the Windows release-notes encoding failure, and made Flatpak publishing independent of unrelated platform build failures.
 - **Docs**: updated `docs/roadmap.md` to match what shipped in v0.10.0 and what remains for v1.0.0.
-
-- **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
 
 ## 0.9.0
 
