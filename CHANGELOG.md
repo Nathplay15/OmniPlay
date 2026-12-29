@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Fixed Epic Games launches that exit right after starting (for example Hob, "exited with code 53")**:
+  - On Windows, when the Epic Games Launcher is installed, Epic games are now started through the `com.epicgames.launcher://apps/<AppName>?action=launch&silent=true` URI (opened with `explorer.exe`, so the query string never goes through `cmd.exe`). The launcher authenticates the game itself. Legendary's direct launch, which passes the Epic exchange-code arguments, remains the fallback and is still used on Linux and macOS.
+  - Legendary paths are normalized (Windows separators on Linux) and resolved case-insensitively, so a manifest whose casing differs from the extracted files no longer points Wine at a file it cannot open. Wine reports that failure as exit code 53 (`STATUS_DLL_NOT_FOUND`).
+  - The launch watcher now also reads stdout, follows the game process (by executable name or install directory) instead of a launcher or URI shim that exits right away, and does not report a failure when the shim exits after handing off to the game.
+  - Exit code 53 is explained in the error message, and each Epic launch writes diagnostics (launch method, command line with Epic credentials redacted, exit code and its meaning, output) to `logs/launch/<game>.log` in the OmniPlay config folder.
+  - The "Arc Games" text under Hob is the developer/publisher from Epic's metadata, not a store: the Epic badge on the card is correct.
+
 - **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
 - **Compatibility tool manager (Linux)**:
   - Added `omniplay_core::runners`: detects Proton and Wine builds from Steam, `compatibilitytools.d` (GE-Proton and other custom tools), Heroic and Lutris (native and Flatpak) and system Wine, and reports umu-launcher availability.

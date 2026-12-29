@@ -29,7 +29,7 @@ use omniplay_core::stores::StoreStatus;
 use omniplay_core::streaming;
 use omniplay_core::updates::{Channel, Decision};
 use omniplay_core::{
-    backend_install, geproton, launch, launch_status, metadata, proton, runners,
+    backend_install, epic_launch, geproton, launch, launch_status, metadata, proton, runners,
     scan_all_with_refresh, steam, steam_client, stores, updates,
 };
 use serde::Serialize;
@@ -1829,6 +1829,28 @@ struct GameExitedEvent {
     error: Option<String>,
 }
 
+/// Extra tracking for a watched launch.
+#[derive(Clone, Debug, Default)]
+struct GameTrack {
+    /// Launch method, recorded in the launch diagnostics.
+    method: Option<String>,
+    /// Command line, with secrets redacted, for the diagnostics.
+    command_line: Option<String>,
+    /// Lowercase executable file name of the game.
+    exe_name: Option<String>,
+    /// Install directory of the game.
+    install_dir: Option<String>,
+    /// The spawned process only asks a launcher to start the game and
+    /// exits right away (Epic Games Launcher URI).
+    handoff: bool,
+}
+
+impl GameTrack {
+    fn watches_game_process(&self) -> bool {
+        self.handoff || self.exe_name.is_some() || self.install_dir.is_some()
+    }
+}
+
 fn watch_game_child(
     app: tauri::AppHandle,
     mut child: std::process::Child,
@@ -1836,10 +1858,34 @@ fn watch_game_child(
     title: String,
     auto_gaming_mode: bool,
     session: String,
+    track: GameTrack,
 ) {
     let started = Instant::now();
     std::thread::spawn(move || {
         let mut output_buf = String::new();
+        // stdout is captured too: some launchers and Wine builds report
+        // failures there. Read it on its own thread so a full pipe on
+        // either stream can never block the game.
+        let stdout_reader = child.stdout.take().map(|out| {
+            std::thread::spawn(move || {
+                let mut reader = BufReader::new(out);
+                let mut text = String::new();
+                let mut buf = Vec::new();
+                loop {
+                    buf.clear();
+                    match reader.read_until(b'\n', &mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {
+                            text.push_str(&String::from_utf8_lossy(&buf));
+                            if !text.ends_with('\n') {
+                                text.push('\n');
+                            }
+                        }
+                    }
+                }
+                text
+            })
+        });
         if let Some(err) = child.stderr.take() {
             // Lossy read: Wine output may contain non-UTF-8 bytes, and
             // stopping at the first invalid byte would hide later errors.
@@ -1859,6 +1905,11 @@ fn watch_game_child(
             }
         }
         let mut status = child.wait();
+        if let Some(handle) = stdout_reader {
+            if let Ok(text) = handle.join() {
+                output_buf.push_str(&text);
+            }
+        }
 
         // Forking launchers (Legendary's `Popen`, some wrappers) exit
         // while the game keeps running in detached processes. Keep the
@@ -1872,6 +1923,29 @@ fn watch_game_child(
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(700));
+        }
+
+        // Launchers that hand off (the Epic Games Launcher URI, a game
+        // bootstrapper) exit while the game starts as a separate
+        // process. Follow the game process itself instead of the shim.
+        let mut game_seen = false;
+        if track.watches_game_process() {
+            let deadline = Instant::now() + epic_launch::HANDOFF_GRACE;
+            loop {
+                let alive = epic_launch::game_processes(
+                    track.exe_name.as_deref(),
+                    track.install_dir.as_deref(),
+                );
+                if !alive.is_empty() {
+                    game_seen = true;
+                    std::thread::sleep(std::time::Duration::from_millis(1000));
+                    continue;
+                }
+                if game_seen || !track.handoff || Instant::now() >= deadline {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(1000));
+            }
         }
         let elapsed = started.elapsed();
         let elapsed_secs = elapsed.as_secs();
@@ -1899,8 +1973,59 @@ fn watch_game_child(
             Ok(s) => (s.success(), s.code()),
             Err(_) => (false, None),
         };
-        let verdict =
+        let mut verdict =
             launch_status::classify_exit(code, success, elapsed, &output_buf, stopped_by_user);
+        if track.handoff && !stopped_by_user {
+            // The shim's own exit code says nothing about the game.
+            verdict = if game_seen {
+                launch_status::ExitVerdict::Closed
+            } else {
+                launch_status::ExitVerdict::Failed(format!(
+                    "the game process did not start within {} s after {}",
+                    epic_launch::HANDOFF_GRACE.as_secs(),
+                    track.method.as_deref().unwrap_or("the launcher request")
+                ))
+            };
+        } else if game_seen && elapsed >= launch_status::STARTUP_WINDOW {
+            verdict = launch_status::ExitVerdict::Closed;
+        }
+        if let launch_status::ExitVerdict::Failed(detail) = &mut verdict {
+            if let Some(code) = code {
+                if let Some(explanation) =
+                    epic_launch::explain_exit_code(code, std::env::consts::OS)
+                {
+                    if !detail.contains(&explanation) {
+                        detail.push_str(" (");
+                        detail.push_str(&explanation);
+                        detail.push(')');
+                    }
+                }
+            }
+        }
+        if track.method.is_some() {
+            let mut lines = vec![
+                format!("method: {}", track.method.as_deref().unwrap_or("unknown")),
+                format!("command: {}", track.command_line.as_deref().unwrap_or("")),
+                format!(
+                    "exit code: {}",
+                    code.map(|c| c.to_string())
+                        .unwrap_or_else(|| "signal".into())
+                ),
+                format!("runtime: {} s", elapsed.as_secs()),
+                format!("game process observed: {game_seen}"),
+            ];
+            if let Some(code) = code {
+                if let Some(explanation) =
+                    epic_launch::explain_exit_code(code, std::env::consts::OS)
+                {
+                    lines.push(format!("exit code meaning: {explanation}"));
+                }
+            }
+            lines.push(format!("verdict: {verdict:?}"));
+            lines.push("output:".into());
+            lines.extend(output_buf.lines().map(str::to_string));
+            epic_launch::append_diagnostic(&game_id, &lines);
+        }
         let failed = matches!(verdict, launch_status::ExitVerdict::Failed(_));
         let error = match verdict {
             launch_status::ExitVerdict::Failed(detail) => Some(detail),
@@ -2031,7 +2156,12 @@ async fn launch_game(
     }
 
     if let Some(connector) = BackendConnector::for_store(game.store) {
-        if connector.tool_path().is_some() {
+        // Epic on Windows can also start through the Epic Games Launcher
+        // when Legendary is not installed.
+        let epic_via_egl = game.store == Store::Epic
+            && std::env::consts::OS == "windows"
+            && epic_launch::egl_installed();
+        if connector.tool_path().is_some() || epic_via_egl {
             let mut compat = build_linux_compat(
                 game.store,
                 wanted_proton,
@@ -2064,14 +2194,90 @@ async fn launch_game(
             // exits immediately, which broke Windows GUI launches and session tracking.
             if game.store == Store::Epic {
                 if let Some(store_id) = game.store_id.as_deref() {
+                    let method = epic_launch::choose_method(
+                        std::env::consts::OS,
+                        epic_launch::egl_installed(),
+                        true,
+                    )
+                    .unwrap_or(epic_launch::EpicLaunchMethod::LegendaryDirect);
+
+                    // Windows with the Epic Games Launcher installed: let
+                    // the launcher start the game, as the store does. The
+                    // URI shim exits immediately, so the session follows
+                    // the game process.
+                    if method == epic_launch::EpicLaunchMethod::EpicGamesLauncherUri {
+                        if let Some(uri) = epic_launch::egl_launch_uri(store_id) {
+                            let (program, args) = epic_launch::egl_uri_command(&uri);
+                            let mut proc = std::process::Command::new(&program);
+                            proc.args(&args);
+                            backends::hide_console(&mut proc);
+                            let session = launch_status::new_session_token(&game.id);
+                            let child = proc.spawn().map_err(|e| {
+                                format!(
+                                    "Could not ask the Epic Games Launcher to start {}: {e}",
+                                    game.title
+                                )
+                            })?;
+                            let install_dir = game
+                                .install_dir
+                                .as_ref()
+                                .map(|d| d.to_string_lossy().to_string());
+                            let exe_name = game
+                                .executable
+                                .as_deref()
+                                .and_then(epic_launch::exe_file_name);
+                            epic_launch::append_diagnostic(
+                                &game.id,
+                                &[
+                                    format!("method: {}", method.label()),
+                                    format!("command: {program} {uri}"),
+                                    format!(
+                                        "install dir: {}",
+                                        install_dir.as_deref().unwrap_or("unknown")
+                                    ),
+                                ],
+                            );
+                            record_running_game(
+                                &app,
+                                &state,
+                                &game.id,
+                                &game.title,
+                                child.id(),
+                                &session,
+                            );
+                            watch_game_child(
+                                app,
+                                child,
+                                game.id.clone(),
+                                game.title.clone(),
+                                false,
+                                session,
+                                GameTrack {
+                                    method: Some(method.label().to_string()),
+                                    command_line: Some(format!("{program} {uri}")),
+                                    exe_name,
+                                    install_dir,
+                                    handoff: true,
+                                },
+                            );
+                            return Ok(format!(
+                                "Launching {} through the Epic Games Launcher…",
+                                game.title
+                            ));
+                        }
+                    }
+
                     let plan = connector
                         .legendary_launch_plan(store_id, options.offline)
                         .map_err(|e| format!("Could not prepare {}: {e}", game.title))?;
-                    if !plan.executable.exists() {
-                        return Err(format!(
-                            "Game executable not found: {}",
-                            plan.executable.display()
-                        ));
+                    if !plan.executable.is_file() {
+                        let msg =
+                            format!("Game executable not found: {}", plan.executable.display());
+                        epic_launch::append_diagnostic(
+                            &game.id,
+                            &[format!("method: {}", method.label()), msg.clone()],
+                        );
+                        return Err(msg);
                     }
                     let (compat_wrapper, compat_env) = compat.wrapper_and_env(&game.id);
                     let mut prefix_cmd: Vec<String> = options.wrappers();
@@ -2119,12 +2325,35 @@ async fn launch_game(
                     for (k, v) in options.env_pairs() {
                         proc.env(k, v);
                     }
-                    proc.stderr(Stdio::piped());
+                    proc.stdout(Stdio::piped()).stderr(Stdio::piped());
                     let session = launch_status::new_session_token(&game.id);
                     proc.env(launch_status::SESSION_ENV, &session);
+                    let command_line = epic_launch::redact_command_line(&format!(
+                        "{program} {}",
+                        full_args.join(" ")
+                    ));
                     let child = proc
                         .spawn()
                         .map_err(|e| format!("Could not start {} ({program}): {e}", game.title))?;
+                    let exe_name = epic_launch::exe_file_name(&plan.executable);
+                    let install_dir = plan
+                        .executable
+                        .parent()
+                        .map(|d| d.to_string_lossy().to_string())
+                        .or_else(|| {
+                            game.install_dir
+                                .as_ref()
+                                .map(|d| d.to_string_lossy().to_string())
+                        });
+                    epic_launch::append_diagnostic(
+                        &game.id,
+                        &[
+                            format!("method: {}", method.label()),
+                            format!("command: {command_line}"),
+                            format!("executable: {}", plan.executable.display()),
+                            format!("working dir: {}", plan.working_dir.display()),
+                        ],
+                    );
                     record_running_game(&app, &state, &game.id, &game.title, child.id(), &session);
                     watch_game_child(
                         app,
@@ -2133,6 +2362,21 @@ async fn launch_game(
                         game.title.clone(),
                         auto_gm,
                         session,
+                        GameTrack {
+                            method: Some(method.label().to_string()),
+                            command_line: Some(command_line),
+                            exe_name,
+                            // Only watch by executable name: the parent
+                            // directory of a nested executable is fine,
+                            // but matching the whole install dir could
+                            // pick up unrelated helpers.
+                            install_dir: game
+                                .install_dir
+                                .as_ref()
+                                .map(|d| d.to_string_lossy().to_string())
+                                .or(install_dir),
+                            handoff: false,
+                        },
                     );
                     return Ok(format!("Launching {}…", game.title));
                 }
@@ -2171,6 +2415,7 @@ async fn launch_game(
                     game.title.clone(),
                     auto_gm,
                     session,
+                    GameTrack::default(),
                 );
                 return Ok(format!("Launching {}…", game.title));
             }
@@ -2277,6 +2522,7 @@ async fn launch_game(
             game.title.clone(),
             auto_gm,
             session,
+            GameTrack::default(),
         );
     }
     Ok(format!("Launching {}…", game.title))

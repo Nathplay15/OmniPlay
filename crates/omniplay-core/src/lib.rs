@@ -17,6 +17,7 @@ pub mod detect;
 pub mod downloads;
 pub mod editions;
 pub mod emulators;
+pub mod epic_launch;
 pub mod export;
 pub mod extras;
 pub mod fixes;
