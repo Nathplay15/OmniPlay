@@ -197,6 +197,16 @@ check("list_game_screenshots" in shell and "import_game_screenshot" in shell,
 check('"shot-lightbox"' in js and 'id="shot-lightbox"' in html,
       "screenshot lightbox missing or not registered in OVERLAY_IDS")
 
+# Per-game & global controller remapping UI guardrails.
+for element in ["settings-ctrl-section", "settings-ctrl-mode", "settings-ctrl-editor",
+                "global-ctrl-remapping", "global-ctrl-editor", "global-ctrl-save", "global-ctrl-reset"]:
+    check(f'id="{element}"' in html, f"controller remapping element {element} missing")
+for command in ["controller_presets", "controller_preset_profile",
+                "get_default_controller_profile", "save_default_controller_profile"]:
+    check(command in js and command in shell, f"controller remapping command {command} not wired")
+check("renderControllerEditor" in js and "controller_profile" in js,
+      "per-game controller remapping editor not wired")
+
 if failures:
     print("UI QA failures:")
     for failure in failures:
