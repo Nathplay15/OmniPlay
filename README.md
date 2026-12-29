@@ -29,8 +29,11 @@ Written in Rust with a Tauri shell: native and light, no Electron.
   favorites, search, one click to play), Advanced features behind
   one explicit toggle. Full-screen, couch-readable, navigable with
   D-pad, stick, keyboard or mouse. See [docs/ux.md](docs/ux.md).
-- **Steam** — local scan of every library folder, launch through
-  Steam (Proton, cloud saves and updates stay Steam's job).
+- **Steam (Invisible Steam)** — local scan of every library folder,
+  silent background Steam client mode (default on) so DRM/Steamworks
+  games, Proton, and cloud saves work without showing the Steam UI,
+  live `appmanifest_*.acf` install progress tracking, and optional
+  SteamCMD CLI downloads. See [docs/steam-invisible.md](docs/steam-invisible.md).
 - **itch.io** — local scan of the official app (installed games,
   playtime, covers), direct launch, and the owned library through
   the itch.io API with your own key.
@@ -111,6 +114,7 @@ and [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom).
 
 - [Architecture](docs/architecture.md)
 - [Services matrix](docs/services.md)
+- [Invisible Steam & SteamCMD](docs/steam-invisible.md)
 - [Proton on Linux](docs/proton.md)
 - [Gaming on macOS](docs/macos.md)
 - [Features](docs/features.md)

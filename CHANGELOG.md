@@ -26,6 +26,11 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
 - **Controller-first UX & core module wiring**:
   - Made all modal overlays and drawers (Quit / Power Menu, App Switcher, Quick Console, First-Run Welcome) navigable by gamepad and keyboard with automatic initial focus and no background input bleed.
   - Wired `omniplay_core::handheld::recommend_perf` into the Quick Console telemetry card and `omniplay_core::shuffle::pick_for_time` into *Surprise Me!*.
+- **Invisible Steam (background mode) & optional SteamCMD downloads**:
+  - Added `omniplay-core::steam_client` with per-OS silent Steam launch (`-silent -nofriendsui -nochatui`, macOS `open -g -j`, Linux native & Flatpak), readiness polling, graceful `-shutdown`, and lifecycle state machine (default enabled; keeps DRM/Steamworks, Proton, and cloud saves working without showing the Steam UI).
+  - Extended `omniplay-core::steam` with `StateFlags` and byte-level `appmanifest_*.acf` install progress parsing, streaming live Steam install progress into OmniPlay's Downloads panel.
+  - Added optional SteamCMD detection, terminal-based Steam Guard login hand-off (no passwords ever stored), live progress parsing, and automatic `appmanifest_*.acf` sync into the primary Steam library folder.
+  - Added controller-navigable **Settings → Steam** page with live client status, Start/Shut down controls, background/startup/shutdown toggles, and SteamCMD configuration, plus `docs/steam-invisible.md`.
 - **Game Detail library insights (HowLongToBeat, Achievements & Screenshots)**:
   - Added `omniplay_core::hltb` with 10-second HTTP timeouts, 14-day persistent local cache (`hltb_cache.json`), title-similarity matching, graceful offline fallback, and wiring into both Game Detail (*Main Story*, *Main + Sides*, *Completionist*) and *Surprise Me!* session-length filtering.
   - Added `omniplay_core::achievements` using the official Steam Web API (`GetPlayerAchievements`, `GetSchemaForGame`, `GetGlobalAchievementPercentagesForApp`) with 6-hour local caching, icons, unlock timestamps, global rarity percentages, and graceful degradation for non-Steam stores or unconfigured API keys.

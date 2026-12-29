@@ -201,6 +201,7 @@
       <button type="button" data-cat="library" data-i18n="set_library">Library</button>
       <button type="button" data-cat="downloads" data-i18n="nav_downloads">Downloads</button>
       <button type="button" data-cat="controller" data-i18n="set_controller">Controller</button>
+      <button type="button" data-cat="steam">Steam</button>
       <button type="button" data-cat="proton">Proton</button>
       <button type="button" data-cat="updates" data-i18n="nav_updates">Updates</button>
       <button type="button" data-cat="about" data-i18n="set_about">About</button>
@@ -303,6 +304,58 @@
           </div></div>
         <div class="setting-row"><button id="set-vibrate" type="button" class="btn-ghost">Test vibration</button>
           <span id="set-pad-status" class="setting-hint">No controller detected yet — press any pad button.</span></div>
+      </div>
+      <div class="settings-page" data-page="steam" hidden>
+        <div class="setting-row">
+          <div class="inline-actions" style="align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <div>
+              <strong>Steam client status</strong>
+              <span id="set-steam-badge" class="store-pill">Checking…</span>
+            </div>
+            <div class="inline-actions">
+              <button id="set-steam-start" type="button" class="btn-primary">Start Steam silently</button>
+              <button id="set-steam-stop" type="button" class="btn-ghost">Shut down Steam</button>
+              <button id="set-steam-refresh" type="button" class="btn-ghost">Refresh</button>
+            </div>
+          </div>
+          <p id="set-steam-status" class="setting-hint">Checking local Steam installation…</p>
+        </div>
+
+        <div class="setting-row">
+          <label><input id="set-steam-bg-enabled" type="checkbox" checked> Run Steam silently in the background (Invisible Steam)</label>
+          <p class="setting-hint">Starts the official Steam client minimized/hidden before launching or installing Steam games, so DRM/Steamworks, cloud saves, and Proton work without showing the Steam UI.</p>
+        </div>
+        <div class="setting-row">
+          <label><input id="set-steam-bg-startup" type="checkbox"> Start Steam silently when OmniPlay opens</label>
+          <p class="setting-hint">Warms up Steam in the background at startup for faster first-game launches.</p>
+        </div>
+        <div class="setting-row">
+          <label><input id="set-steam-bg-shutdown" type="checkbox"> Shut down Steam when closing OmniPlay</label>
+          <p class="setting-hint">Only shuts down Steam if OmniPlay started it; manually opened Steam sessions are left untouched.</p>
+        </div>
+
+        <div class="setting-row">
+          <strong>Advanced: SteamCMD downloads</strong>
+          <p id="set-steamcmd-status" class="setting-hint">Checking for installed SteamCMD…</p>
+          <label><input id="set-steamcmd-enabled" type="checkbox"> Prefer SteamCMD for Steam game downloads</label>
+          <p class="setting-hint">Optional CLI downloader. Installs into your Steam library so the background Steam client recognizes the game for DRM/Steamworks play.</p>
+        </div>
+        <div class="setting-row">
+          <label for="set-steamcmd-path">Custom SteamCMD path (optional)</label>
+          <div class="inline-field">
+            <input id="set-steamcmd-path" type="text" placeholder="Auto-detected on PATH or default folders">
+            <button id="set-steamcmd-browse" type="button" class="btn-ghost">Browse…</button>
+            <button id="set-steamcmd-save" type="button" class="btn-ghost">Save</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <label for="set-steamcmd-user">SteamCMD account username (optional)</label>
+          <div class="inline-field">
+            <input id="set-steamcmd-user" type="text" placeholder="Your Steam login name (cached via Steam Guard)">
+            <button id="set-steamcmd-login" type="button" class="btn-ghost">Sign in with SteamCMD…</button>
+          </div>
+          <p class="setting-hint">OmniPlay never asks for or stores your Steam password. Click "Sign in with SteamCMD…" once to complete login &amp; Steam Guard directly in a terminal.</p>
+        </div>
       </div>
       <div class="settings-page" data-page="proton" hidden>
         <div class="setting-row"><label for="set-proton-default">Default Proton build (Linux)</label>
