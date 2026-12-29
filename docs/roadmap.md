@@ -74,6 +74,19 @@ or platform wiring remains.
 - [ ] macOS notarization (requires Apple Developer account)
 - [ ] Optional self-hosted library sync between machines
 
+## Planned (post-1.0)
+
+- [ ] **Built-in Launch Log Viewer**: show the Wine / Proton / umu log of a game that fails to start, to diagnose launch failures without a terminal.
+- [ ] **Per-Game Compatibility Tools & Shader Caches**: select the Proton, GE-Proton, or Wine version for each game with built-in downloads, and manage shader caches.
+- [ ] **Close Invisible Steam After Play**: automatically close the hidden Steam client when the Steam game session ends, instead of waiting until OmniPlay exits.
+- [ ] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG cloud sync, like Steam Cloud.
+- [ ] **Achievements Beyond Steam**: support GOG and Epic achievements, plus RetroAchievements for emulated games.
+- [ ] **ROM Import & Emulation**: import ROMs with artwork and launch them with RetroArch or a standalone emulator.
+- [ ] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld.
+- [ ] **Handheld Extras**: gyroscope, back paddle mapping, and per-game TDP profiles on ROG Ally and Steam Deck.
+- [ ] **Playtime Statistics**: per-game and per-day playtime with a monthly recap.
+- [ ] **Multiple User Profiles & Parental Controls**: several user profiles on one machine, with parental controls.
+
 ## Non-goals
 
 - Download sources for pirated games, ROMs, BIOS, or decryption keys. Manual entries cover every legitimate local executable; that is where the line is.
