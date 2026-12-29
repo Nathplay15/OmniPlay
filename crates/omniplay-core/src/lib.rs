@@ -2,6 +2,7 @@
 //! management and launch profiles. Front ends (Tauri Big Screen UI,
 //! CLI) build on this crate; it has no GUI dependencies.
 
+pub mod achievements;
 pub mod ambience;
 pub mod anticheat;
 pub mod artwork;
@@ -25,6 +26,7 @@ pub mod geproton;
 pub mod graphics;
 pub mod guides;
 pub mod handheld;
+pub mod hltb;
 pub mod itch;
 pub mod journal;
 pub mod lanparty;
@@ -42,6 +44,7 @@ pub mod proton;
 pub mod proton_health;
 pub mod recomp;
 pub mod savesync;
+pub mod screenshots;
 pub mod servers;
 pub mod shuffle;
 pub mod spectator;

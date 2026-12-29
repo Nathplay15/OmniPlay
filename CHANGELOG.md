@@ -26,6 +26,11 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
 - **Controller-first UX & core module wiring**:
   - Made all modal overlays and drawers (Quit / Power Menu, App Switcher, Quick Console, First-Run Welcome) navigable by gamepad and keyboard with automatic initial focus and no background input bleed.
   - Wired `omniplay_core::handheld::recommend_perf` into the Quick Console telemetry card and `omniplay_core::shuffle::pick_for_time` into *Surprise Me!*.
+- **Game Detail library insights (HowLongToBeat, Achievements & Screenshots)**:
+  - Added `omniplay_core::hltb` with 10-second HTTP timeouts, 14-day persistent local cache (`hltb_cache.json`), title-similarity matching, graceful offline fallback, and wiring into both Game Detail (*Main Story*, *Main + Sides*, *Completionist*) and *Surprise Me!* session-length filtering.
+  - Added `omniplay_core::achievements` using the official Steam Web API (`GetPlayerAchievements`, `GetSchemaForGame`, `GetGlobalAchievementPercentagesForApp`) with 6-hour local caching, icons, unlock timestamps, global rarity percentages, and graceful degradation for non-Steam stores or unconfigured API keys.
+  - Added `omniplay_core::screenshots` scanning Steam userdata screenshots, OmniPlay per-game captures, and game `screenshots/` directories with cross-platform safe `file://` URLs, native screenshot import, and a fullscreen controller-navigable lightbox (`#shot-lightbox`).
+  - Added a 1-click **Prime Gaming ↗** button in the Weekly Free Games panel (live Amazon Prime Gaming drops were skipped because `gaming.amazon.com/graphql` returns HTTP 403 without session cookies and no public unauthenticated API exists).
 - **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0 and what remains for v1.0.0.
 
 ## 0.9.0

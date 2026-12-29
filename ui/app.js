@@ -505,6 +505,9 @@ const I18N_EXTRA = {
     gd_playtime: "Playtime", gd_size: "Install size", gd_store_label: "Store",
     gd_path: "Install folder", gd_about: "About this game",
     gd_no_desc: "No description provided by this store yet.",
+    gd_hltb: "HowLongToBeat", gd_hltb_main: "Main Story", gd_hltb_plus: "Main + Sides", gd_hltb_complete: "Completionist",
+    gd_achievements: "Achievements", gd_screenshots: "Screenshots", gd_import_shot: "+ Import screenshot",
+    free_prime_btn: "Prime Gaming ↗",
     nav_cloud: "Cloud Gaming", nav_free: "Free Games",
     power_sleep: "🌙 Sleep", power_restart: "🔄 Restart", power_shutdown: "⏻ Shut down",
     cloud_title: "☁️ Xbox Cloud Gaming (Game Pass)",
@@ -539,6 +542,9 @@ const I18N_EXTRA = {
     gd_playtime: "Temps de jeu", gd_size: "Taille sur disque", gd_store_label: "Store",
     gd_path: "Dossier d'installation", gd_about: "À propos de ce jeu",
     gd_no_desc: "Aucune description fournie par ce store pour le moment.",
+    gd_hltb: "HowLongToBeat", gd_hltb_main: "Histoire principale", gd_hltb_plus: "Histoire + Extras", gd_hltb_complete: "100 %",
+    gd_achievements: "Succès", gd_screenshots: "Captures d'écran", gd_import_shot: "+ Importer une capture",
+    free_prime_btn: "Prime Gaming ↗",
     nav_cloud: "Cloud Gaming", nav_free: "Jeux gratuits",
     power_sleep: "🌙 Veille", power_restart: "🔄 Redémarrer", power_shutdown: "⏻ Éteindre",
     cloud_title: "☁️ Xbox Cloud Gaming (Game Pass)",
@@ -900,6 +906,9 @@ const ADVANCED_FEATURES = [
   ["Profiles, stats and fun", [
     ["Profiles & kids mode", "profiles", "logic", "Living-room profiles, kids mode, screen-time limits."],
     ["Playtime & achievements", "stats", "working", "Real session playtime tracked automatically when your game exits."],
+    ["HowLongToBeat", "hltb", "working", "Main story, Main + Sides, and Completionist time-to-beat cached per game in Game Detail."],
+    ["Achievements", "achievements", "working", "Steam Web API achievements with icons, rarity percentages, and local caching in Game Detail."],
+    ["Screenshot gallery", "screenshots", "working", "Per-game local screenshot gallery (Steam, OmniPlay captures, game folders) with fullscreen lightbox."],
     ["Playtime tracking", "playtime", "working", "Local session history persisted per game."],
     ["Wishlist, prices & free games", "wishlist", "logic", "Best price, historical low, alerts, free-game claim deadlines."],
     ["Random pick (Surprise Me!)", "shuffle", "working", "Pick a random game in 1 click from the Quick Console panel.", "quick"],
@@ -1568,7 +1577,7 @@ function toggleFavorite() {
 
 const PANEL_IDS = ["stores", "downloads-panel", "tools-panel", "cloud-panel", "free-panel", "settings", "updates", "advanced", "game-settings", "game-detail"];
 
-const OVERLAY_IDS = ["quit-dialog", "switcher-overlay", "firstrun", "quick-panel", "feature-panel"];
+const OVERLAY_IDS = ["shot-lightbox", "quit-dialog", "switcher-overlay", "firstrun", "quick-panel", "feature-panel"];
 
 function openPanel() {
   for (const id of PANEL_IDS) {
@@ -1602,6 +1611,8 @@ function closeAllPanels() {
     if (el) el.hidden = true;
   }
   document.getElementById("quick-panel").hidden = true;
+  const lb = document.getElementById("shot-lightbox");
+  if (lb) lb.hidden = true;
   const sw = document.getElementById("switcher-overlay");
   if (sw) sw.hidden = true;
   document.getElementById("feature-panel").hidden = true;
@@ -1625,6 +1636,11 @@ function updateRailActive(activeId) {
 }
 
 function back() {
+  const lb = document.getElementById("shot-lightbox");
+  if (lb && !lb.hidden) {
+    closeShotLightbox();
+    return;
+  }
   const sw = document.getElementById("switcher-overlay");
   if (sw && !sw.hidden) {
     sw.hidden = true;
@@ -2382,6 +2398,10 @@ async function openGameDetail(item = focusedItem()) {
   document.getElementById("gd-description").textContent =
     item.description || item.note || t("gd_no_desc");
 
+  loadGameHltb(item, false);
+  loadGameAchievements(item, false);
+  loadGameScreenshots(item);
+
   const pdbEl = document.getElementById("gd-protondb");
   if (item.store === "steam" && item.store_id && invoke) {
     if (protonDbCache.has(item.store_id)) {
@@ -2428,6 +2448,327 @@ document.getElementById("gd-uninstall").addEventListener("click", async () => {
     toast(`Uninstall failed: ${e}`, true);
   }
 });
+
+// ---- Game Detail Insights: HLTB, Achievements & Screenshots ---------
+
+const hltbCache = new Map();
+const achievementsCache = new Map();
+let currentDetailShots = [];
+let lightboxIndex = 0;
+
+function formatHltbSeconds(secs) {
+  if (!secs || secs <= 0) return "—";
+  if (secs < 3600) return `${Math.max(1, Math.round(secs / 60))}m`;
+  const halfHours = Math.max(2, Math.round(secs / 1800));
+  return halfHours % 2 === 0 ? `${halfHours / 2}h` : `${Math.floor(halfHours / 2)}.5h`;
+}
+
+function hltbSearchUrl(title) {
+  return `https://howlongtobeat.com/?q=${encodeURIComponent(title || "")}`;
+}
+
+function renderHltbEntry(item, entry, unavailableMsg = "") {
+  const status = document.getElementById("gd-hltb-status");
+  const mainEl = document.getElementById("gd-hltb-main");
+  const plusEl = document.getElementById("gd-hltb-plus");
+  const compEl = document.getElementById("gd-hltb-complete");
+  const linkBtn = document.getElementById("gd-hltb-link");
+  if (!mainEl || !plusEl || !compEl) return;
+
+  if (entry && (entry.main_seconds || entry.plus_seconds || entry.complete_seconds)) {
+    mainEl.textContent = formatHltbSeconds(entry.main_seconds);
+    plusEl.textContent = formatHltbSeconds(entry.plus_seconds);
+    compEl.textContent = formatHltbSeconds(entry.complete_seconds);
+    if (linkBtn) linkBtn.dataset.url = entry.url || hltbSearchUrl(item.title);
+    if (status) status.hidden = true;
+  } else {
+    mainEl.textContent = "—";
+    plusEl.textContent = "—";
+    compEl.textContent = "—";
+    if (linkBtn) linkBtn.dataset.url = hltbSearchUrl(item.title);
+    if (status) {
+      status.textContent = unavailableMsg || "No HowLongToBeat times available right now (offline or unmatched).";
+      status.hidden = false;
+    }
+  }
+}
+
+async function loadGameHltb(item, forceRefresh = false) {
+  const status = document.getElementById("gd-hltb-status");
+  const linkBtn = document.getElementById("gd-hltb-link");
+  if (linkBtn) linkBtn.dataset.url = hltbSearchUrl(item.title);
+
+  if (!invoke) {
+    renderHltbEntry(item, null, "HowLongToBeat times load in the desktop app.");
+    return;
+  }
+  if (!forceRefresh && hltbCache.has(item.id)) {
+    renderHltbEntry(item, hltbCache.get(item.id));
+    return;
+  }
+  if (status) {
+    status.textContent = "Checking HowLongToBeat…";
+    status.hidden = false;
+  }
+  document.getElementById("gd-hltb-main").textContent = "…";
+  document.getElementById("gd-hltb-plus").textContent = "…";
+  document.getElementById("gd-hltb-complete").textContent = "…";
+  try {
+    const entry = await invoke("fetch_game_hltb", {
+      title: item.title,
+      forceRefresh,
+    });
+    hltbCache.set(item.id, entry || null);
+    if (currentDetailGame?.id === item.id) {
+      renderHltbEntry(item, entry || null);
+    }
+  } catch {
+    if (currentDetailGame?.id === item.id) {
+      renderHltbEntry(item, null);
+    }
+  }
+}
+
+function renderAchievementsSummary(summary) {
+  const pill = document.getElementById("gd-ach-pill");
+  const progWrap = document.getElementById("gd-ach-progress-wrap");
+  const progFill = document.getElementById("gd-ach-progress-fill");
+  const status = document.getElementById("gd-ach-status");
+  const list = document.getElementById("gd-ach-list");
+  if (!list) return;
+
+  if (!summary || !summary.total) {
+    if (pill) pill.hidden = true;
+    if (progWrap) progWrap.hidden = true;
+    list.innerHTML = "";
+    if (status) {
+      status.textContent = summary?.message || "No achievements available for this title.";
+      status.hidden = false;
+    }
+    return;
+  }
+
+  if (pill) {
+    pill.textContent = `${summary.unlocked} / ${summary.total} · ${summary.percent}%`;
+    pill.hidden = false;
+  }
+  if (progWrap && progFill) {
+    progFill.style.width = `${Math.min(100, Math.max(0, summary.percent || 0))}%`;
+    progWrap.hidden = false;
+  }
+  if (status) status.hidden = true;
+
+  list.innerHTML = summary.achievements
+    .slice(0, 60)
+    .map((a) => {
+      const iconUrl = safeArtUrl(a.unlocked ? (a.icon || a.icon_gray || "") : (a.icon_gray || a.icon || ""));
+      const iconHtml = iconUrl
+        ? `<img class="gd-ach-icon" src="${escapeHtml(iconUrl)}" alt="" loading="lazy">`
+        : `<div class="gd-ach-icon-fallback" aria-hidden="true">${a.unlocked ? "🏆" : "🔒"}</div>`;
+      const parts = [];
+      parts.push(a.unlocked ? "Unlocked" : "Locked");
+      if (a.unlocked && a.unlock_time) {
+        try {
+          parts.push(new Date(a.unlock_time * 1000).toLocaleDateString());
+        } catch { /* ignore */ }
+      }
+      if (typeof a.global_percent === "number") {
+        parts.push(`${a.global_percent.toFixed(1)}% of players`);
+      }
+      return `<div class="gd-ach-item ${a.unlocked ? "unlocked" : "locked"}">
+        ${iconHtml}
+        <div class="gd-ach-meta">
+          <strong>${escapeHtml(a.name)}</strong>
+          ${a.description ? `<p>${escapeHtml(a.description)}</p>` : ""}
+          <span class="gd-ach-sub">${escapeHtml(parts.join(" · "))}</span>
+        </div>
+      </div>`;
+    })
+    .join("");
+}
+
+async function loadGameAchievements(item, forceRefresh = false) {
+  const pill = document.getElementById("gd-ach-pill");
+  const progWrap = document.getElementById("gd-ach-progress-wrap");
+  const status = document.getElementById("gd-ach-status");
+  const list = document.getElementById("gd-ach-list");
+  if (!list) return;
+
+  if (!invoke) {
+    renderAchievementsSummary({ total: 0, message: "Achievements load in the desktop app." });
+    return;
+  }
+  if (!forceRefresh && achievementsCache.has(item.id)) {
+    renderAchievementsSummary(achievementsCache.get(item.id));
+    return;
+  }
+  if (pill) pill.hidden = true;
+  if (progWrap) progWrap.hidden = true;
+  list.innerHTML = "";
+  if (status) {
+    status.textContent = "Loading achievements…";
+    status.hidden = false;
+  }
+  try {
+    const summary = await invoke("fetch_game_achievements", {
+      id: item.id,
+      forceRefresh,
+    });
+    achievementsCache.set(item.id, summary);
+    if (currentDetailGame?.id === item.id) {
+      renderAchievementsSummary(summary);
+    }
+  } catch (e) {
+    if (currentDetailGame?.id === item.id) {
+      renderAchievementsSummary({ total: 0, message: String(e) });
+    }
+  }
+}
+
+function renderScreenshotsGrid(shots) {
+  currentDetailShots = Array.isArray(shots) ? shots : [];
+  const countEl = document.getElementById("gd-shots-count");
+  const status = document.getElementById("gd-shots-status");
+  const grid = document.getElementById("gd-shots-grid");
+  if (!grid) return;
+
+  if (!currentDetailShots.length) {
+    if (countEl) countEl.hidden = true;
+    grid.innerHTML = "";
+    if (status) {
+      status.textContent = "No local screenshots found yet. Capture in Steam or import one.";
+      status.hidden = false;
+    }
+    return;
+  }
+
+  if (countEl) {
+    countEl.textContent = String(currentDetailShots.length);
+    countEl.hidden = false;
+  }
+  if (status) status.hidden = true;
+
+  grid.innerHTML = currentDetailShots
+    .map((s, idx) => {
+      const url = safeArtUrl(s.url);
+      if (!url) return "";
+      return `<button type="button" class="gd-shot-btn" data-shot-idx="${idx}" aria-label="${escapeHtml(s.filename)}">
+        <img src="${escapeHtml(url)}" alt="${escapeHtml(s.filename)}" loading="lazy">
+        <span class="gd-shot-tag">${escapeHtml(s.source)}</span>
+      </button>`;
+    })
+    .join("");
+
+  grid.querySelectorAll(".gd-shot-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openShotLightbox(Number(btn.dataset.shotIdx || 0));
+    });
+  });
+}
+
+async function loadGameScreenshots(item) {
+  const status = document.getElementById("gd-shots-status");
+  const grid = document.getElementById("gd-shots-grid");
+  if (!grid) return;
+
+  if (!invoke) {
+    renderScreenshotsGrid([]);
+    if (status) {
+      status.textContent = "Local screenshots load in the desktop app.";
+      status.hidden = false;
+    }
+    return;
+  }
+  grid.innerHTML = "";
+  if (status) {
+    status.textContent = "Scanning local screenshots…";
+    status.hidden = false;
+  }
+  try {
+    const shots = await invoke("list_game_screenshots", { id: item.id });
+    if (currentDetailGame?.id === item.id) {
+      renderScreenshotsGrid(shots);
+    }
+  } catch {
+    if (currentDetailGame?.id === item.id) {
+      renderScreenshotsGrid([]);
+    }
+  }
+}
+
+function syncShotLightbox() {
+  if (!currentDetailShots.length) return;
+  lightboxIndex = ((lightboxIndex % currentDetailShots.length) + currentDetailShots.length) % currentDetailShots.length;
+  const shot = currentDetailShots[lightboxIndex];
+  const img = document.getElementById("shot-lb-img");
+  const cap = document.getElementById("shot-lb-caption");
+  const cnt = document.getElementById("shot-lb-counter");
+  const url = safeArtUrl(shot.url);
+  if (img && url) {
+    img.src = url;
+    img.alt = shot.filename;
+  }
+  if (cap) {
+    const dateStr = shot.modified_unix ? ` · ${new Date(shot.modified_unix * 1000).toLocaleDateString()}` : "";
+    cap.textContent = `${shot.filename} (${shot.source})${dateStr}`;
+  }
+  if (cnt) {
+    cnt.textContent = `${lightboxIndex + 1} / ${currentDetailShots.length}`;
+  }
+}
+
+function openShotLightbox(index) {
+  if (!currentDetailShots.length) return;
+  lightboxIndex = index;
+  const lb = document.getElementById("shot-lightbox");
+  if (!lb) return;
+  lb.hidden = false;
+  syncShotLightbox();
+  focusFirstControl(lb);
+}
+
+function moveShotLightbox(delta) {
+  if (!currentDetailShots.length) return;
+  lightboxIndex += delta;
+  syncShotLightbox();
+}
+
+function closeShotLightbox() {
+  const lb = document.getElementById("shot-lightbox");
+  if (lb) lb.hidden = true;
+}
+
+document.getElementById("gd-hltb-refresh")?.addEventListener("click", () => {
+  if (currentDetailGame) loadGameHltb(currentDetailGame, true);
+});
+document.getElementById("gd-hltb-link")?.addEventListener("click", async (e) => {
+  const url = e.currentTarget?.dataset?.url;
+  if (!url || !invoke) return;
+  try {
+    toast(await invoke("open_external_url", { url }));
+  } catch (err) {
+    toast(String(err), true);
+  }
+});
+document.getElementById("gd-ach-refresh")?.addEventListener("click", () => {
+  if (currentDetailGame) loadGameAchievements(currentDetailGame, true);
+});
+document.getElementById("gd-shots-import")?.addEventListener("click", async () => {
+  if (!currentDetailGame || !invoke) return;
+  try {
+    const picked = await invoke("pick_image");
+    if (!picked) return;
+    await invoke("import_game_screenshot", { id: currentDetailGame.id, path: picked });
+    toast("Screenshot imported!");
+    await loadGameScreenshots(currentDetailGame);
+  } catch (err) {
+    toast(`Import failed: ${err}`, true);
+  }
+});
+document.getElementById("shot-lb-prev")?.addEventListener("click", () => moveShotLightbox(-1));
+document.getElementById("shot-lb-next")?.addEventListener("click", () => moveShotLightbox(1));
+document.getElementById("shot-lb-close")?.addEventListener("click", closeShotLightbox);
+
 
 const fetchArtBtn = document.getElementById("set-fetch-art");
 if (fetchArtBtn) {
@@ -2904,6 +3245,12 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" || e.key === "Backspace") {
     e.preventDefault();
     back();
+    return;
+  }
+  const lb = document.getElementById("shot-lightbox");
+  if (lb && !lb.hidden) {
+    if (e.key === "ArrowRight") { e.preventDefault(); moveShotLightbox(1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); moveShotLightbox(-1); }
     return;
   }
   const sw = document.getElementById("switcher-overlay");
@@ -3728,12 +4075,18 @@ function pollGamepad() {
       prevButtons.set(i, pressed);
       return pressed && !was;
     };
+    const lb = document.getElementById("shot-lightbox");
+    const inLightbox = !!(lb && !lb.hidden);
     const sw = document.getElementById("switcher-overlay");
     const inSwitcher = !!(sw && !sw.hidden);
     const activeBox = activeModalOrPanel();
     const inPanel = !!activeBox;
 
-    if (inSwitcher) {
+    if (inLightbox) {
+      if (edge(14) || edge(4)) { playUiSound("move"); moveShotLightbox(-1); }
+      if (edge(15) || edge(5)) { playUiSound("move"); moveShotLightbox(1); }
+      if (edge(1)) { playUiSound("back"); closeShotLightbox(); }
+    } else if (inSwitcher) {
       if (edge(14) || edge(4)) { playUiSound("move"); moveSwitcher(-1); }
       if (edge(15) || edge(5)) { playUiSound("move"); moveSwitcher(1); }
       if (edge(0)) { playUiSound("select"); activateSwitcherCard(); }
@@ -3909,6 +4262,14 @@ async function openFreeGamesPanel() {
 
 document.getElementById("guide-free")?.addEventListener("click", openFreeGamesPanel);
 document.getElementById("free-refresh")?.addEventListener("click", openFreeGamesPanel);
+document.getElementById("free-prime-link")?.addEventListener("click", async () => {
+  if (!invoke) return;
+  try {
+    toast(await invoke("open_external_url", { url: "https://gaming.amazon.com/home" }));
+  } catch (e) {
+    toast(String(e), true);
+  }
+});
 document.getElementById("free-close")?.addEventListener("click", () => { closeAllPanels(); render(); });
 
 function syncSwitcherActive() {
