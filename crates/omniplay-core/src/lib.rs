@@ -39,6 +39,7 @@ pub mod metadata;
 pub mod model;
 pub mod mods;
 pub mod overlay;
+pub mod platform;
 pub mod playtime;
 pub mod profiles;
 pub mod proton;
@@ -106,15 +107,18 @@ pub fn scan_all_with_refresh(refresh: bool) -> (Library, Vec<(Store, String)>) {
     let itch_connector =
         itch::ItchConnector::new(itch::ItchConnector::detect_app_dirs(), cfg.itch_api_key());
 
-    let local_connectors: Vec<Box<dyn Connector>> = vec![
+    let mut local_connectors: Vec<Box<dyn Connector>> = vec![
         Box::new(steam),
         Box::new(itch_connector),
         Box::new(manual),
         Box::new(detect::DetectConnector::defaults(Store::Ea)),
         Box::new(detect::DetectConnector::defaults(Store::Ubisoft)),
-        Box::new(detect::DetectConnector::defaults(Store::Xbox)),
-        Box::new(detect::DetectConnector::defaults(Store::BattleNet)),
     ];
+    for store in [Store::Xbox, Store::BattleNet] {
+        if platform::store_supported(store, std::env::consts::OS) {
+            local_connectors.push(Box::new(detect::DetectConnector::defaults(store)));
+        }
+    }
     for connector in local_connectors {
         match connector.scan() {
             Ok(games) => library.merge(games),

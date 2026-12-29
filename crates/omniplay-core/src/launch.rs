@@ -39,6 +39,48 @@ pub fn build_command(
     umu: bool,
     compat_data_dir: Option<PathBuf>,
 ) -> Option<LaunchCommand> {
+    build_command_for(
+        game,
+        std::env::consts::OS,
+        proton_builds,
+        umu,
+        compat_data_dir,
+    )
+}
+
+/// build_command with an explicit OS name, for platform gating tests.
+pub fn build_command_for(
+    game: &Game,
+    os: &str,
+    proton_builds: &[ProtonBuild],
+    umu: bool,
+    compat_data_dir: Option<PathBuf>,
+) -> Option<LaunchCommand> {
+    crate::platform::ensure_local_action(game, os).ok()?;
+    if os != "windows" {
+        let wine = crate::backends::find_on_path("wine").is_some();
+        let prepared =
+            crate::platform::prepare_windows_launcher(game, os, proton_builds, None, wine, None)
+                .ok()?;
+        if prepared != *game {
+            let mut command =
+                build_raw_command(&prepared, os, proton_builds, umu, compat_data_dir)?;
+            if let LaunchKind::Command { args, .. } = &game.launch {
+                command.args.extend(args.iter().cloned());
+            }
+            return Some(command);
+        }
+    }
+    build_raw_command(game, os, proton_builds, umu, compat_data_dir)
+}
+
+fn build_raw_command(
+    game: &Game,
+    os: &str,
+    proton_builds: &[ProtonBuild],
+    umu: bool,
+    compat_data_dir: Option<PathBuf>,
+) -> Option<LaunchCommand> {
     match &game.launch {
         LaunchKind::Native => {
             let exe = game.executable.as_ref()?;
@@ -49,7 +91,7 @@ pub fn build_command(
                 env: vec![],
             })
         }
-        LaunchKind::StoreUri { uri } => is_safe_uri(uri).then(|| uri_command(uri)),
+        LaunchKind::StoreUri { uri } => is_safe_uri(uri).then(|| uri_command_for(uri, os)),
         LaunchKind::Command { program, args } => Some(LaunchCommand {
             program: program.clone(),
             args: args.clone(),

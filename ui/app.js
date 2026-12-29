@@ -969,6 +969,7 @@ const ADVANCED_FEATURES = [
     ["Epic / GOG / Amazon backends", "backends", "working", "In-app WebView sign-in, JSON libraries with covers, in-app downloads, and Proton/umu launch.", "stores"],
     ["Stores overview", "stores", "working", "Honest connection status, real SVG brand logos, one-click sign-in and account management.", "stores"],
     ["itch.io library", "itch", "working", "Installed games read from the official app; owned library with your API key.", "stores"],
+    ["Store platform availability", "platform", "working", "Microsoft Store and PC Game Pass on Windows; Xbox Cloud Gaming on other systems; other Windows launchers through compatibility tools.", "stores"],
     ["Detect-only stores", "detect", "working", "EA, Ubisoft, Xbox, Battle.net: installed games detected, official client hand-off.", "stores"],
     ["Manual games & OS import", "manual", "working", "Native file picker, drag & drop, and 1-click OS shortcut import.", "stores"],
     ["Artwork search & local cache", "artwork", "working", "Free real cover/hero search (Steam Store + SteamGridDB) and custom image import in Game Settings.", "game-settings"],
@@ -1051,6 +1052,7 @@ const SETTINGS_DEFAULTS = {
   showClock: true,
   scanFolders: [],
   hideNotInstalled: false,
+  onlyPlayable: false,
   mergeDupes: true,
   glyphs: "auto",
   uiSounds: true,
@@ -1188,6 +1190,120 @@ function applyI18n() {
   if (searchEl) searchEl.placeholder = t("search_ph");
 }
 
+let hostOs = (() => {
+  const nav = typeof navigator !== "undefined" ? navigator : {};
+  const ua = String(nav.userAgentData?.platform || nav.platform || nav.userAgent || "");
+  if (/win/i.test(ua)) return "windows";
+  if (/mac/i.test(ua)) return "macos";
+  return "linux";
+})();
+
+function isHostWindows() {
+  return hostOs === "windows";
+}
+
+function isMicrosoftStoreGame(item) {
+  if (!item || item.isStoreTile) return false;
+  if (item.store === "xbox" || String(item.id || "").toLowerCase().startsWith("xbox:")) return true;
+  const launch = item.launch || {};
+  const targets = [item.executable, item.install_dir, launch.uri, launch.program, launch.wrapper]
+    .filter((v) => typeof v === "string" && v);
+  if (Array.isArray(launch.args)) {
+    for (const arg of launch.args) {
+      if (/^(ms-windows-store|xbox:\/\/|msxbox:\/\/|shell:appsfolder)/i.test(String(arg))) targets.push(String(arg));
+    }
+  }
+  return targets.some((value) => {
+    const v = value.trim().split(String.fromCharCode(92)).join("/").toLowerCase();
+    return /^(ms-windows-store:\/\/|ms-windows-store-web:\/\/|xbox:\/\/|msxbox:\/\/|shell:appsfolder)/.test(v)
+      || v.split("/").some((part) => part === "windowsapps" || part === "modifiablewindowsapps")
+      || /\.(appx|appxbundle|msix|msixbundle)$/.test(v);
+  });
+}
+
+function windowsOnlyGame(item) {
+  return !isHostWindows() && isMicrosoftStoreGame(item);
+}
+
+function isXboxCloudUrl(url) {
+  if (typeof url !== "string") return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && parsed.hostname === "www.xbox.com"
+      && !parsed.port && !parsed.username && !parsed.password
+      && (parsed.pathname === "/play" || parsed.pathname.startsWith("/play/"));
+  } catch {
+    return false;
+  }
+}
+
+function xboxCloudUrlFor(item) {
+  if (!isMicrosoftStoreGame(item)) return null;
+  if (item.launch?.kind === "store-uri" && isXboxCloudUrl(item.launch.uri)) return item.launch.uri;
+  const key = (value) => String(value || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  let title = key(item.title);
+  if (title === "seaofthieves2024edition") title = "seaofthieves";
+  for (const [name, url] of CLOUD_QUICK_TITLES) {
+    const parts = url.split("/");
+    if (parts.length < 7) continue;
+    if (key(name.split(" (")[0]) === title
+        || String(item.store_id || "").toUpperCase() === parts[6]) {
+      return isXboxCloudUrl(url) ? url : null;
+    }
+  }
+  return null;
+}
+
+function windowsOnlyLabel(item) {
+  return xboxCloudUrlFor(item) ? "Windows only, cloud available" : "Windows only";
+}
+
+function windowsOnlyDescription(item) {
+  return xboxCloudUrlFor(item)
+    ? "Microsoft Store and PC Game Pass games can only be installed on Windows. This game is available on Xbox Cloud Gaming."
+    : "Microsoft Store and PC Game Pass games can only be installed and played on Windows.";
+}
+
+function isPlayableOnHost(item) {
+  return !windowsOnlyGame(item) || !!xboxCloudUrlFor(item);
+}
+
+function applyPlatformAction(button, item) {
+  const restricted = windowsOnlyGame(item);
+  button.disabled = restricted && !xboxCloudUrlFor(item);
+  if (restricted) {
+    button.title = windowsOnlyDescription(item);
+    button.textContent = xboxCloudUrlFor(item) ? "▶ Play in the cloud" : "Windows only";
+  } else if (button.dataset.platformRestricted) {
+    button.removeAttribute("title");
+  }
+  if (restricted) button.dataset.platformRestricted = "1";
+  else delete button.dataset.platformRestricted;
+}
+
+async function playWindowsOnlyGame(item) {
+  const url = xboxCloudUrlFor(item);
+  if (url) await launchXboxCloud(url);
+  else toast(windowsOnlyDescription(item), true);
+}
+
+function setOnlyPlayable(enabled) {
+  settings.onlyPlayable = !!enabled;
+  saveSettings();
+  const checkbox = document.getElementById("set-only-playable");
+  if (checkbox) checkbox.checked = settings.onlyPlayable;
+  focusRow = 0;
+  focusIndex = 0;
+  render();
+}
+
+function applyPlatformNotices() {
+  document.querySelectorAll("[data-non-windows]").forEach((el) => {
+    el.hidden = isHostWindows();
+  });
+}
+
+
 // ---- Library loading ------------------------------------------------
 
 async function loadLibrary(refresh = false) {
@@ -1197,6 +1313,7 @@ async function loadLibrary(refresh = false) {
         extraFolders: settings.scanFolders,
         refresh,
       });
+      if (report.os) hostOs = report.os;
       games = report.games || [];
       storeStatuses = report.stores || [];
       scanErrors = report.errors || [];
@@ -1209,6 +1326,7 @@ async function loadLibrary(refresh = false) {
     games = DEMO_GAMES;
     storeStatuses = DEMO_STORES;
   }
+  applyPlatformNotices();
   render();
   if (!document.getElementById("stores").hidden) renderStores();
   if (invoke && !autoArtTriggered && games.some((g) => !g.cover || !g.hero || !g.banner)) {
@@ -1229,7 +1347,11 @@ function searched(list) {
       } else {
         const dupStores = [...new Set([...(prev.dupStores || [prev.store]), g.store])];
         // Prefer installed copy, or copy with artwork.
-        const pick = g.installed && !prev.installed ? g : prev;
+        let pick = g.installed && !prev.installed ? g : prev;
+        // Keep a copy that runs on this operating system as the primary one.
+        if (windowsOnlyGame(prev) !== windowsOnlyGame(g)) {
+          pick = windowsOnlyGame(prev) ? g : prev;
+        }
         byKey.set(key, { ...pick, dupStores });
       }
     }
@@ -1237,6 +1359,9 @@ function searched(list) {
   }
   if (settings.hideNotInstalled) {
     out = out.filter((g) => g.installed);
+  }
+  if (!isHostWindows() && settings.onlyPlayable) {
+    out = out.filter(isPlayableOnHost);
   }
   if (filter !== "all") {
     out = out.filter((g) => g.store === filter || (g.dupStores && g.dupStores.includes(filter)));
@@ -1270,9 +1395,13 @@ function homeRows() {
   const favs = pool.filter((g) => favorites.has(g.id) || g.favorite);
   if (favs.length) rows.push({ id: "favorites", title: t("row_favorites"), items: favs });
 
-  const notInstalled = pool.filter((g) => !g.installed);
+  const notInstalled = pool.filter((g) => !g.installed && !windowsOnlyGame(g));
   if (notInstalled.length) {
     rows.push({ id: "ready", title: t("row_ready"), items: notInstalled.slice(0, 20) });
+  }
+  const windowsOnly = pool.filter((g) => !g.installed && windowsOnlyGame(g));
+  if (windowsOnly.length) {
+    rows.push({ id: "windows-only", title: "Windows-only games", items: windowsOnly });
   }
 
   const lightweight = pool.filter(
@@ -1339,7 +1468,21 @@ function renderSections() {
         `<button type="button" data-section="${id}" class="${section === id ? "active" : ""}">${label}</button>`
     )
     .join("");
-  nav.querySelectorAll("button").forEach((btn) => {
+  if (!isHostWindows() && (settings.onlyPlayable || games.some(windowsOnlyGame))) {
+    const only = document.createElement("button");
+    only.type = "button";
+    only.id = "only-playable-filter";
+    only.className = settings.onlyPlayable ? "active" : "";
+    only.setAttribute("aria-pressed", settings.onlyPlayable ? "true" : "false");
+    only.title = "Hide games that cannot be played on this operating system";
+    only.textContent = "Only playable";
+    only.addEventListener("click", () => {
+      playUiSound("move");
+      setOnlyPlayable(!settings.onlyPlayable);
+    });
+    nav.appendChild(only);
+  }
+  nav.querySelectorAll("button[data-section]").forEach((btn) => {
     btn.addEventListener("click", () => {
       playUiSound("move");
       section = btn.dataset.section;
@@ -1462,12 +1605,24 @@ function renderHero(item) {
     playBtn.textContent = item.installed ? t("btn_play") : t("btn_install");
   }
 
+  applyPlatformAction(playBtn, item);
+  if (windowsOnlyGame(item)) {
+    dlBar.hidden = true;
+    statePill.textContent = windowsOnlyLabel(item);
+    statePill.title = windowsOnlyDescription(item);
+    noteEl.textContent = item.note || windowsOnlyDescription(item);
+    noteEl.hidden = false;
+    if (!metaParts.length) document.getElementById("hero-meta").textContent = windowsOnlyLabel(item);
+  } else {
+    statePill.removeAttribute("title");
+  }
+
   const isFav = favorites.has(item.id) || item.favorite;
   document.getElementById("hero-fav").textContent = isFav ? t("btn_favorited") : t("btn_fav");
   document.getElementById("hero-settings").textContent = t("btn_game_settings");
 }
 
-function cardHtml(item, focused, rowIdx, idx) {
+function baseCardHtml(item, focused, rowIdx, idx) {
   const tint = STORE_COLORS[item.store] || "#4f46e5";
   if (item.isStoreTile) {
     return `
@@ -1518,6 +1673,25 @@ function cardHtml(item, focused, rowIdx, idx) {
         </div>
       </div>
     </article>`;
+}
+
+function cardHtml(item, focused, rowIdx, idx) {
+  const html = baseCardHtml(item, focused, rowIdx, idx);
+  if (!windowsOnlyGame(item)) return html;
+  const template = document.createElement("template");
+  template.innerHTML = html.trim();
+  const card = template.content.querySelector("article");
+  card.classList.add("card-windows-only");
+  card.title = windowsOnlyLabel(item) + ". " + windowsOnlyDescription(item);
+  const state = card.querySelector(".card-state");
+  if (state) {
+    state.classList.remove("installed", "downloading", "multi-store");
+    state.removeAttribute("title");
+    state.textContent = windowsOnlyLabel(item);
+  }
+  const button = card.querySelector(".play-button");
+  if (button) applyPlatformAction(button, item);
+  return template.innerHTML;
 }
 
 function renderSidebarRecent() {
@@ -1661,6 +1835,10 @@ async function playFocused() {
   if (!item) return;
   if (item.isStoreTile) {
     openStores(false);
+    return;
+  }
+  if (windowsOnlyGame(item)) {
+    await playWindowsOnlyGame(item);
     return;
   }
   const dl = activeDownloads.get(item.id);
@@ -1829,7 +2007,20 @@ function openStores(focusManual = false) {
 
 function renderStores() {
   const list = document.getElementById("stores-list");
-  const items = storeStatuses.length ? storeStatuses : DEMO_STORES;
+  const items = (storeStatuses.length ? storeStatuses : DEMO_STORES).map((s) =>
+    !isHostWindows() && s.id === "xbox"
+      ? {
+          ...s,
+          label: "Microsoft Store / Xbox",
+          state: "unsupported",
+          action: "none",
+          supports_api_key: false,
+          error: null,
+          detail: document.getElementById("stores-msstore-notice")?.dataset.summary || s.detail,
+        }
+      : s
+  );
+  applyPlatformNotices();
   list.innerHTML = items
     .map((s) => {
       const color = STORE_COLORS[s.id] || "#4f46e5";
@@ -1848,7 +2039,7 @@ function renderStores() {
                 ? t("store_local")
                 : s.state === "manual"
                   ? "Manual"
-                  : t("store_not_detected");
+                  : s.state === "unsupported" ? "Windows only" : t("store_not_detected");
 
       let primaryBtn = "";
       if (s.action === "connect") {
@@ -1856,6 +2047,8 @@ function renderStores() {
         primaryBtn = `<button type="button" class="btn-primary store-primary" data-store="${s.id}" data-action="${s.state === "backend-missing" ? "install-backend" : "connect"}">${label}</button>`;
       } else if (s.action === "disconnect") {
         primaryBtn = `<button type="button" class="btn-ghost store-primary" data-store="${s.id}" data-action="disconnect">${t("store_disconnect")}</button>`;
+      } else if (s.action === "none" && s.state === "unsupported") {
+        primaryBtn = `<button type="button" class="btn-ghost store-primary" data-store="${s.id}" data-action="cloud">Open Xbox Cloud Gaming</button>`;
       } else if (s.action === "add-manual") {
         primaryBtn = `<button type="button" class="btn-primary store-primary" data-store="${s.id}" data-action="add-manual">${t("btn_add_game")}</button>`;
       } else {
@@ -1898,7 +2091,7 @@ function renderStores() {
             <div class="store-logo" style="background:${storeBadgeBackground(color)}">${logo}</div>
             <div class="store-card-meta">
               <h3>${escapeHtml(s.label)} <span class="store-pill ${pillClass}">${escapeHtml(pillText)}</span></h3>
-              <p class="store-count">${s.games} game${s.games === 1 ? "" : "s"} in library</p>
+              <p class="store-count" data-count>${s.games} game${s.games === 1 ? "" : "s"} in library</p>
             </div>
           </div>
           <progress class="store-progress" data-store-progress="${s.id}" max="100" value="0" hidden></progress>
@@ -1910,12 +2103,21 @@ function renderStores() {
     })
     .join("");
 
+  list.querySelectorAll('[data-store-card="xbox"] .store-count').forEach((el) => {
+    if (!isHostWindows()) el.textContent = "Microsoft Store is Windows-only.";
+    el.removeAttribute("data-count");
+  });
+  list.querySelectorAll("[data-count]").forEach((el) => el.removeAttribute("data-count"));
+
   list.querySelectorAll(".store-primary").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.store;
       const action = btn.dataset.action;
       const store = items.find((x) => x.id === id);
-      if (action === "install-backend") installAndConnect(store, btn);
+      if (action === "cloud") {
+      closeAllPanels();
+      openCloudPanel();
+    } else if (action === "install-backend") installAndConnect(store, btn);
       else if (action === "connect") connectStore(store, btn);
       else if (action === "disconnect") disconnectStore(store);
       else if (action === "add-manual") document.getElementById("manual-title").focus();
@@ -2098,9 +2300,19 @@ async function openGameSettings() {
   if (!item || item.isStoreTile) return;
   currentSettingsGame = item;
   showOnlyPanel("game-settings", null);
+  const restrictedSettings = windowsOnlyGame(item);
+  for (const id of ["settings-proton", "settings-prefix"]) {
+    const row = document.getElementById(id)?.closest(".setting-row");
+    if (row) row.hidden = restrictedSettings;
+  }
   document.getElementById("settings-title").textContent = item.title;
   document.getElementById("settings-subtitle").textContent =
     `${STORE_LABELS[item.store] || item.store} · ${item.installed ? "Installed" : "Not installed"}`;
+
+  if (restrictedSettings) {
+    document.getElementById("settings-subtitle").textContent =
+      (STORE_LABELS[item.store] || item.store) + " · " + windowsOnlyDescription(item);
+  }
 
   // Populate Proton dropdown
   const pSel = document.getElementById("settings-proton");
@@ -2683,6 +2895,18 @@ async function openGameDetail(item = focusedItem()) {
     playBtn.textContent = item.installed ? t("btn_play") : t("btn_install");
   }
 
+  applyPlatformAction(playBtn, item);
+  const detailState = document.getElementById("gd-state");
+  detailState.removeAttribute("title");
+  if (windowsOnlyGame(item)) {
+    dlBar.hidden = true;
+    detailState.textContent = windowsOnlyLabel(item);
+    detailState.title = windowsOnlyDescription(item);
+    noteEl.textContent = item.note || windowsOnlyDescription(item);
+    noteEl.hidden = false;
+    if (!item.developer) document.getElementById("gd-dev").textContent = windowsOnlyLabel(item);
+  }
+
   const isFav = favorites.has(item.id) || item.favorite;
   document.getElementById("gd-fav").textContent = isFav ? t("btn_favorited") : t("btn_fav");
   document.getElementById("gd-uninstall").hidden = !(
@@ -2743,7 +2967,9 @@ document.getElementById("hero-settings").addEventListener("click", openGameSetti
 
 document.getElementById("gd-back").addEventListener("click", () => { closeAllPanels(); render(); });
 document.getElementById("gd-play").addEventListener("click", () => {
-  if (currentDetailGame) playFocused();
+  if (!currentDetailGame) return;
+  if (windowsOnlyGame(currentDetailGame)) playWindowsOnlyGame(currentDetailGame);
+  else playFocused();
 });
 document.getElementById("gd-fav").addEventListener("click", () => {
   toggleFavorite();
@@ -3316,6 +3542,8 @@ bindSetting("set-backdrop", "backdrop");
 bindSetting("set-animations", "animations");
 bindSetting("set-show-clock", "showClock");
 bindSetting("set-hide-not-installed", "hideNotInstalled", undefined, () => render());
+bindSetting("set-only-playable", "onlyPlayable", undefined, (value) => setOnlyPlayable(value));
+applyPlatformNotices();
 bindSetting("set-download-limit", "downloadLimit", (el) => Number(el.value) || 0);
 bindSetting("set-download-parallel", "downloadParallel", (el) => Number(el.value) || 2);
 bindSetting("set-download-pause-play", "downloadPausePlay");
@@ -5176,6 +5404,11 @@ function activateSwitcherCard() {
   }
   const id = card.dataset.swId;
   overlay.hidden = true;
+  const selected = games.find((g) => g.id === id);
+  if (windowsOnlyGame(selected)) {
+    playWindowsOnlyGame(selected);
+    return;
+  }
   closeAllPanels();
   section = "all";
   filter = "all";
@@ -5249,6 +5482,19 @@ async function openAppSwitcher() {
       </article>`;
     })
     .join("");
+  strip.querySelectorAll(".switcher-card").forEach((card) => {
+    const g = games.find((game) => game.id === card.dataset.swId);
+    if (!windowsOnlyGame(g) || card.dataset.swRunning === "1") return;
+    card.classList.add("card-windows-only");
+    card.title = windowsOnlyLabel(g);
+    const button = card.querySelector(".sw-play-btn");
+    if (button) applyPlatformAction(button, g);
+    const hint = card.querySelector(".switcher-card-foot > span");
+    if (hint) {
+      while (hint.lastChild && hint.lastChild.nodeType !== 3 && hint.childNodes.length > 1) hint.removeChild(hint.lastChild);
+      hint.replaceChildren(hint.querySelector("kbd"), document.createTextNode(" " + windowsOnlyLabel(g)));
+    }
+  });
   strip.querySelectorAll(".sw-close-btn").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
