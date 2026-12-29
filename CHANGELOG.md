@@ -19,7 +19,11 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
 - **Controller-first UX & core module wiring**:
   - Made all modal overlays and drawers (Quit / Power Menu, App Switcher, Quick Console, First-Run Welcome) navigable by gamepad and keyboard with automatic initial focus and no background input bleed.
   - Wired `omniplay_core::handheld::recommend_perf` into the Quick Console telemetry card and `omniplay_core::shuffle::pick_for_time` into *Surprise Me!*.
-- **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0 and what remains for v1.0.0.
+- **Per-game & global controller remapping**:
+  - Extended `omniplay_core::controllers::ControllerProfile` with built-in presets (*Nintendo Swap*, *Bumper Jumper*, *Tactical*, *Handheld Back Paddles*, *Inverted Camera*), profile sanitization, and cross-platform `SDL_GAMECONTROLLERCONFIG` + `OMNIPLAY_CONTROLLER_*` launch environment generation.
+  - Persisted per-game `controller_profile` in `GameOptions` (`games.json`) and global `default_controller_profile` in `AppConfig` (`config.json`), with automatic per-game override vs. global default inheritance resolved at launch.
+  - Added a controller-navigable 18-button remapping, deadzone stepper, Y-axis inversion, and Turbo editor to both **Game Settings** and **Settings → Controller**, plus gamepad `A`/`X` cycling for focused dropdowns in panels.
+- **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0 and new Unreleased features.
 
 ## 0.9.0
 

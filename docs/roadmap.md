@@ -57,12 +57,12 @@ or platform wiring remains.
 - [x] **Console Power Menu (Gamepad-first)** in the Quit dialog (*Quit OmniPlay*, *Sleep*, *Restart*, *Shut Down*)
 - [x] **Per-Game Performance & Upscaling Profiles**: persisted performance profile (*Eco / Balanced / Turbo*), FPS cap (`gamescope -r` / MangoHud `fps_limit`), render/output resolution, FSR sharpness, `vkBasalt`, and custom Wine/Proton prefix
 - [x] **Handheld Performance Recommendations** & **Quick Shuffle** (*Surprise Me!*) wired from `omniplay-core` into the Quick Console drawer
+- [x] **Per-Game & Global Controller Remapping UI**: full 18-button remapping, built-in presets, stick deadzone, Y-axis inversion, and turbo toggles persisted per game (with global default inheritance) and applied at launch via `SDL_GAMECONTROLLERCONFIG`
 
 ## Upcoming (v1.0.0)
 
 - [ ] **HowLongToBeat, Achievements & Screenshots in Game Detail**: display main story / completionist playtimes, local screenshot gallery per game, and unlocked achievements.
 - [ ] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*).
-- [ ] **Per-Game Controller Remapping UI**: expose `omniplay-core::controllers` remapping profiles in Game Settings alongside per-game performance profiles.
 - [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions.
 - [ ] **Real-hardware & live-account validation**: end-to-end testing on ROG Xbox Ally X, Apple Silicon macOS, Linux handhelds, and live Steam / Epic / GOG / Amazon / itch.io accounts.
 
