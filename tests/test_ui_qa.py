@@ -177,6 +177,16 @@ check("cfg!(unix)" not in shell,
 check("#[cfg(unix)]" in shell and "#[cfg(not(unix))]" in shell,
       "executable check not cfg-guarded per platform")
 
+# New v0.9+ security, controller navigation & core wiring guardrails.
+check("activeModalOrPanel" in js, "modals/overlays not gamepad navigable")
+check("safeArtUrl(item.cover" in js, "Game Detail poster bypasses safeArtUrl")
+check("get_running_game" in shell and "stop_running_game" in shell,
+      "running game tracking commands missing in shell")
+check("handheld_recommendation" in shell and "pick_random_game" in shell,
+      "handheld/shuffle core commands missing in shell")
+check("allowCountries=FR" not in shell,
+      "free games API still hardcoded to FR")
+
 if failures:
     print("UI QA failures:")
     for failure in failures:

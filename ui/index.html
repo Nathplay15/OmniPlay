@@ -592,7 +592,10 @@
 <!-- Xbox Ally X style App Switcher / Quick Resume overlay (Tab) -->
 <div id="switcher-overlay" class="switcher-overlay" hidden role="dialog" aria-modal="true" aria-label="App Switcher">
   <div class="switcher-head">
-    <strong data-i18n="switcher_title">Quick Resume &amp; Recent</strong>
+    <div>
+      <strong data-i18n="switcher_title">Quick Resume &amp; Recent</strong>
+      <span class="switcher-hints"><kbd>←</kbd><kbd>→</kbd> Switch · <kbd class="xb xb-a">A</kbd> Resume / Play · <kbd class="xb xb-x">X</kbd> Close Game · <kbd class="xb xb-b">B</kbd> Back</span>
+    </div>
     <button id="switcher-close" type="button" class="btn-ghost" data-i18n="btn_close">Close</button>
   </div>
   <div id="switcher-strip" class="switcher-strip"></div>
@@ -702,6 +705,29 @@
       <div class="setting-row">
         <label for="settings-prefix">Wine/Proton prefix</label>
         <input id="settings-prefix" type="text" placeholder="Default prefix">
+      </div>
+      <div class="inline-two">
+        <div class="setting-row">
+          <label for="settings-perf-profile">Performance profile</label>
+          <select id="settings-perf-profile">
+            <option value="">Automatic</option>
+            <option value="eco">Eco (battery / quiet)</option>
+            <option value="balanced">Balanced</option>
+            <option value="turbo">Turbo (plugged-in)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="settings-fps-cap">FPS cap</label>
+          <select id="settings-fps-cap">
+            <option value="">Unlimited</option>
+            <option value="30">30 FPS</option>
+            <option value="40">40 FPS</option>
+            <option value="45">45 FPS</option>
+            <option value="60">60 FPS</option>
+            <option value="90">90 FPS</option>
+            <option value="120">120 FPS</option>
+          </select>
+        </div>
       </div>
       <div class="gs-toggles">
         <label><input id="settings-gamemode" type="checkbox"> Feral GameMode</label>

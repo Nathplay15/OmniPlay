@@ -996,7 +996,8 @@ function escapeHtml(text) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function downloadsInProgress() {
@@ -1023,8 +1024,9 @@ function formatBytes(bytes) {
 function safeArtUrl(url) {
   if (!url || typeof url !== "string") return "";
   const u = url.trim();
-  if (/^(https?:|file:|asset:)/i.test(u)) return u;
-  return "";
+  if (!/^(https?:|file:|asset:)/i.test(u)) return "";
+  if (/[\u0000-\u001f\u007f"'()\\]/.test(u)) return "";
+  return u;
 }
 
 function gameArt(game, kind = "card") {
@@ -1565,12 +1567,32 @@ function toggleFavorite() {
 
 const PANEL_IDS = ["stores", "downloads-panel", "tools-panel", "cloud-panel", "free-panel", "settings", "updates", "advanced", "game-settings", "game-detail"];
 
+const OVERLAY_IDS = ["quit-dialog", "switcher-overlay", "firstrun", "quick-panel", "feature-panel"];
+
 function openPanel() {
   for (const id of PANEL_IDS) {
     const el = document.getElementById(id);
     if (el && !el.hidden) return el;
   }
   return null;
+}
+
+function activeModalOrPanel() {
+  for (const id of OVERLAY_IDS) {
+    const el = document.getElementById(id);
+    if (el && !el.hidden) return el;
+  }
+  return openPanel();
+}
+
+function focusFirstControl(container) {
+  if (!container) return;
+  requestAnimationFrame(() => {
+    const first = [...container.querySelectorAll("button, input, select, textarea, summary, [tabindex='0']")].find(
+      (el) => !el.hidden && !el.disabled && el.offsetParent !== null
+    );
+    if (first) first.focus();
+  });
 }
 
 function closeAllPanels() {
@@ -1587,10 +1609,12 @@ function closeAllPanels() {
 
 function showOnlyPanel(panelId, railId) {
   closeAllPanels();
-  document.getElementById(panelId).hidden = false;
+  const panel = document.getElementById(panelId);
+  panel.hidden = false;
   if (railId) updateRailActive(railId);
   render();
   window.scrollTo({ top: 0, behavior: "instant" });
+  focusFirstControl(panel);
 }
 
 function updateRailActive(activeId) {
@@ -1922,7 +1946,12 @@ async function openGameSettings() {
     detectedProtons.map((b) => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)}</option>`).join("");
 
   // Load persisted Rust options + local upscale preferences
-  let rustOpts = { proton: "", args: "", env: "", gamemode: false, mangohud: false, gamescope: false, gamescope_resolution: "", offline: false };
+  let rustOpts = {
+    proton: "", args: "", env: "", gamemode: false, mangohud: false,
+    gamescope: false, gamescope_resolution: "", offline: false,
+    perf_profile: null, fps_cap: null, upscaler: null,
+    render_resolution: "", upscale_quality: null, custom_prefix: "",
+  };
   if (invoke) {
     try {
       rustOpts = await invoke("get_game_options", { id: item.id });
@@ -1932,14 +1961,16 @@ async function openGameSettings() {
   pSel.value = rustOpts.proton || local.proton || "";
   document.getElementById("settings-options").value = rustOpts.args || local.options || "";
   document.getElementById("settings-env").value = rustOpts.env || "";
-  document.getElementById("settings-prefix").value = local.prefix || "";
+  document.getElementById("settings-prefix").value = rustOpts.custom_prefix || local.prefix || "";
+  document.getElementById("settings-perf-profile").value = rustOpts.perf_profile || local.perfProfile || "";
+  document.getElementById("settings-fps-cap").value = rustOpts.fps_cap ? String(rustOpts.fps_cap) : (local.fpsCap ? String(local.fpsCap) : "");
   document.getElementById("settings-gamemode").checked = !!rustOpts.gamemode;
   document.getElementById("settings-mangohud").checked = !!rustOpts.mangohud;
   document.getElementById("settings-gamescope").checked = !!rustOpts.gamescope;
   document.getElementById("settings-offline").checked = !!rustOpts.offline;
-  document.getElementById("settings-upscaler").value = local.upscaler || "none";
-  document.getElementById("settings-quality").value = String(local.quality ?? 2);
-  document.getElementById("settings-render").value = local.render || "";
+  document.getElementById("settings-upscaler").value = rustOpts.upscaler || local.upscaler || "none";
+  document.getElementById("settings-quality").value = String(rustOpts.upscale_quality ?? local.quality ?? 2);
+  document.getElementById("settings-render").value = rustOpts.render_resolution || local.render || "";
   document.getElementById("settings-output").value = rustOpts.gamescope_resolution || local.output || "";
   document.getElementById("settings-optiscaler-ack").checked = !!local.optiscalerAck;
   updateOptiscalerWarning();
@@ -2249,9 +2280,9 @@ async function refreshAutostart() {
 // ---- Panel gamepad navigation ---------------------------------------
 
 function panelControls() {
-  const panel = openPanel();
+  const panel = activeModalOrPanel();
   if (!panel) return [];
-  return [...panel.querySelectorAll("button, input, select, textarea, summary")].filter(
+  return [...panel.querySelectorAll("button, input, select, textarea, summary, [tabindex='0']")].filter(
     (el) => !el.hidden && !el.disabled && el.offsetParent !== null
   );
 }
@@ -2276,7 +2307,7 @@ async function openGameDetail(item = focusedItem()) {
   showOnlyPanel("game-detail", null);
 
   const heroArt = gameArt(item, "hero");
-  const coverArt = item.cover || item.banner || item.hero || "";
+  const coverArt = safeArtUrl(item.cover || item.banner || item.hero || "");
   const backdrop = document.getElementById("gd-backdrop");
   backdrop.style.backgroundImage = heroArt
     ? `url("${heroArt.replace(/"/g, '\\"')}")`
@@ -2527,6 +2558,11 @@ document.getElementById("settings-save").addEventListener("click", async () => {
     toast("Please confirm the anti-cheat warning before enabling OptiScaler.");
     return;
   }
+  const fpsRaw = Number(document.getElementById("settings-fps-cap").value);
+  const perfProfile = document.getElementById("settings-perf-profile").value || null;
+  const qualityNum = Number(document.getElementById("settings-quality").value);
+  const renderRes = document.getElementById("settings-render").value.trim();
+  const customPrefix = document.getElementById("settings-prefix").value.trim();
   const options = {
     proton: document.getElementById("settings-proton").value || null,
     args: document.getElementById("settings-options").value.trim(),
@@ -2536,14 +2572,22 @@ document.getElementById("settings-save").addEventListener("click", async () => {
     gamescope: document.getElementById("settings-gamescope").checked || upscaler === "gamescope-fsr",
     gamescope_resolution: document.getElementById("settings-output").value.trim(),
     offline: document.getElementById("settings-offline").checked,
+    perf_profile: perfProfile,
+    fps_cap: Number.isFinite(fpsRaw) && fpsRaw > 0 ? fpsRaw : null,
+    upscaler: upscaler === "none" ? null : upscaler,
+    render_resolution: renderRes,
+    upscale_quality: Number.isFinite(qualityNum) ? qualityNum : null,
+    custom_prefix: customPrefix,
   };
   gameSettings[currentSettingsGame.id] = {
     proton: options.proton || "",
     options: options.args,
-    prefix: document.getElementById("settings-prefix").value.trim(),
+    prefix: customPrefix,
+    perfProfile: perfProfile || "",
+    fpsCap: options.fps_cap || "",
     upscaler,
-    quality: Number(document.getElementById("settings-quality").value),
-    render: document.getElementById("settings-render").value.trim(),
+    quality: qualityNum,
+    render: renderRes,
     output: options.gamescope_resolution,
     optiscalerAck: ack,
   };
@@ -2861,7 +2905,16 @@ document.addEventListener("keydown", (e) => {
     back();
     return;
   }
-  if (openPanel()) {
+  const sw = document.getElementById("switcher-overlay");
+  if (sw && !sw.hidden) {
+    if (e.key === "ArrowRight") { e.preventDefault(); moveSwitcher(1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); moveSwitcher(-1); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activateSwitcherCard(); }
+    else if (e.key === "x" || e.key === "X") { e.preventDefault(); closeRunningFromSwitcher(); }
+    else if (e.key === "Tab") { e.preventDefault(); sw.hidden = true; }
+    return;
+  }
+  if (activeModalOrPanel()) {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
       e.preventDefault();
       movePanelFocus(e.key);
@@ -3132,6 +3185,7 @@ async function openQuickPanel() {
   drawer.hidden = !drawer.hidden;
   if (!drawer.hidden) {
     await refreshQuickTelemetry();
+    focusFirstControl(drawer);
   }
 }
 
@@ -3169,7 +3223,15 @@ async function refreshQuickTelemetry() {
         : "AC";
     document.getElementById("tele-disk").textContent =
       status.free_disk_gb != null ? `${status.free_disk_gb.toFixed(0)} GB` : "—";
-    document.getElementById("tele-power").textContent = `Profil : ${status.power_profile || status.os}`;
+    let powerLine = `Power profile: ${status.power_profile || status.os}`;
+    try {
+      const rec = await invoke("handheld_recommendation", { travelMode: false, heavyGame: true });
+      if (rec && rec.profile) {
+        const tdp = rec.tdp_watts ? `, ${rec.tdp_watts}W TDP` : "";
+        powerLine += ` · Suggested: ${rec.profile} (${rec.fps_cap} FPS${tdp})`;
+      }
+    } catch { /* ignore */ }
+    document.getElementById("tele-power").textContent = powerLine;
     document.getElementById("tele-running").textContent = status.running_game
       ? `${t("gm_playing")} ${status.running_game}`
       : t("gm_no_game");
@@ -3249,13 +3311,21 @@ document.getElementById("gm-save").addEventListener("click", async () => {
   }
 });
 
-document.getElementById("quick-surprise").addEventListener("click", () => {
-  const pool = games.filter((g) => g.installed).length ? games.filter((g) => g.installed) : games;
-  if (!pool.length) {
-    toast("Connect a store or add a game first!");
-    return;
+document.getElementById("quick-surprise").addEventListener("click", async () => {
+  let pick = null;
+  if (invoke) {
+    try {
+      pick = await invoke("pick_random_game", { minutesAvailable: 30 });
+    } catch { /* fallback below */ }
   }
-  const pick = pool[Math.floor(Math.random() * pool.length)];
+  if (!pick) {
+    const pool = games.filter((g) => g.installed).length ? games.filter((g) => g.installed) : games;
+    if (!pool.length) {
+      toast("Connect a store or add a game first!");
+      return;
+    }
+    pick = pool[Math.floor(Math.random() * pool.length)];
+  }
   closeAllPanels();
   section = "all";
   filter = "all";
@@ -3602,11 +3672,18 @@ document.getElementById("stream-launch").addEventListener("click", async () => {
   }
 });
 
+let currentRunningGame = null;
+let switcherIndex = 0;
+
 if (listen) {
   listen("gaming-mode", (event) => {
     updateGamingPill(!!event.payload);
   });
+  listen("game-started", (event) => {
+    currentRunningGame = event.payload || null;
+  });
   listen("game-exited", async (event) => {
+    currentRunningGame = null;
     const { title, minutes, error } = event.payload || {};
     if (error) {
       toast(`${t("launch_failed")} ${title || "game"}: ${error}`, true);
@@ -3650,27 +3727,50 @@ function pollGamepad() {
       prevButtons.set(i, pressed);
       return pressed && !was;
     };
-    const inPanel = !!openPanel();
-    if (edge(12)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowUp") : move(0, -1); }
-    if (edge(13)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowDown") : move(0, 1); }
-    if (edge(14)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowLeft") : move(-1, 0); }
-    if (edge(15)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowRight") : move(1, 0); }
-    if (edge(0)) inPanel ? document.activeElement?.click() : runMappedAction(settings.mapping.a);
-    if (edge(1)) runMappedAction(settings.mapping.b);
-    if (edge(2)) runMappedAction(settings.mapping.x);
-    if (edge(3)) runMappedAction(settings.mapping.y);
-    const lb = edge(4);
-    const rb = edge(5);
-    if (lb || rb) {
-      const order = ["recent", "all", "installed", "favorites", "unplayed"];
-      const idx = order.indexOf(section);
-      const next = (idx + (rb ? 1 : -1) + order.length) % order.length;
-      section = order[next];
-      focusRow = 0;
-      focusIndex = 0;
-      closeAllPanels();
-      playUiSound("move");
-      render();
+    const sw = document.getElementById("switcher-overlay");
+    const inSwitcher = !!(sw && !sw.hidden);
+    const activeBox = activeModalOrPanel();
+    const inPanel = !!activeBox;
+
+    if (inSwitcher) {
+      if (edge(14) || edge(4)) { playUiSound("move"); moveSwitcher(-1); }
+      if (edge(15) || edge(5)) { playUiSound("move"); moveSwitcher(1); }
+      if (edge(0)) { playUiSound("select"); activateSwitcherCard(); }
+      if (edge(1)) { playUiSound("back"); sw.hidden = true; }
+      if (edge(2)) { playUiSound("back"); closeRunningFromSwitcher(); }
+    } else {
+      if (edge(12)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowUp") : move(0, -1); }
+      if (edge(13)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowDown") : move(0, 1); }
+      if (edge(14)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowLeft") : move(-1, 0); }
+      if (edge(15)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowRight") : move(1, 0); }
+      if (edge(0)) {
+        if (inPanel) {
+          if (activeBox.contains(document.activeElement)) {
+            document.activeElement.click();
+          } else {
+            const first = panelControls()[0];
+            if (first) { first.focus(); first.click(); }
+          }
+        } else {
+          runMappedAction(settings.mapping.a);
+        }
+      }
+      if (edge(1)) runMappedAction(settings.mapping.b);
+      if (!inPanel && edge(2)) runMappedAction(settings.mapping.x);
+      if (!inPanel && edge(3)) runMappedAction(settings.mapping.y);
+      const lb = edge(4);
+      const rb = edge(5);
+      if (!inPanel && (lb || rb)) {
+        const order = ["recent", "all", "installed", "favorites", "unplayed"];
+        const idx = order.indexOf(section);
+        const next = (idx + (rb ? 1 : -1) + order.length) % order.length;
+        section = order[next];
+        focusRow = 0;
+        focusIndex = 0;
+        closeAllPanels();
+        playUiSound("move");
+        render();
+      }
     }
     if (edge(16)) openQuickPanel(); // Guide / Xbox / PS button
 
@@ -3681,11 +3781,15 @@ function pollGamepad() {
       const ay = pad.axes[1] || 0;
       if (Math.abs(ax) > dz) {
         playUiSound("move");
-        inPanel ? movePanelFocus(ax > 0 ? "ArrowRight" : "ArrowLeft") : move(ax > 0 ? 1 : -1, 0);
+        if (inSwitcher) moveSwitcher(ax > 0 ? 1 : -1);
+        else if (inPanel) movePanelFocus(ax > 0 ? "ArrowRight" : "ArrowLeft");
+        else move(ax > 0 ? 1 : -1, 0);
         lastStickMove = now;
       } else if (Math.abs(ay) > dz) {
         playUiSound("move");
-        inPanel ? movePanelFocus(ay > 0 ? "ArrowDown" : "ArrowUp") : move(0, ay > 0 ? 1 : -1);
+        if (!inSwitcher) {
+          inPanel ? movePanelFocus(ay > 0 ? "ArrowDown" : "ArrowUp") : move(0, ay > 0 ? 1 : -1);
+        }
         lastStickMove = now;
       }
     }
@@ -3806,49 +3910,128 @@ document.getElementById("guide-free")?.addEventListener("click", openFreeGamesPa
 document.getElementById("free-refresh")?.addEventListener("click", openFreeGamesPanel);
 document.getElementById("free-close")?.addEventListener("click", () => { closeAllPanels(); render(); });
 
-function openAppSwitcher() {
+function syncSwitcherActive() {
+  const cards = [...document.querySelectorAll("#switcher-strip .switcher-card")];
+  if (!cards.length) return;
+  switcherIndex = Math.max(0, Math.min(switcherIndex, cards.length - 1));
+  cards.forEach((c, i) => c.classList.toggle("active", i === switcherIndex));
+  cards[switcherIndex].focus();
+  cards[switcherIndex].scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+}
+
+function moveSwitcher(delta) {
+  const cards = document.querySelectorAll("#switcher-strip .switcher-card");
+  if (!cards.length) return;
+  switcherIndex = (switcherIndex + delta + cards.length) % cards.length;
+  syncSwitcherActive();
+}
+
+function activateSwitcherCard() {
+  const cards = [...document.querySelectorAll("#switcher-strip .switcher-card")];
+  const card = cards[switcherIndex];
+  if (!card) return;
+  const overlay = document.getElementById("switcher-overlay");
+  if (card.dataset.swRunning === "1") {
+    overlay.hidden = true;
+    toast(`Resuming ${currentRunningGame?.title || "game"}…`);
+    return;
+  }
+  const id = card.dataset.swId;
+  overlay.hidden = true;
+  closeAllPanels();
+  section = "all";
+  filter = "all";
+  searchText = "";
+  const list = visibleGames();
+  const idx = list.findIndex((g) => g.id === id);
+  if (idx >= 0) focusIndex = idx;
+  render();
+  playFocused();
+}
+
+async function closeRunningFromSwitcher() {
+  if (!currentRunningGame) return;
+  if (!invoke) {
+    toast("Demo mode: closing a running game runs in the installed app.");
+    return;
+  }
+  try {
+    toast(await invoke("stop_running_game"));
+    currentRunningGame = null;
+    await openAppSwitcher();
+  } catch (e) {
+    toast(String(e), true);
+  }
+}
+
+async function openAppSwitcher() {
   const overlay = document.getElementById("switcher-overlay");
   const strip = document.getElementById("switcher-strip");
   if (!overlay || !strip) return;
+  if (invoke) {
+    try {
+      currentRunningGame = await invoke("get_running_game");
+    } catch { /* ignore */ }
+  }
   const pool = [...games]
     .filter((g) => g.installed || recent.includes(g.id))
     .sort((a, b) => (b.last_played || 0) - (a.last_played || 0))
     .slice(0, 8);
-  const items = pool.length ? pool : games.slice(0, 6);
+  let items = pool.length ? pool : games.slice(0, 6);
+  if (currentRunningGame) {
+    const runningEntry = games.find((g) => g.id === currentRunningGame.id) || {
+      id: currentRunningGame.id,
+      title: currentRunningGame.title,
+      store: "manual",
+      installed: true,
+    };
+    items = [runningEntry, ...items.filter((g) => g.id !== runningEntry.id)].slice(0, 8);
+  }
+  switcherIndex = 0;
   strip.innerHTML = items
     .map((g, i) => {
+      const isRunning = !!(currentRunningGame && g.id === currentRunningGame.id);
       const art = gameArt(g, "hero");
       return `
-      <article class="switcher-card ${i === 0 ? "active" : ""}" data-sw-id="${escapeHtml(g.id)}" tabindex="0">
+      <article class="switcher-card ${i === 0 ? "active" : ""} ${isRunning ? "running" : ""}" data-sw-id="${escapeHtml(g.id)}" data-sw-running="${isRunning ? "1" : "0"}" tabindex="0">
         <div class="switcher-card-head">
           <span>${escapeHtml(g.title)}</span>
-          <span class="hero-pill">${escapeHtml(STORE_LABELS[g.store] || g.store)}</span>
+          ${isRunning
+            ? `<span class="switcher-running-pill">RUNNING NOW</span>`
+            : `<span class="hero-pill">${escapeHtml(STORE_LABELS[g.store] || g.store)}</span>`}
         </div>
         ${art ? `<img src="${escapeHtml(art)}" alt="">` : ""}
         <div class="switcher-card-foot">
-          <span><kbd class="xb xb-a">A</kbd> ${escapeHtml(t("foot_play"))}</span>
-          <button type="button" class="btn-primary sw-play-btn" data-sw-id="${escapeHtml(g.id)}">${t("btn_play")}</button>
+          <span><kbd class="xb xb-a">A</kbd> ${isRunning ? "Resume" : escapeHtml(t("foot_play"))}</span>
+          <div class="switcher-card-actions">
+            ${isRunning ? `<button type="button" class="btn-danger sw-close-btn">Close Game</button>` : ""}
+            <button type="button" class="btn-primary sw-play-btn" data-sw-id="${escapeHtml(g.id)}" data-sw-running="${isRunning ? "1" : "0"}">${isRunning ? "Resume" : t("btn_play")}</button>
+          </div>
         </div>
       </article>`;
     })
     .join("");
+  strip.querySelectorAll(".sw-close-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeRunningFromSwitcher();
+    });
+  });
   strip.querySelectorAll(".sw-play-btn, .switcher-card").forEach((el) => {
     el.addEventListener("click", (e) => {
       e.stopPropagation();
-      const id = el.dataset.swId;
-      overlay.hidden = true;
-      closeAllPanels();
-      section = "all";
-      filter = "all";
-      searchText = "";
-      const list = visibleGames();
-      const idx = list.findIndex((g) => g.id === id);
-      if (idx >= 0) focusIndex = idx;
-      render();
-      if (el.classList.contains("sw-play-btn")) playFocused();
+      const card = el.closest(".switcher-card");
+      const cards = [...strip.querySelectorAll(".switcher-card")];
+      switcherIndex = Math.max(0, cards.indexOf(card));
+      if (el.classList.contains("sw-play-btn")) {
+        activateSwitcherCard();
+      } else {
+        syncSwitcherActive();
+      }
     });
   });
   overlay.hidden = false;
+  requestAnimationFrame(() => syncSwitcherActive());
 }
 
 document.getElementById("switcher-close")?.addEventListener("click", () => {
