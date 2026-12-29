@@ -76,7 +76,7 @@ migrated on load; an unreadable file is copied to
 Play time is counted per profile and per local day while a game launched
 from OmniPlay is running. Games whose process the shell tracks are
 counted until the process exits. For launches handed off to another
-client (Steam URIs, ROMs, cloud gaming), the session ends when the
+client (Steam URIs, cloud gaming), the session ends when the
 OmniPlay window gets focus back after losing it. `users::played_today_seconds`
 is the single lookup used by the daily limit, so a future play-time
 statistics module can provide the daily totals instead.

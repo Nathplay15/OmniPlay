@@ -43,7 +43,7 @@ pub struct StoreStatus {
     pub error: Option<String>,
 }
 
-pub const ALL_STORES: [Store; 10] = [
+pub const ALL_STORES: [Store; 11] = [
     Store::Steam,
     Store::Epic,
     Store::Gog,
@@ -54,6 +54,7 @@ pub const ALL_STORES: [Store; 10] = [
     Store::Xbox,
     Store::BattleNet,
     Store::Manual,
+    Store::Emulation,
 ];
 
 /// Status of every store, given the last scan's library and errors.
@@ -213,6 +214,23 @@ fn status_for(
                     .to_string()
             };
         }
+        Store::Emulation => {
+            let folders = cfg.rom_folders.len();
+            status.state = if status.games > 0 {
+                "connected".to_string()
+            } else {
+                "not-detected".to_string()
+            };
+            status.error = None;
+            status.detail = if folders == 0 {
+                "Add a ROM folder in Console Hub > Emulators to list your own ROMs. OmniPlay never downloads ROMs or BIOS files.".to_string()
+            } else {
+                format!(
+                    "{} ROM(s) from {} ROM folder(s), launched with installed emulators.",
+                    status.games, folders
+                )
+            };
+        }
         Store::Manual => {
             status.state = "manual".to_string();
             status.action = "add-manual".to_string();
@@ -246,7 +264,7 @@ mod tests {
         let mut library = Library::default();
         library.merge([Game::new(Store::Steam, "570", "Dota 2")]);
         let statuses = store_statuses(&library, &[(Store::Steam, "boom".to_string())]);
-        assert_eq!(statuses.len(), 10);
+        assert_eq!(statuses.len(), 11);
         let ids: Vec<&str> = statuses.iter().map(|s| s.id.as_str()).collect();
         for expected in [
             "steam",
@@ -259,6 +277,7 @@ mod tests {
             "xbox",
             "battlenet",
             "manual",
+            "emulation",
         ] {
             assert!(ids.contains(&expected), "missing store {expected}");
         }

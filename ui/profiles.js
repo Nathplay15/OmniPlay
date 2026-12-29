@@ -708,7 +708,10 @@
     tauri.core.invoke = async (cmd, args, opts) => {
       const result = await rawInvoke(cmd, args, opts);
       try {
-        if (["launch_game", "launch_rom", "launch_xbox_cloud"].includes(cmd)) {
+        // ROM launches are tracked by the backend until the emulator exits.
+        const trackedRom = cmd === "launch_rom"
+          || (cmd === "launch_game" && typeof args?.id === "string" && args.id.startsWith("emulation:"));
+        if (!trackedRom && ["launch_game", "launch_xbox_cloud"].includes(cmd)) {
           const id = args?.id || (args?.path ? "rom:" + args.path : "cloud");
           state.untrackedSession = true;
           state.blurredSinceLaunch = false;

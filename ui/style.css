@@ -2476,6 +2476,59 @@ html[dir="rtl"] .drawer { right: auto; left: 0; border-left: 0; border-right: 1p
   flex-shrink: 0;
 }
 
+/* ROM library: system badges, system filter and emulator pickers */
+.rom-system-badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(124, 58, 237, 0.88);
+  pointer-events: none;
+}
+.rom-system-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px var(--safe-x, 24px);
+}
+.rom-system-filters button {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  cursor: pointer;
+}
+.rom-system-filters button.active,
+.rom-system-filters button:focus-visible {
+  background: #7c3aed;
+  border-color: #a78bfa;
+  outline: 2px solid #fff;
+}
+.rom-system-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  flex-wrap: wrap;
+}
+.rom-system-name {
+  min-width: 160px;
+}
+.rom-bios-list {
+  list-style: none;
+  padding: 0;
+}
+.bios-missing {
+  color: #fbbf24;
+}
+.bios-ok {
+  color: #86efac;
+}
 /* ---- Playtime statistics ------------------------------------------ */
 .stats-body { display: flex; flex-direction: column; gap: 22px; }
 .stats-cards {
