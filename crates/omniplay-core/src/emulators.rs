@@ -16,6 +16,7 @@ pub enum System {
     Nes,
     Snes,
     GameBoy,
+    GameBoyColor,
     GameBoyAdvance,
     NintendoDs,
     Nintendo3Ds,
@@ -42,7 +43,8 @@ impl System {
         match self {
             System::Nes => "NES",
             System::Snes => "SNES",
-            System::GameBoy => "Game Boy / GBC",
+            System::GameBoy => "Game Boy",
+            System::GameBoyColor => "Game Boy Color",
             System::GameBoyAdvance => "Game Boy Advance",
             System::NintendoDs => "Nintendo DS",
             System::Nintendo3Ds => "Nintendo 3DS",
@@ -69,7 +71,8 @@ impl System {
         match ext.to_lowercase().as_str() {
             "nes" => System::Nes,
             "sfc" | "smc" => System::Snes,
-            "gb" | "gbc" => System::GameBoy,
+            "gb" => System::GameBoy,
+            "gbc" => System::GameBoyColor,
             "gba" => System::GameBoyAdvance,
             "nds" => System::NintendoDs,
             "3ds" | "cci" | "cia" | "cxi" => System::Nintendo3Ds,
@@ -121,7 +124,7 @@ impl System {
         match self {
             System::Nes => Some("mesen"),
             System::Snes => Some("snes9x"),
-            System::GameBoy | System::GameBoyAdvance => Some("mgba"),
+            System::GameBoy | System::GameBoyColor | System::GameBoyAdvance => Some("mgba"),
             System::NintendoDs => Some("melonds"),
             System::Nintendo3Ds => Some("azahar"),
             System::Genesis => Some("genesis_plus_gx"),

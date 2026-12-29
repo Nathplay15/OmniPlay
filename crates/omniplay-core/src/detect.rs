@@ -22,6 +22,18 @@ impl DetectConnector {
     /// Default scan locations per store and platform. Users can add
     /// more folders in settings; these are just the common defaults.
     pub fn defaults(store: Store) -> Self {
+        Self::defaults_for(store, std::env::consts::OS)
+    }
+
+    /// Default locations for an explicit operating system.
+    pub fn defaults_for(store: Store, os: &str) -> Self {
+        if !crate::platform::store_supported(store, os) {
+            return DetectConnector {
+                store,
+                game_dirs: Vec::new(),
+                client: None,
+            };
+        }
         let (dirs, client): (Vec<&str>, Option<&str>) = match store {
             Store::Ea => (
                 vec![
@@ -53,12 +65,13 @@ impl DetectConnector {
     }
 }
 
-impl Connector for DetectConnector {
-    fn store(&self) -> Store {
-        self.store
-    }
-
-    fn scan(&self) -> ConnectorResult<Vec<Game>> {
+impl DetectConnector {
+    /// Scan the store on an explicit operating system. Unsupported
+    /// stores return immediately without touching the filesystem.
+    pub fn scan_for(&self, os: &str) -> ConnectorResult<Vec<Game>> {
+        if !crate::platform::store_supported(self.store, os) {
+            return Ok(Vec::new());
+        }
         let mut games = Vec::new();
         for dir in &self.game_dirs {
             let entries = match std::fs::read_dir(dir) {
@@ -86,6 +99,16 @@ impl Connector for DetectConnector {
         }
         games.sort_by_key(|a| a.title.to_lowercase());
         Ok(games)
+    }
+}
+
+impl Connector for DetectConnector {
+    fn store(&self) -> Store {
+        self.store
+    }
+
+    fn scan(&self) -> ConnectorResult<Vec<Game>> {
+        self.scan_for(std::env::consts::OS)
     }
 }
 
