@@ -878,6 +878,7 @@ const ADVANCED_FEATURES = [
   ["Playing", [
     ["Gaming Mode & Quick Console", "gaming_mode", "working", "Reversible High Performance power plan, sleep inhibitor, opt-in background app pausing, and live telemetry.", "quick"],
     ["Play / launch profiles", "launch", "working", "Native, store URI hand-off, Proton/umu, Wine and macOS wrapper profiles."],
+    ["Launch diagnostics", "launch_status", "working", "Tells real launch failures apart from normal Wine/Proton startup output and keeps tracking games started by forking launchers."],
     ["Per-game settings & upscaling", "upscale", "working", "GameMode, MangoHud, gamescope FSR, OptiScaler with anti-cheat warning.", "game-settings"],
     ["Proton builds", "proton", "working", "Steam and custom builds detected, GE-Proton preferred, umu-launcher when present.", "settings"],
     ["GE-Proton download", "geproton", "working", "One-click download & install of latest GE-Proton in Settings → Proton.", "settings"],
@@ -1998,6 +1999,24 @@ async function openGameSettings() {
   document.getElementById("settings-optiscaler-ack").checked = !!local.optiscalerAck;
   updateOptiscalerWarning();
 
+  // Per-game controller remapping profile
+  const savedCtrl = rustOpts.controller_profile || local.controllerProfile || null;
+  perGameCtrlState.gameId = item.id;
+  perGameCtrlState.profile = savedCtrl
+    ? normalizeControllerProfile(savedCtrl, item.id)
+    : globalDefaultControllerProfile
+      ? normalizeControllerProfile({ ...globalDefaultControllerProfile, game_id: item.id }, item.id)
+      : createDefaultControllerProfile(item.id);
+  const ctrlModeSel = document.getElementById("settings-ctrl-mode");
+  if (ctrlModeSel) {
+    ctrlModeSel.value = savedCtrl ? "custom" : "inherit";
+  }
+  renderControllerEditor(document.getElementById("settings-ctrl-editor"), perGameCtrlState, {
+    onChange: updatePerGameCtrlSummary,
+    gameId: item.id,
+  });
+  updatePerGameCtrlSummary();
+
   const ptEl = document.getElementById("settings-playtime");
   const ptText = formatPlaytime(item.playtime_minutes);
   const launches = localPlay[item.id] || 0;
@@ -2264,6 +2283,29 @@ async function refreshSettingsDynamic() {
       if (elCmdEnabled) elCmdEnabled.checked = !!sb.use_steamcmd;
       if (elCmdPath) elCmdPath.value = sb.steamcmd_path || "";
       if (elCmdUser) elCmdUser.value = sb.steamcmd_username || "";
+      if (rustConfig.default_controller_profile) {
+        globalDefaultControllerProfile = normalizeControllerProfile(
+          rustConfig.default_controller_profile,
+          "default"
+        );
+        globalCtrlState.profile = normalizeControllerProfile(
+          rustConfig.default_controller_profile,
+          "default"
+        );
+      }
+    } catch { /* demo */ }
+    try {
+      const presets = await invoke("controller_presets");
+      if (Array.isArray(presets) && presets.length) controllerPresets = presets;
+    } catch { /* keep fallback presets */ }
+    try {
+      const defProf = await invoke("get_default_controller_profile");
+      globalDefaultControllerProfile = defProf
+        ? normalizeControllerProfile(defProf, "default")
+        : null;
+      globalCtrlState.profile = globalDefaultControllerProfile
+        ? normalizeControllerProfile(globalDefaultControllerProfile, "default")
+        : createDefaultControllerProfile("default");
     } catch { /* demo */ }
     await refreshSteamStatus();
     try {
@@ -2280,6 +2322,7 @@ async function refreshSettingsDynamic() {
         : "No Proton builds detected yet. Click Install latest GE-Proton below.";
     } catch { /* demo */ }
   }
+  renderGlobalControllerEditor();
 }
 
 // ---- Window controls & Quit -----------------------------------------
@@ -3014,6 +3057,10 @@ document.getElementById("settings-save").addEventListener("click", async () => {
     render_resolution: renderRes,
     upscale_quality: Number.isFinite(qualityNum) ? qualityNum : null,
     custom_prefix: customPrefix,
+    controller_profile:
+      document.getElementById("settings-ctrl-mode")?.value === "custom"
+        ? normalizeControllerProfile(perGameCtrlState.profile, currentSettingsGame.id)
+        : null,
   };
   gameSettings[currentSettingsGame.id] = {
     proton: options.proton || "",
@@ -3026,6 +3073,7 @@ document.getElementById("settings-save").addEventListener("click", async () => {
     render: renderRes,
     output: options.gamescope_resolution,
     optiscalerAck: ack,
+    controllerProfile: options.controller_profile,
   };
   localStorage.setItem("omniplay-game-settings", JSON.stringify(gameSettings));
   if (invoke) {
@@ -3512,7 +3560,429 @@ function applyControllerGlyphs() {
     const el = document.querySelector(sel);
     if (el) el.textContent = text;
   }
+  refreshControllerEditorLabels();
 }
+
+// ---- Per-Game & Global Controller Remapping -------------------------
+
+const CONTROLLER_BUTTONS = [
+  ["a", "A"],
+  ["b", "B"],
+  ["x", "X"],
+  ["y", "Y"],
+  ["lb", "LB"],
+  ["rb", "RB"],
+  ["lt", "LT"],
+  ["rt", "RT"],
+  ["back1", "Back 1 (L4)"],
+  ["back2", "Back 2 (R4)"],
+  ["dpad-up", "D-Pad Up"],
+  ["dpad-down", "D-Pad Down"],
+  ["dpad-left", "D-Pad Left"],
+  ["dpad-right", "D-Pad Right"],
+  ["start", "Start / Menu"],
+  ["select", "Select / View"],
+  ["left-stick-click", "Left Stick (L3)"],
+  ["right-stick-click", "Right Stick (R3)"],
+];
+
+let controllerPresets = [
+  { id: "default", name: "Default (Standard)", description: "Standard layout with no button remaps." },
+  { id: "nintendo", name: "Nintendo Swap (A/B & X/Y)", description: "Swaps A with B and X with Y." },
+  { id: "bumper-jumper", name: "Bumper Jumper", description: "Swaps A and LB; maps Back 1 to A and Back 2 to B." },
+  { id: "tactical", name: "Tactical (Crouch on R3)", description: "Swaps Right Stick Click (R3) with B." },
+  { id: "back-paddles", name: "Handheld Back Paddles", description: "Maps Back 1 to A and Back 2 to B." },
+  { id: "inverted-camera", name: "Inverted Camera (Right Y)", description: "Inverts Right Stick vertical axis." },
+];
+
+function createDefaultControllerProfile(gameId = "") {
+  return {
+    game_id: gameId,
+    name: "Default",
+    remap: {},
+    invert_left_y: false,
+    invert_right_y: false,
+    deadzone: 0.1,
+    turbo: [],
+  };
+}
+
+function normalizeControllerProfile(raw, gameId = "") {
+  const base = createDefaultControllerProfile(gameId);
+  if (!raw || typeof raw !== "object") return base;
+  const remap = {};
+  if (raw.remap && typeof raw.remap === "object") {
+    for (const [phys, virt] of Object.entries(raw.remap)) {
+      if (phys && virt && phys !== virt) remap[phys] = virt;
+    }
+  }
+  const dzNum = Number(raw.deadzone);
+  const deadzone = Number.isFinite(dzNum) ? Math.max(0, Math.min(0.5, Math.round(dzNum * 20) / 20)) : 0.1;
+  const turbo = Array.isArray(raw.turbo)
+    ? [...new Set(raw.turbo.filter((b) => typeof b === "string" && b))]
+    : [];
+  const invert_left_y = !!raw.invert_left_y;
+  const invert_right_y = !!raw.invert_right_y;
+  const isDefault =
+    Object.keys(remap).length === 0 &&
+    !invert_left_y &&
+    !invert_right_y &&
+    turbo.length === 0 &&
+    Math.abs(deadzone - 0.1) < 0.001;
+  const trimmedName = typeof raw.name === "string" ? raw.name.trim() : "";
+  return {
+    game_id: gameId || raw.game_id || "",
+    name: trimmedName || (isDefault ? "Default" : "Custom"),
+    remap,
+    invert_left_y,
+    invert_right_y,
+    deadzone,
+    turbo,
+  };
+}
+
+function isIdentityControllerProfile(profile) {
+  if (!profile) return true;
+  const p = normalizeControllerProfile(profile, profile.game_id || "");
+  return (
+    Object.keys(p.remap).length === 0 &&
+    !p.invert_left_y &&
+    !p.invert_right_y &&
+    p.turbo.length === 0 &&
+    Math.abs(p.deadzone - 0.1) < 0.001
+  );
+}
+
+function summarizeControllerProfile(profile) {
+  if (!profile || isIdentityControllerProfile(profile)) return "Standard";
+  const p = normalizeControllerProfile(profile, profile.game_id || "");
+  const parts = [];
+  const remapCount = Object.keys(p.remap).length;
+  if (remapCount) parts.push(`${remapCount} remap${remapCount === 1 ? "" : "s"}`);
+  if (p.invert_left_y) parts.push("Inv L-Y");
+  if (p.invert_right_y) parts.push("Inv R-Y");
+  if (Math.abs(p.deadzone - 0.1) >= 0.001) parts.push(`DZ ${p.deadzone.toFixed(2)}`);
+  if (p.turbo.length) parts.push(`${p.turbo.length} turbo`);
+  const label = p.name && p.name !== "Default" && p.name !== "Custom" ? `${p.name} · ` : "";
+  return label + (parts.length ? parts.join(", ") : "Custom");
+}
+
+function controllerButtonLabel(id) {
+  const mode = settings.glyphs === "auto" ? detectedPadKind : settings.glyphs;
+  if (mode === "playstation") {
+    if (id === "a") return "✕ (Cross)";
+    if (id === "b") return "○ (Circle)";
+    if (id === "x") return "□ (Square)";
+    if (id === "y") return "△ (Triangle)";
+    if (id === "lb") return "L1";
+    if (id === "rb") return "R1";
+    if (id === "lt") return "L2";
+    if (id === "rt") return "R2";
+  } else if (mode === "nintendo") {
+    if (id === "a") return "B (Bottom)";
+    if (id === "b") return "A (Right)";
+    if (id === "x") return "Y (Left)";
+    if (id === "y") return "X (Top)";
+    if (id === "lb") return "L";
+    if (id === "rb") return "R";
+    if (id === "lt") return "ZL";
+    if (id === "rt") return "ZR";
+  }
+  const found = CONTROLLER_BUTTONS.find(([k]) => k === id);
+  return found ? found[1] : id;
+}
+
+function buildLocalPresetProfile(gameId, presetId) {
+  const p = createDefaultControllerProfile(gameId);
+  if (presetId === "nintendo") {
+    p.name = "Nintendo Swap (A/B & X/Y)";
+    p.remap = { a: "b", b: "a", x: "y", y: "x" };
+  } else if (presetId === "bumper-jumper") {
+    p.name = "Bumper Jumper";
+    p.remap = { lb: "a", a: "lb", back1: "a", back2: "b" };
+  } else if (presetId === "tactical") {
+    p.name = "Tactical (Crouch on R3)";
+    p.remap = { "right-stick-click": "b", b: "right-stick-click" };
+  } else if (presetId === "back-paddles") {
+    p.name = "Handheld Back Paddles";
+    p.remap = { back1: "a", back2: "b" };
+  } else if (presetId === "inverted-camera") {
+    p.name = "Inverted Camera (Right Y)";
+    p.invert_right_y = true;
+  }
+  return p;
+}
+
+async function resolvePresetProfile(gameId, presetId) {
+  if (invoke) {
+    try {
+      const fromCore = await invoke("controller_preset_profile", {
+        gameId,
+        presetId,
+      });
+      if (fromCore) return normalizeControllerProfile(fromCore, gameId);
+    } catch { /* fall back to local preset */ }
+  }
+  return buildLocalPresetProfile(gameId, presetId);
+}
+
+let globalDefaultControllerProfile = null;
+try {
+  const savedGlobal = localStorage.getItem("omniplay-default-controller-profile");
+  if (savedGlobal) {
+    const parsed = JSON.parse(savedGlobal);
+    if (parsed) globalDefaultControllerProfile = normalizeControllerProfile(parsed, "default");
+  }
+} catch { /* ignore */ }
+
+const globalCtrlState = {
+  profile: globalDefaultControllerProfile
+    ? normalizeControllerProfile(globalDefaultControllerProfile, "default")
+    : createDefaultControllerProfile("default"),
+};
+const perGameCtrlState = {
+  gameId: "",
+  profile: createDefaultControllerProfile(""),
+};
+
+function renderControllerEditor(container, stateObj, { onChange, gameId }) {
+  if (!container) return;
+  const profile = normalizeControllerProfile(stateObj.profile, gameId);
+  stateObj.profile = profile;
+
+  const presetOptions = controllerPresets
+    .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`)
+    .join("");
+
+  const rowsHtml = CONTROLLER_BUTTONS.map(([physId]) => {
+    const mapped = profile.remap[physId] || physId;
+    const isRemapped = mapped !== physId;
+    const isTurbo = profile.turbo.includes(physId);
+    const targetOptions = [
+      `<option value="${escapeHtml(physId)}"${!isRemapped ? " selected" : ""}>Default (${escapeHtml(controllerButtonLabel(physId))})</option>`,
+      ...CONTROLLER_BUTTONS.filter(([k]) => k !== physId).map(
+        ([k]) => `<option value="${escapeHtml(k)}"${mapped === k ? " selected" : ""}>→ ${escapeHtml(controllerButtonLabel(k))}</option>`
+      ),
+    ].join("");
+    return `
+      <div class="ctrl-row${isRemapped ? " remapped" : ""}" data-phys="${escapeHtml(physId)}">
+        <span class="ctrl-phys-label" title="${escapeHtml(controllerButtonLabel(physId))}">${escapeHtml(controllerButtonLabel(physId))}</span>
+        <select class="ctrl-map-select" data-phys="${escapeHtml(physId)}" aria-label="Remap ${escapeHtml(controllerButtonLabel(physId))}">
+          ${targetOptions}
+        </select>
+        <button type="button" class="ctrl-turbo-btn" data-phys="${escapeHtml(physId)}" aria-pressed="${isTurbo ? "true" : "false"}" title="Toggle Turbo auto-repeat">Turbo</button>
+      </div>`;
+  }).join("");
+
+  container.innerHTML = `
+    <div class="ctrl-toolbar">
+      <select class="ctrl-preset-select" aria-label="Controller preset">${presetOptions}</select>
+      <button type="button" class="btn-ghost ctrl-apply-preset">Apply preset</button>
+      <button type="button" class="btn-ghost ctrl-reset-btn">Reset</button>
+    </div>
+    <div class="ctrl-axes-row">
+      <div class="ctrl-dz-wrap">
+        <span class="setting-label">Stick deadzone (0.00 – 0.50)</span>
+        <div class="ctrl-dz-stepper">
+          <button type="button" class="btn-ghost ctrl-step-btn ctrl-dz-dec" aria-label="Decrease deadzone">−</button>
+          <input type="range" class="ctrl-dz-range" min="0" max="0.5" step="0.05" value="${profile.deadzone.toFixed(2)}" aria-label="Stick deadzone">
+          <button type="button" class="btn-ghost ctrl-step-btn ctrl-dz-inc" aria-label="Increase deadzone">+</button>
+          <span class="ctrl-dz-val">${profile.deadzone.toFixed(2)}</span>
+        </div>
+      </div>
+      <div class="ctrl-invert-wrap">
+        <label><input type="checkbox" class="ctrl-inv-ly"${profile.invert_left_y ? " checked" : ""}> Invert Left Stick Y</label>
+        <label><input type="checkbox" class="ctrl-inv-ry"${profile.invert_right_y ? " checked" : ""}> Invert Right Stick Y</label>
+      </div>
+    </div>
+    <div class="ctrl-button-grid">${rowsHtml}</div>`;
+
+  const presetSel = container.querySelector(".ctrl-preset-select");
+  const dzRange = container.querySelector(".ctrl-dz-range");
+  const dzVal = container.querySelector(".ctrl-dz-val");
+
+  const updateDeadzone = (nextVal) => {
+    const clamped = Math.max(0, Math.min(0.5, Math.round(nextVal * 20) / 20));
+    stateObj.profile.deadzone = clamped;
+    dzRange.value = clamped.toFixed(2);
+    dzVal.textContent = clamped.toFixed(2);
+    onChange();
+  };
+
+  container.querySelector(".ctrl-apply-preset").addEventListener("click", async () => {
+    const presetId = presetSel.value;
+    stateObj.profile = await resolvePresetProfile(gameId, presetId);
+    renderControllerEditor(container, stateObj, { onChange, gameId });
+    onChange();
+    toast(`Applied preset: ${stateObj.profile.name}`);
+  });
+
+  container.querySelector(".ctrl-reset-btn").addEventListener("click", () => {
+    stateObj.profile = createDefaultControllerProfile(gameId);
+    renderControllerEditor(container, stateObj, { onChange, gameId });
+    onChange();
+  });
+
+  container.querySelector(".ctrl-dz-dec").addEventListener("click", () => {
+    updateDeadzone((stateObj.profile.deadzone || 0) - 0.05);
+  });
+  container.querySelector(".ctrl-dz-inc").addEventListener("click", () => {
+    updateDeadzone((stateObj.profile.deadzone || 0) + 0.05);
+  });
+  dzRange.addEventListener("input", () => {
+    updateDeadzone(parseFloat(dzRange.value));
+  });
+
+  container.querySelector(".ctrl-inv-ly").addEventListener("change", (e) => {
+    stateObj.profile.invert_left_y = e.target.checked;
+    onChange();
+  });
+  container.querySelector(".ctrl-inv-ry").addEventListener("change", (e) => {
+    stateObj.profile.invert_right_y = e.target.checked;
+    onChange();
+  });
+
+  container.querySelectorAll(".ctrl-map-select").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      const phys = sel.dataset.phys;
+      const virt = sel.value;
+      if (virt === phys) {
+        delete stateObj.profile.remap[phys];
+      } else {
+        stateObj.profile.remap[phys] = virt;
+      }
+      stateObj.profile.name = isIdentityControllerProfile(stateObj.profile) ? "Default" : "Custom";
+      const row = sel.closest(".ctrl-row");
+      if (row) row.classList.toggle("remapped", virt !== phys);
+      onChange();
+    });
+  });
+
+  container.querySelectorAll(".ctrl-turbo-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const phys = btn.dataset.phys;
+      const idx = stateObj.profile.turbo.indexOf(phys);
+      if (idx >= 0) {
+        stateObj.profile.turbo.splice(idx, 1);
+        btn.setAttribute("aria-pressed", "false");
+      } else {
+        stateObj.profile.turbo.push(phys);
+        btn.setAttribute("aria-pressed", "true");
+      }
+      onChange();
+    });
+  });
+}
+
+function updateGlobalCtrlSummary() {
+  const badge = document.getElementById("global-ctrl-summary");
+  if (!badge) return;
+  const text = summarizeControllerProfile(globalCtrlState.profile);
+  badge.textContent = text;
+  badge.classList.toggle("active", text !== "Standard");
+}
+
+function updatePerGameCtrlSummary() {
+  const modeSel = document.getElementById("settings-ctrl-mode");
+  const badge = document.getElementById("settings-ctrl-summary");
+  const hint = document.getElementById("settings-ctrl-global-hint");
+  const editor = document.getElementById("settings-ctrl-editor");
+  if (!modeSel || !badge || !editor) return;
+  const globalText = summarizeControllerProfile(globalDefaultControllerProfile);
+  if (hint) hint.textContent = `Global default: ${globalText}`;
+  if (modeSel.value === "custom") {
+    editor.hidden = false;
+    const text = summarizeControllerProfile(perGameCtrlState.profile);
+    badge.textContent = `Custom: ${text}`;
+    badge.classList.add("active");
+  } else {
+    editor.hidden = true;
+    badge.textContent = `Inherits global (${globalText})`;
+    badge.classList.toggle("active", globalText !== "Standard");
+  }
+}
+
+function renderGlobalControllerEditor() {
+  const container = document.getElementById("global-ctrl-editor");
+  if (!container) return;
+  renderControllerEditor(container, globalCtrlState, {
+    onChange: updateGlobalCtrlSummary,
+    gameId: "default",
+  });
+  updateGlobalCtrlSummary();
+}
+
+function refreshControllerEditorLabels() {
+  if (document.getElementById("global-ctrl-editor")?.children.length) {
+    renderGlobalControllerEditor();
+  }
+  const gs = document.getElementById("game-settings");
+  const modeSel = document.getElementById("settings-ctrl-mode");
+  if (gs && !gs.hidden && modeSel && modeSel.value === "custom") {
+    renderControllerEditor(document.getElementById("settings-ctrl-editor"), perGameCtrlState, {
+      onChange: updatePerGameCtrlSummary,
+      gameId: perGameCtrlState.gameId,
+    });
+  }
+}
+
+document.getElementById("settings-ctrl-mode")?.addEventListener("change", () => {
+  const modeSel = document.getElementById("settings-ctrl-mode");
+  if (modeSel.value === "custom") {
+    renderControllerEditor(document.getElementById("settings-ctrl-editor"), perGameCtrlState, {
+      onChange: updatePerGameCtrlSummary,
+      gameId: perGameCtrlState.gameId,
+    });
+  }
+  updatePerGameCtrlSummary();
+});
+
+document.getElementById("global-ctrl-save")?.addEventListener("click", async () => {
+  const clean = normalizeControllerProfile(globalCtrlState.profile, "default");
+  const payload = isIdentityControllerProfile(clean) ? null : clean;
+  globalDefaultControllerProfile = payload;
+  if (payload) {
+    localStorage.setItem("omniplay-default-controller-profile", JSON.stringify(payload));
+  } else {
+    localStorage.removeItem("omniplay-default-controller-profile");
+  }
+  if (invoke) {
+    try {
+      const saved = await invoke("save_default_controller_profile", { profile: payload });
+      globalDefaultControllerProfile = saved ? normalizeControllerProfile(saved, "default") : null;
+      if (rustConfig) rustConfig.default_controller_profile = globalDefaultControllerProfile;
+      toast(
+        globalDefaultControllerProfile
+          ? `Global controller profile saved (${summarizeControllerProfile(globalDefaultControllerProfile)}).`
+          : "Global controller profile reset to Standard."
+      );
+    } catch (e) {
+      toast(`Could not save global controller profile: ${e}`);
+      return;
+    }
+  } else {
+    toast("Global controller profile saved.");
+  }
+  updateGlobalCtrlSummary();
+});
+
+document.getElementById("global-ctrl-reset")?.addEventListener("click", async () => {
+  globalCtrlState.profile = createDefaultControllerProfile("default");
+  globalDefaultControllerProfile = null;
+  localStorage.removeItem("omniplay-default-controller-profile");
+  if (invoke) {
+    try {
+      await invoke("save_default_controller_profile", { profile: null });
+      if (rustConfig) rustConfig.default_controller_profile = null;
+    } catch (e) {
+      toast(`Could not reset global controller profile: ${e}`);
+      return;
+    }
+  }
+  renderGlobalControllerEditor();
+  toast("Global controller profile reset to Standard.");
+});
+
 
 bindSetting("set-merge-dupes", "mergeDupes", undefined, () => render());
 bindSetting("set-glyphs", "glyphs", undefined, () => applyControllerGlyphs());
@@ -4283,18 +4753,34 @@ function pollGamepad() {
       if (edge(15)) { playUiSound("move"); inPanel ? movePanelFocus("ArrowRight") : move(1, 0); }
       if (edge(0)) {
         if (inPanel) {
-          if (activeBox.contains(document.activeElement)) {
-            document.activeElement.click();
-          } else {
-            const first = panelControls()[0];
-            if (first) { first.focus(); first.click(); }
+          const el = activeBox.contains(document.activeElement)
+            ? document.activeElement
+            : panelControls()[0];
+          if (el) {
+            if (document.activeElement !== el) el.focus();
+            if (el.tagName === "SELECT" && el.options.length > 0) {
+              el.selectedIndex = (el.selectedIndex + 1) % el.options.length;
+              el.dispatchEvent(new Event("change", { bubbles: true }));
+            } else {
+              el.click();
+            }
           }
         } else {
           runMappedAction(settings.mapping.a);
         }
       }
       if (edge(1)) runMappedAction(settings.mapping.b);
-      if (!inPanel && edge(2)) runMappedAction(settings.mapping.x);
+      if (edge(2)) {
+        if (inPanel) {
+          const el = document.activeElement;
+          if (el && activeBox.contains(el) && el.tagName === "SELECT" && el.options.length > 0) {
+            el.selectedIndex = (el.selectedIndex - 1 + el.options.length) % el.options.length;
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        } else {
+          runMappedAction(settings.mapping.x);
+        }
+      }
       if (!inPanel && edge(3)) runMappedAction(settings.mapping.y);
       const lb = edge(4);
       const rb = edge(5);

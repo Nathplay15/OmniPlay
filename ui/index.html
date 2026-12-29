@@ -305,6 +305,21 @@
           </div></div>
         <div class="setting-row"><button id="set-vibrate" type="button" class="btn-ghost">Test vibration</button>
           <span id="set-pad-status" class="setting-hint">No controller detected yet — press any pad button.</span></div>
+        <hr class="settings-divider">
+        <div id="global-ctrl-remapping" class="ctrl-remap-section">
+          <div class="ctrl-remap-head">
+            <div>
+              <h3>Default In-Game Controller Remapping</h3>
+              <p class="setting-hint">Applied via SDL mapping &amp; launch environment to every game that inherits the global profile.</p>
+            </div>
+            <span id="global-ctrl-summary" class="ctrl-badge">Standard</span>
+          </div>
+          <div id="global-ctrl-editor" class="ctrl-editor"></div>
+          <div class="setting-row inline-actions">
+            <button id="global-ctrl-save" type="button" class="btn-primary">Save global profile</button>
+            <button id="global-ctrl-reset" type="button" class="btn-ghost">Reset to Standard</button>
+          </div>
+        </div>
       </div>
       <div class="settings-page" data-page="steam" hidden>
         <div class="setting-row">
@@ -858,6 +873,23 @@
         <p id="settings-playtime" role="status"></p>
         <p id="settings-protondb" role="status"></p>
       </div>
+    </div>
+    <div class="gs-group gs-full" id="settings-ctrl-section">
+      <div class="ctrl-remap-head">
+        <div>
+          <h3>Controller Remapping</h3>
+          <p id="settings-ctrl-global-hint" class="setting-hint">Global default: Standard</p>
+        </div>
+        <span id="settings-ctrl-summary" class="ctrl-badge">Inherits global</span>
+      </div>
+      <div class="setting-row">
+        <label for="settings-ctrl-mode">Profile mode</label>
+        <select id="settings-ctrl-mode">
+          <option value="inherit">Inherit global default</option>
+          <option value="custom">Custom profile for this game</option>
+        </select>
+      </div>
+      <div id="settings-ctrl-editor" class="ctrl-editor" hidden></div>
     </div>
   </div>
   <div class="gs-footer">
