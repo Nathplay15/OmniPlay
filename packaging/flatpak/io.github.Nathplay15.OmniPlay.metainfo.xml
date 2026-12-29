@@ -12,4 +12,13 @@
   </description>
   <launchable type="desktop-id">io.github.Nathplay15.OmniPlay.desktop</launchable>
   <url type="homepage">https://github.com/Nathplay15/OmniPlay</url>
+  <releases>
+    <release version="0.10.0" date="2026-12-29">
+      <description>
+        <p>Adds Invisible Steam, controller remapping, per-game performance
+        profiles, and HowLongToBeat, achievements and screenshots in Game Detail.
+        Improves security and fixes misleading Epic Games launch errors.</p>
+      </description>
+    </release>
+  </releases>
 </component>

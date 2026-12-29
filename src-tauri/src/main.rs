@@ -7,6 +7,8 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod steam_session;
+
 use omniplay_core::achievements::{self, GameAchievementsSummary};
 use omniplay_core::artwork::{self, ArtworkCandidate, ArtworkStore, GameArtwork};
 use omniplay_core::backends::{self, BackendConnector, Compat, NileLogin};
@@ -90,6 +92,7 @@ fn record_running_game(
         started_at: now_unix(),
         session: session.to_string(),
     };
+    steam_session::clear_displayed();
     if let Ok(mut rg) = state.running_game.lock() {
         *rg = Some(info.clone());
     }
@@ -688,6 +691,21 @@ fn dispatch_steam_uri(
     action: steam_client::SteamUriAction,
     appid: &str,
 ) -> Result<(), String> {
+    let _op = steam_session::operations();
+    let result = dispatch_steam_uri_inner(app, state, cfg, action, appid);
+    if result.is_ok() {
+        steam_session::note_management(action);
+    }
+    result
+}
+
+fn dispatch_steam_uri_inner(
+    app: &tauri::AppHandle,
+    state: &AppState,
+    cfg: &AppConfig,
+    action: steam_client::SteamUriAction,
+    appid: &str,
+) -> Result<(), String> {
     let uri = steam_client::build_steam_uri(action, appid)
         .ok_or_else(|| format!("Invalid Steam AppID: {appid}"))?;
     let install = steam_client::detect_steam_client()
@@ -1099,6 +1117,7 @@ fn steam_status(state: State<'_, AppState>) -> steam_client::SteamStatus {
 async fn steam_start_hidden(app: tauri::AppHandle) -> Result<steam_client::SteamStatus, String> {
     let app_clone = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let _op = steam_session::operations();
         let st = app_clone.state::<AppState>();
         ensure_steam_running_silently(&app_clone, &st)?;
         Ok(emit_steam_status(&app_clone, &st))
@@ -1111,6 +1130,7 @@ async fn steam_start_hidden(app: tauri::AppHandle) -> Result<steam_client::Steam
 async fn steam_shutdown(app: tauri::AppHandle) -> Result<steam_client::SteamStatus, String> {
     let app_clone = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let _op = steam_session::operations();
         let st = app_clone.state::<AppState>();
         let install = steam_client::detect_steam_client()
             .ok_or_else(|| steam_client::not_installed_message().to_string())?;
@@ -1800,15 +1820,21 @@ async fn launch_game(
             .ok_or_else(|| format!("{} has no Steam AppID.", game.title))?;
         let app_clone = app.clone();
         let cfg_clone = cfg.clone();
+        let tracked_game = game.clone();
         tauri::async_runtime::spawn_blocking(move || {
             let st = app_clone.state::<AppState>();
-            dispatch_steam_uri(
+            let token = steam_session::begin(&app_clone, &tracked_game);
+            let result = dispatch_steam_uri(
                 &app_clone,
                 &st,
                 &cfg_clone,
                 steam_client::SteamUriAction::RunGame,
                 &store_id,
-            )
+            );
+            if result.is_err() {
+                steam_session::cancel(token);
+            }
+            result
         })
         .await
         .map_err(|e| e.to_string())??;
@@ -2271,6 +2297,15 @@ fn stop_running_game(state: State<'_, AppState>) -> Result<String, String> {
         .map_err(|e| e.to_string())?
         .clone()
         .ok_or_else(|| "No game is currently running.".to_string())?;
+    if let Some(result) = steam_session::stop(&running) {
+        return result;
+    }
+    if running.pid == 0 {
+        return Err(format!(
+            "Could not find the process for {}. Close the game directly.",
+            running.title
+        ));
+    }
     if let Ok(mut stop) = state.stop_requested.lock() {
         *stop = Some(running.id.clone());
     }
@@ -3047,7 +3082,7 @@ async fn fetch_free_games() -> Result<Vec<FreeGameOffer>, String> {
             .new_agent();
         let mut resp = agent
             .get(endpoint)
-            .header("User-Agent", "OmniPlay/0.9")
+            .header("User-Agent", "OmniPlay/0.10")
             .call()
             .map_err(|e| format!("Could not reach Epic Free Games API: {e}"))?;
         let text = resp

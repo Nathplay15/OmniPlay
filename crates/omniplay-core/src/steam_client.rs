@@ -20,6 +20,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+pub mod session;
+
 /// Persisted settings for Invisible Steam (background mode) and SteamCMD.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -32,6 +34,11 @@ pub struct SteamBackgroundConfig {
     /// Automatically shut down Steam after a Steam game session ends
     /// (only when OmniPlay itself started Steam).
     pub shutdown_after_session: bool,
+    /// Close Steam after a Steam game launched from OmniPlay ends (only when
+    /// OmniPlay itself started Steam).
+    pub close_after_game: bool,
+    /// Delay before closing Steam, allowing cloud saves to finish.
+    pub close_after_game_delay_secs: u64,
     /// Advanced: prefer an installed SteamCMD binary for Steam downloads.
     pub use_steamcmd: bool,
     /// Optional custom path to the `steamcmd` executable.
@@ -47,6 +54,8 @@ impl Default for SteamBackgroundConfig {
             enabled: true,
             start_on_launch: false,
             shutdown_after_session: false,
+            close_after_game: true,
+            close_after_game_delay_secs: session::DEFAULT_GRACE_SECS,
             use_steamcmd: false,
             steamcmd_path: None,
             steamcmd_username: None,
