@@ -45,6 +45,7 @@ pub mod recomp;
 pub mod savesync;
 pub mod screenshots;
 pub mod servers;
+pub mod sessions;
 pub mod shuffle;
 pub mod spectator;
 pub mod stats;
@@ -148,6 +149,10 @@ pub fn scan_all_with_refresh(refresh: bool) -> (Library, Vec<(Store, String)>) {
         library.merge(recomps.into_iter().map(|r| r.to_game()));
     }
 
+    // Store-reported lifetime playtime (Steam Web API, itch) becomes a
+    // baseline for the session statistics before local totals are merged.
+    let session_minutes = sessions::sync_library(&library.games);
+
     // Merge local playtime / last_played from PlaytimeStore and saved artwork overrides.
     let playtime_store = playtime::PlaytimeStore::load(config_dir().join("playtime.json"));
     let art_store = artwork::ArtworkStore::load();
@@ -158,6 +163,11 @@ pub fn scan_all_with_refresh(refresh: bool) -> (Library, Vec<(Store, String)>) {
             }
             if game.playtime_minutes.is_none() && rec.total_minutes > 0 {
                 game.playtime_minutes = Some(rec.total_minutes);
+            }
+        }
+        if let Some(minutes) = session_minutes.get(&game.id) {
+            if *minutes > game.playtime_minutes.unwrap_or(0) {
+                game.playtime_minutes = Some(*minutes);
             }
         }
         art_store.apply(game);
