@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Fixed Epic Games launch failures reported as "fsync: up and running"**:
+  - `watch_game_child` treated every non-zero exit as a failed launch and used `backends::last_error_line` on the game's stderr, so the informational Wine/Proton startup line `fsync: up and running.` (or unrelated noise such as ProtonFixes warnings and Xalia crash reports) was shown as the error, and games that simply quit with a non-zero code were reported as "Failed to launch".
+  - Added `launch_status`: informational Wine, Proton, umu, DXVK, gamescope and winetricks output is never used as an error message; the real cause (for example a missing DLL or a missing executable) is picked instead, falling back to the exit code.
+  - A non-zero exit is only reported as a failed launch when it happens within 20 seconds of starting; later non-zero exits, and exits after closing the game from the App Switcher, are treated as a normal close and playtime is still recorded.
+  - Every launch is stamped with an `OMNIPLAY_SESSION` token; the watcher keeps the game marked as running while any process of that session is alive, so forking launchers no longer end tracking early, and "Close Game" also terminates detached Wine/Proton processes.
+  - Applies to every watched launch path: Epic (Legendary direct launch), GOG, Amazon, itch.io and manual games.
+
 Security hardening, wired per-game performance & upscaling profiles, live running-game App Switcher, and universal controller navigation:
 
 - **Security & reliability hardening**:
@@ -29,7 +36,11 @@ Security hardening, wired per-game performance & upscaling profiles, live runnin
   - Added `omniplay_core::achievements` using the official Steam Web API (`GetPlayerAchievements`, `GetSchemaForGame`, `GetGlobalAchievementPercentagesForApp`) with 6-hour local caching, icons, unlock timestamps, global rarity percentages, and graceful degradation for non-Steam stores or unconfigured API keys.
   - Added `omniplay_core::screenshots` scanning Steam userdata screenshots, OmniPlay per-game captures, and game `screenshots/` directories with cross-platform safe `file://` URLs, native screenshot import, and a fullscreen controller-navigable lightbox (`#shot-lightbox`).
   - Added a 1-click **Prime Gaming ↗** button in the Weekly Free Games panel (live Amazon Prime Gaming drops were skipped because `gaming.amazon.com/graphql` returns HTTP 403 without session cookies and no public unauthenticated API exists).
-- **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0 and what remains for v1.0.0.
+- **Per-game & global controller remapping**:
+  - Extended `omniplay_core::controllers::ControllerProfile` with built-in presets (*Nintendo Swap*, *Bumper Jumper*, *Tactical*, *Handheld Back Paddles*, *Inverted Camera*), profile sanitization, and cross-platform `SDL_GAMECONTROLLERCONFIG` + `OMNIPLAY_CONTROLLER_*` launch environment generation.
+  - Persisted per-game `controller_profile` in `GameOptions` (`games.json`) and global `default_controller_profile` in `AppConfig` (`config.json`), with automatic per-game override vs. global default inheritance resolved at launch.
+  - Added a controller-navigable 18-button remapping, deadzone stepper, Y-axis inversion, and Turbo editor to both **Game Settings** and **Settings → Controller**, plus gamepad `A`/`X` cycling for focused dropdowns in panels.
+- **Docs**: updated `docs/roadmap.md` to match what shipped in v0.9.0, new Unreleased features, and what remains for v1.0.0.
 - **Playtime statistics**:
   - Recorded every play session (game id, store, title, start, end, duration) observed by the running-game watcher in `sessions.json`, with a versioned, migration-safe format. Other trackers can plug in through `omniplay_core::sessions::record_session(game_id, store, title, start, end)`.
   - Added a controller-navigable **Stats** page: total playtime, per-game totals, last 7/30 days bar chart per local day (pure SVG), most played game, current and longest daily streaks, and a monthly recap card (hours, top games, new games played).
