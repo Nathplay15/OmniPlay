@@ -1042,6 +1042,7 @@ const DEFAULT_LANG = I18N[_navLang] ? _navLang : "en";
 const SETTINGS_DEFAULTS = {
   language: DEFAULT_LANG,
   bigPicture: true,
+  fastColdStart: true,
   startFullscreen: true,
   confirmQuit: true,
   advancedDefault: false,
@@ -1190,6 +1191,94 @@ function applyI18n() {
   if (searchEl) searchEl.placeholder = t("search_ph");
 }
 
+// ---- Fast cold start cache & Sleep/Resume robustness ----------------
+
+const LIBRARY_CACHE_KEY = "omniplay-library-cache-v1";
+let resumeSuppressUntil = 0;
+let lastHeartbeatAt = Date.now();
+let detectedHandheldProfile = null;
+
+function dismissColdSplash() {
+  const el = document.getElementById("cold-splash");
+  if (!el || el.classList.contains("done")) return;
+  el.classList.add("done");
+  setTimeout(() => { el.hidden = true; }, 260);
+}
+
+function readCachedLibrary() {
+  if (!settings.fastColdStart) return null;
+  try {
+    const raw = localStorage.getItem(LIBRARY_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.games) && parsed.games.length > 0) return parsed;
+  } catch { /* ignore corrupt cache */ }
+  return null;
+}
+
+function writeCachedLibrary(list) {
+  if (!settings.fastColdStart || !Array.isArray(list) || !list.length) return;
+  try {
+    const compact = list.slice(0, 400).map((g) => ({
+      id: g.id,
+      title: g.title,
+      store: g.store,
+      installed: !!g.installed,
+      cover: g.cover || null,
+      hero: g.hero || null,
+      banner: g.banner || null,
+      developer: g.developer || null,
+      last_played: g.last_played || null,
+      playtime_minutes: g.playtime_minutes || 0,
+      install_size: g.install_size || null,
+      favorite: !!g.favorite,
+    }));
+    localStorage.setItem(LIBRARY_CACHE_KEY, JSON.stringify({ ts: Date.now(), games: compact }));
+  } catch { /* ignore quota errors */ }
+}
+
+function handleSystemResume(reason) {
+  // Suppress transient network/IPC errors for 4s right after Modern Standby wake
+  resumeSuppressUntil = Date.now() + 4000;
+  lastHeartbeatAt = Date.now();
+  // Clear stale gamepad edge state so no ghost button press fires on wake
+  if (typeof prevButtons !== "undefined" && prevButtons && typeof prevButtons.clear === "function") {
+    prevButtons.clear();
+  }
+  // Re-poll gamepads cleanly and silently refresh telemetry / running game state
+  try {
+    if (navigator.getGamepads) navigator.getGamepads();
+  } catch { /* ignore */ }
+  if (typeof refreshQuickTelemetry === "function") {
+    const qp = document.getElementById("quick-panel");
+    if (qp && !qp.hidden) refreshQuickTelemetry().catch(() => {});
+  }
+  if (invoke && typeof pollRunningGame === "function") {
+    pollRunningGame().catch(() => {});
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    handleSystemResume("visibility");
+  }
+});
+window.addEventListener("online", () => handleSystemResume("online"));
+window.addEventListener("focus", () => {
+  const now = Date.now();
+  if (now - lastHeartbeatAt > 15000) {
+    handleSystemResume("focus-gap");
+  }
+  lastHeartbeatAt = now;
+});
+setInterval(() => {
+  const now = Date.now();
+  if (now - lastHeartbeatAt > 15000) {
+    handleSystemResume("clock-jump");
+  }
+  lastHeartbeatAt = now;
+}, 5000);
+
 let hostOs = (() => {
   const nav = typeof navigator !== "undefined" ? navigator : {};
   const ua = String(nav.userAgentData?.platform || nav.platform || nav.userAgent || "");
@@ -1317,10 +1406,13 @@ async function loadLibrary(refresh = false) {
       games = report.games || [];
       storeStatuses = report.stores || [];
       scanErrors = report.errors || [];
+      writeCachedLibrary(games);
     } catch (e) {
-      games = DEMO_GAMES;
-      storeStatuses = DEMO_STORES;
-      toast(`Library scan failed: ${e}`);
+      if (!games.length) {
+        games = DEMO_GAMES;
+        storeStatuses = DEMO_STORES;
+      }
+      if (Date.now() > resumeSuppressUntil) toast(`Library scan failed: ${e}`);
     }
   } else {
     games = DEMO_GAMES;
@@ -1328,6 +1420,7 @@ async function loadLibrary(refresh = false) {
   }
   applyPlatformNotices();
   render();
+  dismissColdSplash();
   if (!document.getElementById("stores").hidden) renderStores();
   if (invoke && !autoArtTriggered && games.some((g) => !g.cover || !g.hero || !g.banner)) {
     autoArtTriggered = true;
@@ -5575,10 +5668,57 @@ if (!localStorage.getItem("omniplay-welcomed")) {
 renderScanFolders();
 tickClock();
 setInterval(tickClock, 15000);
+const fastColdEl = document.getElementById("set-fast-cold-start");
+if (fastColdEl) {
+  fastColdEl.checked = settings.fastColdStart !== false;
+  fastColdEl.addEventListener("change", (e) => {
+    settings.fastColdStart = e.target.checked;
+    saveSettings();
+    if (!settings.fastColdStart) {
+      try { localStorage.removeItem(LIBRARY_CACHE_KEY); } catch {}
+    }
+  });
+}
+
+// Fast cold start: render cached library immediately before scanning disk/stores
+const cachedSnap = readCachedLibrary();
+if (cachedSnap) {
+  games = cachedSnap.games;
+  render();
+  dismissColdSplash();
+}
+
+// Apply --big-picture boot CLI flag and detect handheld hardware
+if (invoke) {
+  invoke("get_boot_flags")
+    .then((flags) => {
+      if (flags?.big_picture && !flags?.windowed && !settings.bigPicture) {
+        toggleBigPicture(true);
+      }
+    })
+    .catch(() => {});
+  invoke("detect_handheld_device")
+    .then((profile) => {
+      detectedHandheldProfile = profile;
+      const hint = document.getElementById("set-handheld-detected");
+      if (hint && profile) {
+        const extra = profile.screen_hint ? ` (${profile.screen_hint})` : "";
+        hint.textContent = `Detected device: ${profile.display_name}${extra}`;
+      }
+    })
+    .catch(() => {});
+} else {
+  const hint = document.getElementById("set-handheld-detected");
+  if (hint) hint.textContent = "Detected device: Browser preview";
+}
+
 refreshSettingsDynamic();
 refreshAutostart();
 loadLibrary(false);
-if (updateAuto.checked) checkForUpdates(false);
+// Defer non-critical network calls so cold start hits interactive Big Picture first
+setTimeout(() => {
+  if (updateAuto.checked) checkForUpdates(false);
+}, 2200);
 requestAnimationFrame(pollGamepad);
 
 // ---- Compatibility tool manager (Linux) -----------------------------
@@ -5749,7 +5889,7 @@ if (listen) {
   });
 }
 
-refreshRunnerManager();
+setTimeout(() => { refreshRunnerManager(); }, 2500);
 
 // ---- Launch log viewer ----------------------------------------------
 
