@@ -31,6 +31,12 @@
   - Added parental controls for child profiles: allowed-games list or age-rating limit (admin-assigned ratings; unknown ratings fail closed), hidden games, daily play-time limit with a warning before the end, allowed play-hour windows, and blocks on store pages, purchase links and settings. Restrictions are enforced in the backend launch, install, store and settings commands.
   - Added an admin PIN required to leave a child profile or edit controls from it, stored as an Argon2id hash and verified in constant time, with a lockout after repeated failures.
   - Documented the feature in `docs/profiles.md`.
+- **Playtime statistics**:
+  - Recorded every play session (game id, store, title, start, end, duration) observed by the running-game watcher and the Steam session monitor in `sessions.json`, with a versioned, migration-safe format. Other trackers can plug in through `omniplay_core::sessions::record_session(game_id, store, title, start, end)`.
+  - Added a controller-navigable **Stats** page: total playtime, per-game totals, last 7/30 days bar chart per local day (pure SVG), most played game, current and longest daily streaks, and a monthly recap card (hours, top games, new games played).
+  - Imported Steam Web API lifetime playtime (and legacy `playtime.json` totals) as undated baselines so totals stay accurate without double counting sessions recorded by OmniPlay.
+  - Showed the combined playtime on library cards, the hero and Game Detail.
+  - The Stats page hides games that the active profile has hidden or that parental controls block.
 
 ## 0.10.0
 

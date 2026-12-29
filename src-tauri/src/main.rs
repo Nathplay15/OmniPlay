@@ -1948,6 +1948,15 @@ fn watch_game_child(
             pt.record_session(&game_id, minutes, now_unix());
             let _ = pt.save();
         }
+        // Session history for the Stats page (any exit after 30 seconds).
+        let ended = now_unix();
+        let _ = omniplay_core::sessions::record_session(
+            &game_id,
+            "",
+            &title,
+            ended.saturating_sub(elapsed_secs),
+            ended,
+        );
         if let Ok(mut rg) = st.running_game.lock() {
             if rg.as_ref().is_some_and(|g| g.id == game_id) {
                 *rg = None;
@@ -3591,6 +3600,23 @@ async fn launch_xbox_cloud(app: tauri::AppHandle, url: Option<String>) -> Result
 }
 
 #[tauri::command]
+async fn playtime_stats(
+    state: State<'_, AppState>,
+) -> Result<omniplay_core::sessions::PlaytimeStats, String> {
+    let games = state
+        .library
+        .lock()
+        .map_err(|_| "Library is busy".to_string())?
+        .games
+        .clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        omniplay_core::sessions::stats_snapshot_active_profile(&games)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn fetch_game_hltb(
     title: String,
     force_refresh: Option<bool>,
@@ -3970,6 +3996,7 @@ fn main() {
             import_os_shortcuts,
             detect_xbox_ecosystem,
             launch_xbox_cloud,
+            playtime_stats,
             fetch_game_hltb,
             fetch_game_achievements,
             list_game_screenshots,

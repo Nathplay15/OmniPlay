@@ -89,7 +89,7 @@ or platform wiring remains.
 - [x] **ROM Import & Emulation** (done, v0.11.0): ROM folders scanned into the unified library with system badges and filters, per-OS emulator and RetroArch core detection (Flatpak included), per-system defaults and per-game overrides, libretro-thumbnails box art with local cache, and missing BIOS reporting. No ROMs or BIOS files are bundled or downloaded.
 - [ ] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld.
 - [ ] **Handheld Extras**: gyroscope, back paddle mapping, and per-game TDP profiles on ROG Ally and Steam Deck.
-- [ ] **Playtime Statistics**: per-game and per-day playtime with a monthly recap.
+- [x] **Playtime Statistics**: per-game and per-day playtime with a monthly recap.
 - [x] **Multiple User Profiles & Parental Controls**: several user profiles on one machine, with parental controls (profile picker, per-profile favorites/recent/hidden games/UI preferences, child profiles with allowed games or age limits, daily play-time limits, play hours, store/settings blocks, Argon2id admin PIN). See `docs/profiles.md`.
 
 ## Non-goals
