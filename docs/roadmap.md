@@ -67,6 +67,8 @@ or platform wiring remains.
 - [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions (quick-link button added; Amazon's GraphQL endpoint currently returns HTTP 403 without session cookies, so live drops await an official public API).
 - [ ] **Real-hardware & live-account validation**: end-to-end testing on ROG Xbox Ally X, Apple Silicon macOS, Linux handhelds, and live Steam / Epic / GOG / Amazon / itch.io accounts.
 
+- [x] **ROM Import & Emulation** (in progress for v0.11.0): ROM folders scanned into the unified library with system badges and filters, per-OS emulator and RetroArch core detection (Flatpak included), per-system defaults and per-game overrides, libretro-thumbnails box art with local cache, and missing BIOS reporting. No ROMs or BIOS files are bundled or downloaded.
+
 ## Packaging & Distribution (Later)
 
 - [ ] Flathub submission (vendored deps, screenshots)

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **ROM library & emulation**:
+  - Added an `emulation` store backend (`omniplay-core::rom_library`): ROM folders added in Console Hub are scanned recursively by extension and folder name into NES, SNES, Nintendo 64, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Mega Drive / Genesis, PlayStation, PlayStation 2, PSP, GameCube, Wii, Switch and arcade. Cue sheets hide their `.bin` tracks, `.m3u` playlists group multi-disc sets, and BIOS folders are skipped.
+  - ROMs join the unified library with a system badge and a controller-focusable system filter.
+  - Detects installed emulators per OS (RetroArch and its cores, Dolphin, PCSX2, DuckStation, PPSSPP, melonDS, mGBA, Snes9x, Mesen, MAME, Switch emulators), including Flatpak apps on Linux, Program Files folders on Windows and `.app` bundles on macOS, and builds the right command line for each.
+  - Per-system default emulator/core and per-game overrides, stored in `emulation.json`.
+  - Box art from libretro-thumbnails by normalized name, cached locally with remembered misses and graceful fallback to local covers or the title card.
+  - ROM launches go through the normal launch path with session tracking and exit-error reporting; ROM paths coming from the UI must resolve inside a configured ROM folder.
+  - Reports missing PlayStation / PlayStation 2 BIOS files. OmniPlay never bundles or downloads ROMs or BIOS files.
+
 Security hardening, wired per-game performance & upscaling profiles, live running-game App Switcher, and universal controller navigation:
 
 - **Security & reliability hardening**:

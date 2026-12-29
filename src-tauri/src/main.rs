@@ -1661,6 +1661,23 @@ async fn launch_game(
 ) -> Result<String, String> {
     let mut game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
     let cfg = AppConfig::load();
+
+    // ROM library entries start their configured emulator directly, with
+    // the same session tracking and exit-error reporting as other games.
+    if game.store == Store::Emulation {
+        let (_, launch) = omniplay_core::rom_library::launch_for_game(&game.id)?;
+        let mut pt = PlaytimeStore::load(omniplay_core::config_dir().join("playtime.json"));
+        pt.record_launch(&game.id, now_unix());
+        let _ = pt.save();
+        let child = std::process::Command::new(&launch.program)
+            .args(&launch.args)
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("Could not start {} ({}): {e}", game.title, launch.program))?;
+        record_running_game(&app, &state, &game.id, &game.title, child.id());
+        watch_game_child(app, child, game.id.clone(), game.title.clone(), false);
+        return Ok(format!("Launching {} with {}", game.title, launch.emulator));
+    }
     let options = GameOptionsStore::load().get(&id);
     let roots = steam::SteamConnector::detect_roots();
     let builds = proton::detect_proton_builds(&roots);
@@ -2063,7 +2080,9 @@ async fn auto_fetch_artwork(
             .iter()
             .filter(|g| {
                 let missing_art = g.cover.is_none() || g.hero.is_none() || g.banner.is_none();
-                missing_art && !existing_store.entries.contains_key(&g.id)
+                missing_art
+                    && g.store != Store::Emulation
+                    && !existing_store.entries.contains_key(&g.id)
             })
             .take(limit)
             .map(|g| (g.id.clone(), g.title.clone()))
@@ -2258,27 +2277,141 @@ fn detect_emulators() -> Vec<EmulatorInfo> {
 }
 
 #[tauri::command]
-fn launch_rom(path: String, system: System) -> Result<String, String> {
-    let emus = emulators::detect_emulators();
-    let rom = RomEntry {
-        title: emulators::rom_title(Path::new(&path)),
-        system,
-        path,
-        cover: None,
-        save_states: 0,
-    };
-    let (program, args) = emulators::build_rom_launch_command(&rom, &emus).ok_or_else(|| {
-        format!(
-            "No installed emulator found for {} on PATH. Install an emulator (e.g. {}) first.",
-            system.label(),
-            system.suggested_core().unwrap_or("RetroArch")
-        )
-    })?;
-    std::process::Command::new(&program)
-        .args(&args)
+fn launch_rom(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+    system: System,
+) -> Result<String, String> {
+    use omniplay_core::rom_library as roms;
+    let folders = AppConfig::load().rom_folders;
+    if !roms::is_safe_rom_path(Path::new(&path), &folders) {
+        return Err("This ROM is not inside a configured ROM folder.".into());
+    }
+    let rom = roms::scan_folders(&folders)
+        .into_iter()
+        .find(|r| r.path == Path::new(&path))
+        .ok_or_else(|| format!("ROM not found: {path}"))?;
+    let _ = system;
+    let (_, launch) = roms::launch_for_game(&rom.id)?;
+    let child = std::process::Command::new(&launch.program)
+        .args(&launch.args)
+        .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Could not start {program}: {e}"))?;
-    Ok(format!("Launching {} ({})…", rom.title, system.label()))
+        .map_err(|e| format!("Could not start {}: {e}", launch.program))?;
+    record_running_game(&app, &state, &rom.id, &rom.title, child.id());
+    watch_game_child(app, child, rom.id.clone(), rom.title.clone(), false);
+    Ok(format!("Launching {} ({})…", rom.title, rom.system.label()))
+}
+
+#[tauri::command]
+fn emulation_overview() -> omniplay_core::rom_library::EmulationOverview {
+    omniplay_core::rom_library::overview()
+}
+
+#[tauri::command]
+fn emulation_game_options(
+    id: String,
+) -> Result<omniplay_core::rom_library::GameEmulatorOptions, String> {
+    omniplay_core::rom_library::game_options(&id)
+}
+
+/// Set the default emulator/core for a system. An empty `emulator`
+/// restores automatic selection.
+#[tauri::command]
+fn set_system_emulator(
+    system: String,
+    emulator: String,
+    core: Option<String>,
+) -> Result<String, String> {
+    use omniplay_core::rom_library as roms;
+    let system =
+        roms::system_from_id(&system).ok_or_else(|| format!("Unknown system: {system}"))?;
+    let mut settings = roms::EmulationSettings::load();
+    let key = roms::system_id(system).to_string();
+    if emulator.trim().is_empty() {
+        settings.system_defaults.remove(&key);
+    } else {
+        settings.system_defaults.insert(
+            key,
+            roms::EmulatorChoice {
+                emulator: emulator.trim().to_string(),
+                core: core.filter(|c| !c.trim().is_empty()),
+            },
+        );
+    }
+    settings.save().map_err(|e| e.to_string())?;
+    Ok("Emulator preference saved.".into())
+}
+
+/// Set a per-game emulator override. An empty `emulator` clears it.
+#[tauri::command]
+fn set_game_emulator(id: String, emulator: String, core: Option<String>) -> Result<String, String> {
+    use omniplay_core::rom_library as roms;
+    if roms::find_rom(&id).is_none() {
+        return Err("Unknown ROM.".into());
+    }
+    let mut settings = roms::EmulationSettings::load();
+    if emulator.trim().is_empty() {
+        settings.game_overrides.remove(&id);
+    } else {
+        settings.game_overrides.insert(
+            id,
+            roms::EmulatorChoice {
+                emulator: emulator.trim().to_string(),
+                core: core.filter(|c| !c.trim().is_empty()),
+            },
+        );
+    }
+    settings.save().map_err(|e| e.to_string())?;
+    Ok("Emulator override saved.".into())
+}
+
+#[derive(Clone, Serialize)]
+struct RomArtworkEvent {
+    id: String,
+    cover: String,
+}
+
+/// Download missing ROM box art from libretro-thumbnails into the
+/// local cache, streaming `artwork-updated` events to the UI.
+#[tauri::command]
+async fn fetch_rom_artwork(
+    app: tauri::AppHandle,
+    max_roms: Option<usize>,
+) -> Result<usize, String> {
+    use omniplay_core::rom_library as roms;
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = roms::EmulationSettings::load();
+        if settings.artwork_disabled {
+            return 0;
+        }
+        let folders = AppConfig::load().rom_folders;
+        let cache = roms::artwork_cache_dir();
+        let limit = max_roms.unwrap_or(60).clamp(1, 500);
+        let mut fetched = 0;
+        for rom in roms::scan_folders(&folders) {
+            if fetched >= limit {
+                break;
+            }
+            if rom.local_cover.is_some() || roms::cached_artwork(&cache, &rom).is_some() {
+                continue;
+            }
+            if let Some(path) = roms::fetch_artwork(&cache, &rom) {
+                fetched += 1;
+                let _ = app.emit(
+                    "artwork-updated",
+                    RomArtworkEvent {
+                        id: rom.id.clone(),
+                        cover: roms::file_url(&path),
+                    },
+                );
+            }
+        }
+        fetched
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -3159,6 +3292,11 @@ fn main() {
             scan_emulators,
             detect_emulators,
             launch_rom,
+            emulation_overview,
+            emulation_game_options,
+            set_system_emulator,
+            set_game_emulator,
+            fetch_rom_artwork,
             list_recomp,
             recomp_catalog,
             add_recomp,
