@@ -1314,19 +1314,23 @@ pub fn parse_legendary_launch_json(json_text: &str) -> Option<DirectLaunchPlan> 
     if game_dir.is_empty() || game_exe.is_empty() {
         return None;
     }
-    let dir_path = PathBuf::from(game_dir);
-    let exe_rel = PathBuf::from(game_exe);
-    let executable = if exe_rel.is_absolute() {
-        exe_rel
-    } else {
-        dir_path.join(exe_rel)
-    };
+    let windows_host = cfg!(target_os = "windows");
+    let dir_path = PathBuf::from(crate::epic_launch::normalize_separators(
+        game_dir,
+        windows_host,
+    ));
+    let executable = crate::epic_launch::resolve_executable(game_dir, game_exe, windows_host);
+    // Use the on-disk spelling when only the case differs: Linux and
+    // Wine are case-sensitive, Epic manifests are not always consistent.
+    let executable = crate::epic_launch::find_case_insensitive(&executable).unwrap_or(executable);
     let working_dir = v
         .get("working_directory")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
+        .map(|s| PathBuf::from(crate::epic_launch::normalize_separators(s, windows_host)))
         .unwrap_or_else(|| executable.parent().unwrap_or(&dir_path).to_path_buf());
+    let working_dir =
+        crate::epic_launch::find_case_insensitive(&working_dir).unwrap_or(working_dir);
 
     let mut args = Vec::new();
     for key in ["game_parameters", "user_parameters", "egl_parameters"] {

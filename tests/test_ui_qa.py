@@ -221,6 +221,16 @@ for command in ["controller_presets", "controller_preset_profile",
 check("renderControllerEditor" in js and "controller_profile" in js,
       "per-game controller remapping editor not wired")
 
+# System Wine failures offer a shortcut to Settings -> Proton.
+check("toast-open-proton" in js and "function openProtonSettings" in js,
+      "system Wine failure notification cannot open Settings -> Proton")
+check('id="set-install-ge"' in html, "GE-Proton install button missing")
+status_rs = (ROOT / "crates/omniplay-core/src/launch_status.rs").read_text(encoding="utf-8")
+for phrase in ["Install GE-Proton in Settings → Proton",
+               "Select an installed Proton build in Settings → Proton"]:
+    check(phrase in js and phrase in status_rs,
+          f"Proton settings shortcut does not match launcher message: {phrase}")
+
 if failures:
     print("UI QA failures:")
     for failure in failures:

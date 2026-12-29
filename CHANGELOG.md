@@ -7,6 +7,15 @@
 
 ## Unreleased
 
+- **Clearer help when a Windows game fails with system Wine on Linux**: The error notification explains that system Wine usually lacks DXVK and VKD3D-Proton and offers a button that opens Settings → Proton to install GE-Proton. Epic, GOG and Amazon games without a chosen runner automatically use an installed GE-Proton or Proton build (through umu-run when available), including GE-Proton installed while Steam was absent and GE-Proton from Heroic or Lutris.
+- **Fixed GE-Proton downloads for architecture-specific releases**: OmniPlay now downloads the GE-Proton archive and the matching checksum for the computer's CPU.
+
+- **Fixed Epic Games launches that exit right after starting (for example Hob, "exited with code 53")**:
+  - On Windows, when the Epic Games Launcher is installed, Epic games are now started through the `com.epicgames.launcher://apps/<AppName>?action=launch&silent=true` URI (opened with `explorer.exe`, so the query string never goes through `cmd.exe`). The launcher authenticates the game itself. Legendary's direct launch, which passes the Epic exchange-code arguments, remains the fallback and is still used on Linux and macOS.
+  - Legendary paths are normalized (Windows separators on Linux) and resolved case-insensitively, so a manifest whose casing differs from the extracted files no longer points Wine at a file it cannot open. Wine reports that failure as exit code 53 (`STATUS_DLL_NOT_FOUND`).
+  - The launch watcher now also reads stdout, follows the game process (by executable name or install directory) instead of a launcher or URI shim that exits right away, and does not report a failure when the shim exits after handing off to the game.
+  - Exit code 53 is explained in the error message, and each Epic launch writes diagnostics (launch method, command line with Epic credentials redacted, exit code and its meaning, output) to `logs/launch/<game>.log` in the OmniPlay config folder, and records the launch method, whether the game process was observed and the exit code meaning in the built-in launch log viewer.
+  - The "Arc Games" text under Hob is the developer/publisher from Epic's metadata, not a store: the Epic badge on the card is correct.
 - **Microsoft Store platform availability**: On Linux and macOS, Microsoft Store and PC Game Pass library scanning is skipped, and native installation and launching of these games are blocked in both the interface and the backend. Such games appear greyed out with a Windows-only badge, offer **Play in the cloud** when Xbox Cloud Gaming supports the title, and can be hidden with **Only playable**. Settings and Stores & accounts explain the limitation. Windows behaviour is unchanged. EA app, Ubisoft Connect, Battle.net and Rockstar Windows launchers now use Wine or Proton outside Windows and are never started directly there.
 
 - **ROM library & emulation**:

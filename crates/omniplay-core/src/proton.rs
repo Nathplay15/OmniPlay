@@ -91,6 +91,41 @@ pub fn detect_proton_builds(steam_roots: &[PathBuf]) -> Vec<ProtonBuild> {
     builds
 }
 
+/// Compare names, treating runs of digits as numbers (GE-Proton11 is
+/// newer than GE-Proton9).
+fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    fn chunks(s: &str) -> Vec<(Option<u64>, String)> {
+        let mut out = Vec::new();
+        let mut current = String::new();
+        let mut numeric = false;
+        for c in s.chars() {
+            let digit = c.is_ascii_digit();
+            if !current.is_empty() && digit != numeric {
+                let value = if numeric { current.parse().ok() } else { None };
+                out.push((value, std::mem::take(&mut current)));
+            }
+            numeric = digit;
+            current.push(c);
+        }
+        if !current.is_empty() {
+            let value = if numeric { current.parse().ok() } else { None };
+            out.push((value, current));
+        }
+        out
+    }
+    let (ca, cb) = (chunks(a), chunks(b));
+    for (x, y) in ca.iter().zip(cb.iter()) {
+        let order = match (x.0, y.0) {
+            (Some(n), Some(m)) => n.cmp(&m).then_with(|| x.1.cmp(&y.1)),
+            _ => x.1.cmp(&y.1),
+        };
+        if order != std::cmp::Ordering::Equal {
+            return order;
+        }
+    }
+    ca.len().cmp(&cb.len())
+}
+
 /// Pick a build by name, falling back to the newest-looking default:
 /// GE-Proton first (best game fixes), then Proton Experimental, then
 /// the highest versioned Proton.
@@ -100,10 +135,23 @@ pub fn pick_proton<'a>(builds: &'a [ProtonBuild], wanted: Option<&str>) -> Optio
             return Some(found);
         }
     }
+    // Heroic and Lutris builds carry a prefixed id; compare the real
+    // build names and compare version numbers numerically.
+    fn ge_name(b: &ProtonBuild) -> Option<&str> {
+        let name = b
+            .name
+            .strip_prefix("proton:heroic:")
+            .or_else(|| b.name.strip_prefix("proton:lutris:"))
+            .unwrap_or(&b.name);
+        name.starts_with("GE-Proton").then_some(name)
+    }
     builds
         .iter()
-        .filter(|b| b.name.starts_with("GE-Proton"))
-        .max_by(|a, b| a.name.cmp(&b.name))
+        .filter(|b| ge_name(b).is_some())
+        .max_by(|a, b| {
+            natural_cmp(ge_name(a).unwrap_or(""), ge_name(b).unwrap_or(""))
+                .then_with(|| b.name.cmp(&a.name))
+        })
         .or_else(|| builds.iter().find(|b| b.name.contains("Experimental")))
         .or_else(|| builds.iter().max_by(|a, b| a.name.cmp(&b.name)))
 }
@@ -159,6 +207,25 @@ mod tests {
         assert_eq!(
             pick_proton(&builds, Some("GE-Proton1-1")).unwrap().name,
             "GE-Proton9-20"
+        );
+    }
+
+    #[test]
+    fn automatic_pick_includes_heroic_ge_and_newest_version() {
+        let builds = vec![
+            build("Proton 9.0"),
+            build("GE-Proton9-27"),
+            build("proton:heroic:GE-Proton11-20"),
+            build("proton:lutris:GE-Proton10-1"),
+        ];
+        assert_eq!(
+            pick_proton(&builds, None).unwrap().name,
+            "proton:heroic:GE-Proton11-20"
+        );
+        // An explicit choice always wins.
+        assert_eq!(
+            pick_proton(&builds, Some("Proton 9.0")).unwrap().name,
+            "Proton 9.0"
         );
     }
 

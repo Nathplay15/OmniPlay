@@ -984,6 +984,7 @@ const ADVANCED_FEATURES = [
     ["Gaming Mode & Quick Console", "gaming_mode", "working", "Reversible High Performance power plan, sleep inhibitor, opt-in background app pausing, and live telemetry.", "quick"],
     ["Play / launch profiles", "launch", "working", "Native, store URI hand-off, Proton/umu, Wine and macOS wrapper profiles."],
     ["Launch diagnostics", "launch_status", "working", "Tells real launch failures apart from normal Wine/Proton startup output and keeps tracking games started by forking launchers."],
+    ["Epic launch routing", "epic_launch", "working", "Starts Epic games through the Epic Games Launcher on Windows when it is installed, resolves Legendary paths case-insensitively, follows the game process after a launcher hands off, and records redacted launch diagnostics."],
     ["Launch log viewer", "launch_log", "working", "Captures stdout/stderr of each launch into per-game logs, viewable from Game Detail or the View log action on launch failures."],
     ["Per-game settings & upscaling", "upscale", "working", "GameMode, MangoHud, gamescope FSR, OptiScaler with anti-cheat warning.", "game-settings"],
     ["Proton builds", "proton", "working", "Steam and custom builds detected, GE-Proton preferred, umu-launcher when present.", "settings"],
@@ -1134,8 +1135,32 @@ function toastLaunchFailure(message, gameId) {
     openLaunchLog(gameId);
   });
   box.appendChild(btn);
+  const text = String(message ?? "");
+  if (
+    text.includes("Install GE-Proton in Settings → Proton") ||
+    text.includes("Select an installed Proton build in Settings → Proton")
+  ) {
+    const protonBtn = document.createElement("button");
+    protonBtn.type = "button";
+    protonBtn.className = "toast-action";
+    protonBtn.id = "toast-open-proton";
+    protonBtn.textContent = settings.language === "fr" ? "Ouvrir Paramètres → Proton" : "Open Settings → Proton";
+    protonBtn.addEventListener("click", openProtonSettings);
+    box.appendChild(protonBtn);
+  }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { box.hidden = true; }, 20000);
+}
+
+function openProtonSettings() {
+  // Go through the normal Settings button so parental controls apply.
+  document.getElementById("guide-settings").click();
+  if (document.getElementById("settings").hidden) return;
+  document.getElementById("toast").hidden = true;
+  clearTimeout(toastTimer);
+  document.querySelector('#settings-nav button[data-cat="proton"]')?.click();
+  refreshRunnerManager();
+  document.getElementById("set-install-ge")?.focus();
 }
 
 function escapeHtml(text) {
