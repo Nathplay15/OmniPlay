@@ -44,6 +44,7 @@ pub mod proton;
 pub mod proton_health;
 pub mod recomp;
 pub mod rom_library;
+pub mod runners;
 pub mod savesync;
 pub mod screenshots;
 pub mod servers;
