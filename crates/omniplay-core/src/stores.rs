@@ -192,6 +192,14 @@ fn status_for(
                         .to_string();
             }
         }
+        Store::Xbox if !crate::platform::store_supported(store, std::env::consts::OS) => {
+            status.label = "Microsoft Store / Xbox".to_string();
+            status.state = "unsupported".to_string();
+            status.action = "none".to_string();
+            status.engine_installed = false;
+            status.error = None;
+            status.detail = crate::platform::MICROSOFT_STORE_WINDOWS_ONLY.to_string();
+        }
         Store::Ea | Store::Ubisoft | Store::Xbox | Store::BattleNet => {
             let detect = DetectConnector::defaults(store);
             let client_found = detect.client.as_ref().is_some_and(|c| c.exists());
