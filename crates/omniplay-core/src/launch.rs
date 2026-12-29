@@ -49,7 +49,7 @@ pub fn build_command(
                 env: vec![],
             })
         }
-        LaunchKind::StoreUri { uri } => Some(uri_command(uri)),
+        LaunchKind::StoreUri { uri } => is_safe_uri(uri).then(|| uri_command(uri)),
         LaunchKind::Command { program, args } => Some(LaunchCommand {
             program: program.clone(),
             args: args.clone(),
@@ -141,14 +141,21 @@ pub fn is_safe_uri(uri: &str) -> bool {
         "https://",
         "http://",
     ];
-    if !allowed.iter().any(|p| uri.starts_with(p)) {
+    let lower = uri.to_ascii_lowercase();
+    let matched = match allowed.iter().find(|p| lower.starts_with(**p)) {
+        Some(p) => *p,
+        None => return false,
+    };
+    if uri.len() <= matched.len() {
         return false;
     }
     !uri.chars().any(|c| {
-        matches!(
-            c,
-            '&' | '|' | ';' | '<' | '>' | '^' | '%' | '"' | '\'' | '`' | '\r' | '\n' | '\0'
-        )
+        c.is_control()
+            || c.is_whitespace()
+            || matches!(
+                c,
+                '&' | '|' | ';' | '<' | '>' | '^' | '%' | '"' | '\'' | '`' | '(' | ')' | '!'
+            )
     })
 }
 
@@ -254,5 +261,28 @@ mod tests {
     #[test]
     fn no_proton_no_command() {
         assert!(build_command(&proton_game(), &[], true, None).is_none());
+    }
+
+    #[test]
+    fn unsafe_uris_are_rejected() {
+        assert!(is_safe_uri("steam://rungameid/570"));
+        assert!(is_safe_uri("https://store.epicgames.com/en-US/p/hades"));
+        assert!(!is_safe_uri("javascript:alert(1)"));
+        assert!(!is_safe_uri("file:///etc/passwd"));
+        assert!(!is_safe_uri("https://"));
+        assert!(!is_safe_uri("https://example.com/?a=1&b=2"));
+        assert!(!is_safe_uri("steam://rungameid/570 | calc"));
+        assert!(!is_safe_uri("https://example.com/a(b)"));
+        assert!(!is_safe_uri("https://example.com/a!b"));
+        assert!(!is_safe_uri("https://example.com/with space"));
+    }
+
+    #[test]
+    fn build_command_rejects_unsafe_store_uri() {
+        let mut game = Game::new(Store::Steam, "bad", "Bad URI");
+        game.launch = LaunchKind::StoreUri {
+            uri: "javascript:alert(1)".to_string(),
+        };
+        assert!(build_command(&game, &[], false, None).is_none());
     }
 }

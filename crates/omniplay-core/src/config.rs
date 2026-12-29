@@ -63,11 +63,23 @@ impl AppConfig {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(path, serde_json::to_string_pretty(self).unwrap())?;
+        let payload = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
         #[cfg(unix)]
         {
-            use std::os::unix::fs::PermissionsExt;
+            use std::io::Write;
+            use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+            let mut file = std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(path)?;
+            file.write_all(payload.as_bytes())?;
             let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+        }
+        #[cfg(not(unix))]
+        {
+            std::fs::write(path, payload)?;
         }
         Ok(())
     }
@@ -135,11 +147,34 @@ pub struct GameOptions {
     pub gamescope_resolution: String,
     /// Run the game offline when the engine supports it (Epic).
     pub offline: bool,
+    /// Per-game performance profile ("eco", "balanced", "turbo").
+    pub perf_profile: Option<String>,
+    /// Optional FPS cap (applied via gamescope -r or MangoHud fps_limit on Linux).
+    pub fps_cap: Option<u32>,
+    /// Per-game upscaler ("none", "gamescope-fsr", "vkbasalt", "optiscaler", "lossless-scaling").
+    pub upscaler: Option<String>,
+    /// Internal render resolution for gamescope upscaling, e.g. "1280x720".
+    pub render_resolution: String,
+    /// Upscaler quality / sharpness step (0..=4).
+    pub upscale_quality: Option<u8>,
+    /// Optional custom Wine/Proton prefix directory path.
+    pub custom_prefix: String,
+}
+
+fn parse_resolution(raw: &str) -> Option<(String, String)> {
+    let trimmed = raw.trim();
+    let (w, h) = trimmed
+        .split_once('x')
+        .or_else(|| trimmed.split_once('X'))?;
+    let w = w.trim().parse::<u32>().ok()?;
+    let h = h.trim().parse::<u32>().ok()?;
+    (w > 0 && h > 0).then(|| (w.to_string(), h.to_string()))
 }
 
 impl GameOptions {
     pub fn env_pairs(&self) -> Vec<(String, String)> {
-        self.env
+        let mut pairs: Vec<(String, String)> = self
+            .env
             .lines()
             .filter_map(|line| {
                 let line = line.trim();
@@ -150,7 +185,25 @@ impl GameOptions {
                 let k = k.trim();
                 (!k.is_empty()).then(|| (k.to_string(), v.trim().to_string()))
             })
-            .collect()
+            .collect();
+
+        if cfg!(target_os = "linux") {
+            if self.upscaler.as_deref() == Some("vkbasalt")
+                && !pairs.iter().any(|(k, _)| k == "ENABLE_VKBASALT")
+            {
+                pairs.push(("ENABLE_VKBASALT".to_string(), "1".to_string()));
+            }
+            let use_gamescope = self.gamescope || self.upscaler.as_deref() == Some("gamescope-fsr");
+            if let Some(fps) = self.fps_cap.filter(|&f| f > 0) {
+                if self.mangohud
+                    && !use_gamescope
+                    && !pairs.iter().any(|(k, _)| k == "MANGOHUD_CONFIG")
+                {
+                    pairs.push(("MANGOHUD_CONFIG".to_string(), format!("fps_limit={fps}")));
+                }
+            }
+        }
+        pairs
     }
 
     pub fn arg_list(&self) -> Vec<String> {
@@ -170,14 +223,24 @@ impl GameOptions {
         if self.mangohud {
             out.push("mangohud".to_string());
         }
-        if self.gamescope {
+        let use_gamescope = self.gamescope || self.upscaler.as_deref() == Some("gamescope-fsr");
+        if use_gamescope {
             out.push("gamescope".to_string());
-            if let Some((w, h)) = self.gamescope_resolution.trim().split_once('x') {
-                if w.parse::<u32>().is_ok() && h.parse::<u32>().is_ok() {
-                    out.extend(["-W".into(), w.into(), "-H".into(), h.into()]);
-                }
+            if let Some((w, h)) = parse_resolution(&self.render_resolution) {
+                out.extend(["-w".into(), w, "-h".into(), h]);
             }
-            out.extend(["-F".into(), "fsr".into(), "-f".into(), "--".into()]);
+            if let Some((w, h)) = parse_resolution(&self.gamescope_resolution) {
+                out.extend(["-W".into(), w, "-H".into(), h]);
+            }
+            if let Some(fps) = self.fps_cap.filter(|&f| f > 0) {
+                out.extend(["-r".into(), fps.to_string()]);
+            }
+            out.extend(["-F".into(), "fsr".into()]);
+            if let Some(q) = self.upscale_quality {
+                let sharpness = (4u8.saturating_sub(q.min(4))) * 5;
+                out.extend(["--fsr-sharpness".into(), sharpness.to_string()]);
+            }
+            out.extend(["-f".into(), "--".into()]);
         }
         out
     }
@@ -316,5 +379,41 @@ mod tests {
         assert_eq!(w[2], "gamescope");
         assert!(w.contains(&"2560".to_string()));
         assert_eq!(w.last().unwrap(), "--");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn config_saved_with_owner_only_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("omniplay-perm-{}", std::process::id()));
+        let path = dir.join("config.json");
+        AppConfig::default().save_to(&path).unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn wrappers_and_env_apply_render_res_fps_and_vkbasalt() {
+        let opts = GameOptions {
+            gamescope: true,
+            render_resolution: "1280x720".into(),
+            gamescope_resolution: "2560x1440".into(),
+            fps_cap: Some(60),
+            upscale_quality: Some(3),
+            upscaler: Some("vkbasalt".into()),
+            ..Default::default()
+        };
+        let w = opts.wrappers();
+        assert!(w.windows(2).any(|p| p == ["-w", "1280"]));
+        assert!(w.windows(2).any(|p| p == ["-h", "720"]));
+        assert!(w.windows(2).any(|p| p == ["-W", "2560"]));
+        assert!(w.windows(2).any(|p| p == ["-r", "60"]));
+        assert!(w.windows(2).any(|p| p == ["--fsr-sharpness", "5"]));
+        assert!(opts
+            .env_pairs()
+            .iter()
+            .any(|(k, v)| k == "ENABLE_VKBASALT" && v == "1"));
     }
 }

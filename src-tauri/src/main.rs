@@ -12,11 +12,13 @@ use omniplay_core::backends::{self, BackendConnector, Compat, NileLogin};
 use omniplay_core::config::{AppConfig, GameOptions, GameOptionsStore};
 use omniplay_core::emulators::{self, EmulatorInfo, RomEntry, System};
 use omniplay_core::gaming_mode::{self, GamingModeHandle, SystemStatus};
+use omniplay_core::handheld::{self, HandheldReadings, PerfSettings};
 use omniplay_core::manual::{ManualEntry, ManualStore};
 use omniplay_core::metadata::ProtonDbRating;
 use omniplay_core::model::{Game, LaunchKind, Library, Store};
 use omniplay_core::playtime::PlaytimeStore;
 use omniplay_core::recomp::{self, RecompEntry, RecompProject, RecompStore};
+use omniplay_core::shuffle;
 use omniplay_core::stores::StoreStatus;
 use omniplay_core::streaming;
 use omniplay_core::updates::{Channel, Decision};
@@ -38,6 +40,14 @@ use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_updater::UpdaterExt;
 
+#[derive(Clone, Serialize)]
+struct RunningGame {
+    id: String,
+    title: String,
+    pid: u32,
+    started_at: u64,
+}
+
 struct AppState {
     library: Mutex<Library>,
     pending_nile: Mutex<Option<NileLogin>>,
@@ -45,7 +55,26 @@ struct AppState {
     downloads: Mutex<HashMap<String, u32>>,
     cancelled: Mutex<HashMap<String, bool>>,
     gaming_mode: Mutex<GamingModeHandle>,
-    running_game: Mutex<Option<String>>,
+    running_game: Mutex<Option<RunningGame>>,
+}
+
+fn record_running_game(
+    app: &tauri::AppHandle,
+    state: &State<'_, AppState>,
+    id: &str,
+    title: &str,
+    pid: u32,
+) {
+    let info = RunningGame {
+        id: id.to_string(),
+        title: title.to_string(),
+        pid,
+        started_at: now_unix(),
+    };
+    if let Ok(mut rg) = state.running_game.lock() {
+        *rg = Some(info.clone());
+    }
+    let _ = app.emit("game-started", info);
 }
 
 impl Default for AppState {
@@ -1038,9 +1067,13 @@ fn launch_game(
         .as_deref()
         .filter(|s| !s.is_empty())
         .or(cfg.default_proton.as_deref());
-    let compat_dir = omniplay_core::config_dir()
-        .join("prefixes")
-        .join(game.id.replace(':', "-"));
+    let compat_dir = if !options.custom_prefix.trim().is_empty() {
+        PathBuf::from(options.custom_prefix.trim())
+    } else {
+        omniplay_core::config_dir()
+            .join("prefixes")
+            .join(game.id.replace(':', "-"))
+    };
 
     // Always ensure the Proton/Wine prefix directory exists on Linux
     // before spawning, otherwise Proton crashes immediately.
@@ -1134,9 +1167,7 @@ fn launch_game(
                     let child = proc
                         .spawn()
                         .map_err(|e| format!("Could not start {} ({program}): {e}", game.title))?;
-                    if let Ok(mut rg) = state.running_game.lock() {
-                        *rg = Some(game.title.clone());
-                    }
+                    record_running_game(&app, &state, &game.id, &game.title, child.id());
                     watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
                     return Ok(format!("Launching {}…", game.title));
                 }
@@ -1158,9 +1189,7 @@ fn launch_game(
                 let child = proc.spawn().map_err(|e| {
                     format!("Could not start {} ({}): {e}", game.title, bcmd.display())
                 })?;
-                if let Ok(mut rg) = state.running_game.lock() {
-                    *rg = Some(game.title.clone());
-                }
+                record_running_game(&app, &state, &game.id, &game.title, child.id());
                 watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
                 return Ok(format!("Launching {}…", game.title));
             }
@@ -1221,9 +1250,7 @@ fn launch_game(
                 }
             }
         }
-        if let Ok(mut rg) = state.running_game.lock() {
-            *rg = Some(game.title.clone());
-        }
+        record_running_game(&app, &state, &game.id, &game.title, child.id());
         watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
     }
     Ok(format!("Launching {}…", game.title))
@@ -1462,9 +1489,85 @@ async fn auto_fetch_artwork(
 #[tauri::command]
 fn gaming_mode_status(state: State<'_, AppState>) -> SystemStatus {
     let active = state.gaming_mode.lock().map(|g| g.active).unwrap_or(false);
-    let running = state.running_game.lock().ok().and_then(|g| g.clone());
+    let running = state
+        .running_game
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(|r| r.title.clone()));
     let install_root = AppConfig::load().install_root();
     gaming_mode::collect_system_status(active, running, &install_root)
+}
+
+#[tauri::command]
+fn get_running_game(state: State<'_, AppState>) -> Option<RunningGame> {
+    state.running_game.lock().ok().and_then(|g| g.clone())
+}
+
+#[tauri::command]
+fn stop_running_game(state: State<'_, AppState>) -> Result<String, String> {
+    let running = state
+        .running_game
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone()
+        .ok_or_else(|| "No game is currently running.".to_string())?;
+    #[cfg(unix)]
+    {
+        let status = std::process::Command::new("kill")
+            .args(["-TERM", &running.pid.to_string()])
+            .status()
+            .map_err(|e| format!("Could not close {}: {e}", running.title))?;
+        if !status.success() {
+            return Err(format!(
+                "Could not close {} (process may have already exited).",
+                running.title
+            ));
+        }
+    }
+    #[cfg(windows)]
+    {
+        let mut cmd = std::process::Command::new("taskkill");
+        cmd.args(["/PID", &running.pid.to_string(), "/T", "/F"]);
+        backends::hide_console(&mut cmd);
+        let status = cmd
+            .status()
+            .map_err(|e| format!("Could not close {}: {e}", running.title))?;
+        if !status.success() {
+            return Err(format!(
+                "Could not close {} (process may have already exited).",
+                running.title
+            ));
+        }
+    }
+    Ok(format!("Closing {}…", running.title))
+}
+
+#[tauri::command]
+fn handheld_recommendation(
+    state: State<'_, AppState>,
+    travel_mode: bool,
+    heavy_game: bool,
+) -> PerfSettings {
+    let status = gaming_mode_status(state);
+    let readings = HandheldReadings {
+        battery_percent: status.battery_percent.unwrap_or(100),
+        charging: status.battery_charging.unwrap_or(true),
+        cpu_temp_c: 65.0,
+        gpu_temp_c: 65.0,
+        minutes_left: None,
+    };
+    handheld::recommend_perf(&readings, travel_mode, heavy_game)
+}
+
+#[tauri::command]
+fn pick_random_game(
+    state: State<'_, AppState>,
+    minutes_available: u32,
+) -> Result<Option<Game>, String> {
+    let guard = state.library.lock().map_err(|e| e.to_string())?;
+    let seed = now_unix() ^ (guard.games.len() as u64).wrapping_mul(0x9E37_79B9);
+    let picked = shuffle::pick_for_time(&guard.games, minutes_available, |_| None, seed).cloned();
+    Ok(picked)
 }
 
 #[tauri::command]
@@ -2044,9 +2147,14 @@ async fn launch_xbox_cloud(app: tauri::AppHandle, url: Option<String>) -> Result
     let target = url
         .as_deref()
         .map(str::trim)
-        .filter(|u| u.starts_with("https://www.xbox.com/play"))
+        .filter(|u| !u.is_empty())
         .unwrap_or("https://www.xbox.com/play");
     let parsed = tauri::Url::parse(target).map_err(|e| e.to_string())?;
+    let valid_host = parsed.scheme() == "https" && parsed.host_str() == Some("www.xbox.com");
+    let valid_path = parsed.path() == "/play" || parsed.path().starts_with("/play/");
+    if !valid_host || !valid_path {
+        return Err("Refusing to open non-Xbox Cloud Gaming URL.".into());
+    }
     if let Some(existing) = app.get_webview_window("xbox-cloud") {
         let _ = existing.close();
     }
@@ -2074,8 +2182,14 @@ struct FreeGameOffer {
 #[tauri::command]
 async fn fetch_free_games() -> Result<Vec<FreeGameOffer>, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        let endpoint = "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US&country=FR&allowCountries=FR";
-        let mut resp = ureq::get(endpoint)
+        let endpoint =
+            "https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=en-US";
+        let agent = ureq::Agent::config_builder()
+            .timeout_global(Some(std::time::Duration::from_secs(12)))
+            .build()
+            .new_agent();
+        let mut resp = agent
+            .get(endpoint)
             .header("User-Agent", "OmniPlay/0.9")
             .call()
             .map_err(|e| format!("Could not reach Epic Free Games API: {e}"))?;
@@ -2305,6 +2419,10 @@ fn main() {
             auto_fetch_artwork,
             gaming_mode_status,
             gaming_mode_toggle,
+            get_running_game,
+            stop_running_game,
+            handheld_recommendation,
+            pick_random_game,
             scan_emulators,
             detect_emulators,
             launch_rom,
