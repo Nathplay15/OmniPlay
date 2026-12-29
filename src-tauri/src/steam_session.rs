@@ -74,15 +74,6 @@ pub(super) fn clear_displayed() {
     monitor().displayed = None;
 }
 
-pub(super) fn another_steam_game_displayed(game_id: &str) -> bool {
-    let m = monitor();
-    m.displayed.is_some_and(|token| {
-        m.sessions
-            .iter()
-            .any(|s| s.token == token && s.game_id != game_id)
-    })
-}
-
 pub(super) fn begin(app: &tauri::AppHandle, game: &Game) -> u64 {
     let _op = operations();
     let mut m = monitor();
@@ -144,6 +135,7 @@ fn set_displayed(app: &tauri::AppHandle, m: &mut Monitor, index: usize) {
         title: s.title.clone(),
         pid: s.tracker.pids.first().copied().unwrap_or(0),
         started_at: now_unix(),
+        session: format!("omniplay-steam-{}-{}", std::process::id(), s.token),
     };
     if let Ok(mut rg) = st.running_game.lock() {
         *rg = Some(info.clone());
