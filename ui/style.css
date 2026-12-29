@@ -2481,6 +2481,71 @@ html[dir="rtl"] .drawer { right: auto; left: 0; border-left: 0; border-right: 1p
 .runner-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
 .runner-list .runner-meta { opacity: 0.75; font-size: 0.85em; }
 #runner-progress { width: 100%; margin-top: 8px; }
+
+/* Launch log viewer */
+.launch-log-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 96;
+  background: rgba(8, 10, 14, 0.88);
+  backdrop-filter: blur(18px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.launch-log-modal[hidden] { display: none; }
+.launch-log-box {
+  width: min(1100px, 94vw);
+  height: min(760px, 90vh);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: var(--radius-sm);
+  background: rgba(18, 23, 36, 0.98);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+}
+.launch-log-head, .launch-log-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.launch-log-head { justify-content: space-between; }
+.launch-log-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.launch-log-spacer { flex: 1; }
+.launch-log-body {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.85em;
+  line-height: 1.45;
+  color: #d6dbe5;
+  background: rgba(6, 8, 12, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.launch-log-body:focus { outline: 2px solid var(--accent, #4f8cff); outline-offset: 1px; }
+.launch-log-line.error { color: #fca5a5; background: rgba(127, 29, 29, 0.35); }
+.launch-log-empty { color: var(--muted); }
+.launch-log-hints { margin: 0; }
+#toast .toast-action {
+  margin-left: 12px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+#toast .toast-action:focus { outline: 2px solid #fff; outline-offset: 2px; }
 /* Per-game & global controller remapping UI */
 .gs-full {
   grid-column: 1 / -1;

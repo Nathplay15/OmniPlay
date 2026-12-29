@@ -879,6 +879,7 @@ const ADVANCED_FEATURES = [
     ["Gaming Mode & Quick Console", "gaming_mode", "working", "Reversible High Performance power plan, sleep inhibitor, opt-in background app pausing, and live telemetry.", "quick"],
     ["Play / launch profiles", "launch", "working", "Native, store URI hand-off, Proton/umu, Wine and macOS wrapper profiles."],
     ["Launch diagnostics", "launch_status", "working", "Tells real launch failures apart from normal Wine/Proton startup output and keeps tracking games started by forking launchers."],
+    ["Launch log viewer", "launch_log", "working", "Captures stdout/stderr of each launch into per-game logs, viewable from Game Detail or the View log action on launch failures."],
     ["Per-game settings & upscaling", "upscale", "working", "GameMode, MangoHud, gamescope FSR, OptiScaler with anti-cheat warning.", "game-settings"],
     ["Proton builds", "proton", "working", "Steam and custom builds detected, GE-Proton preferred, umu-launcher when present.", "settings"],
     ["GE-Proton download", "geproton", "working", "One-click download & install of latest GE-Proton in Settings → Proton.", "settings"],
@@ -1003,6 +1004,25 @@ function toast(message, isError = false) {
   box.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { box.hidden = true; }, isError ? 13000 : 7000);
+}
+
+// Error toast with a "View log" action that opens the launch log viewer.
+function toastLaunchFailure(message, gameId) {
+  toast(message, true);
+  if (!gameId) return;
+  const box = document.getElementById("toast");
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "toast-action";
+  btn.id = "toast-view-log";
+  btn.textContent = "View log";
+  btn.addEventListener("click", () => {
+    box.hidden = true;
+    openLaunchLog(gameId);
+  });
+  box.appendChild(btn);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.hidden = true; }, 20000);
 }
 
 function escapeHtml(text) {
@@ -1552,7 +1572,8 @@ async function playFocused() {
       const message = await invoke(cmd, { id: item.id });
       toast(message);
     } catch (e) {
-      toast(`Could not launch ${item.title}: ${e}`);
+      if (item.installed) toastLaunchFailure(`Could not launch ${item.title}: ${e}`, item.id);
+      else toast(`Could not launch ${item.title}: ${e}`);
       return;
     }
   } else {
@@ -1581,7 +1602,7 @@ function toggleFavorite() {
 
 const PANEL_IDS = ["stores", "downloads-panel", "tools-panel", "cloud-panel", "free-panel", "settings", "updates", "advanced", "game-settings", "game-detail"];
 
-const OVERLAY_IDS = ["profiles-overlay", "shot-lightbox", "quit-dialog", "switcher-overlay", "firstrun", "quick-panel", "feature-panel"];
+const OVERLAY_IDS = ["profiles-overlay", "launch-log-modal", "shot-lightbox", "quit-dialog", "switcher-overlay", "firstrun", "quick-panel", "feature-panel"];
 
 function openPanel() {
   for (const id of PANEL_IDS) {
@@ -1617,6 +1638,8 @@ function closeAllPanels() {
   document.getElementById("quick-panel").hidden = true;
   const lb = document.getElementById("shot-lightbox");
   if (lb) lb.hidden = true;
+  const llm = document.getElementById("launch-log-modal");
+  if (llm) llm.hidden = true;
   const sw = document.getElementById("switcher-overlay");
   if (sw) sw.hidden = true;
   document.getElementById("feature-panel").hidden = true;
@@ -1643,6 +1666,11 @@ function back() {
   const profilesOverlay = document.getElementById("profiles-overlay");
   if (profilesOverlay && !profilesOverlay.hidden) {
     window.OmniPlayProfiles?.back();
+    return;
+  }
+  const llm = document.getElementById("launch-log-modal");
+  if (llm && !llm.hidden) {
+    closeLaunchLog();
     return;
   }
   const lb = document.getElementById("shot-lightbox");
@@ -3513,6 +3541,11 @@ document.addEventListener("keydown", (e) => {
     back();
     return;
   }
+  const llm = document.getElementById("launch-log-modal");
+  if (llm && !llm.hidden) {
+    handleLaunchLogKey(e);
+    return;
+  }
   const lb = document.getElementById("shot-lightbox");
   if (lb && !lb.hidden) {
     if (e.key === "ArrowRight") { e.preventDefault(); moveShotLightbox(1); }
@@ -4722,9 +4755,9 @@ if (listen) {
     if (!currentRunningGame || !event.payload?.id || currentRunningGame.id === event.payload.id) {
       currentRunningGame = null;
     }
-    const { title, minutes, error } = event.payload || {};
+    const { id, title, minutes, error } = event.payload || {};
     if (error) {
-      toast(`${t("launch_failed")} ${title || "game"}: ${error}`, true);
+      toastLaunchFailure(`${t("launch_failed")} ${title || "game"}: ${error}`, id);
     } else if (title) {
       toast(minutes > 0 ? `${title} ${t("game_closed")} (+${minutes}m)` : `${title} ${t("game_closed")}`);
     }
@@ -4765,6 +4798,8 @@ function pollGamepad() {
       prevButtons.set(i, pressed);
       return pressed && !was;
     };
+    const llm = document.getElementById("launch-log-modal");
+    const inLaunchLog = !!(llm && !llm.hidden);
     const lb = document.getElementById("shot-lightbox");
     const inLightbox = !!(lb && !lb.hidden);
     const sw = document.getElementById("switcher-overlay");
@@ -4772,7 +4807,21 @@ function pollGamepad() {
     const activeBox = activeModalOrPanel();
     const inPanel = !!activeBox;
 
-    if (inLightbox) {
+    if (inLaunchLog) {
+      if (edge(12)) scrollLaunchLog(-1);
+      if (edge(13)) scrollLaunchLog(1);
+      if (edge(14)) { playUiSound("move"); movePanelFocus("ArrowLeft"); }
+      if (edge(15)) { playUiSound("move"); movePanelFocus("ArrowRight"); }
+      if (edge(4)) { playUiSound("move"); moveLaunchLogSession(-1); }
+      if (edge(5)) { playUiSound("move"); moveLaunchLogSession(1); }
+      if (edge(0)) {
+        if (llm.contains(document.activeElement) && document.activeElement.tagName === "BUTTON") {
+          playUiSound("select");
+          document.activeElement.click();
+        }
+      }
+      if (edge(1)) { playUiSound("back"); closeLaunchLog(); }
+    } else if (inLightbox) {
       if (edge(14) || edge(4)) { playUiSound("move"); moveShotLightbox(-1); }
       if (edge(15) || edge(5)) { playUiSound("move"); moveShotLightbox(1); }
       if (edge(1)) { playUiSound("back"); closeShotLightbox(); }
@@ -4842,12 +4891,15 @@ function pollGamepad() {
       if (Math.abs(ax) > dz) {
         playUiSound("move");
         if (inSwitcher) moveSwitcher(ax > 0 ? 1 : -1);
+        else if (inLaunchLog) movePanelFocus(ax > 0 ? "ArrowRight" : "ArrowLeft");
         else if (inPanel) movePanelFocus(ax > 0 ? "ArrowRight" : "ArrowLeft");
         else move(ax > 0 ? 1 : -1, 0);
         lastStickMove = now;
       } else if (Math.abs(ay) > dz) {
         playUiSound("move");
-        if (!inSwitcher) {
+        if (inLaunchLog) {
+          scrollLaunchLog(ay > 0 ? 1 : -1);
+        } else if (!inSwitcher) {
           inPanel ? movePanelFocus(ay > 0 ? "ArrowDown" : "ArrowUp") : move(0, ay > 0 ? 1 : -1);
         }
         lastStickMove = now;
@@ -5334,3 +5386,145 @@ if (listen) {
 }
 
 refreshRunnerManager();
+
+// ---- Launch log viewer ----------------------------------------------
+
+let launchLogGameId = null;
+let launchLogSessions = [];
+let launchLogIndex = 0;
+let launchLogReturnFocus = null;
+
+function launchLogModal() {
+  return document.getElementById("launch-log-modal");
+}
+
+function renderLaunchLog(view) {
+  const body = document.getElementById("launch-log-body");
+  const meta = document.getElementById("launch-log-meta");
+  const label = document.getElementById("launch-log-session");
+  launchLogSessions = view?.sessions || [];
+  const current = view?.session || null;
+  launchLogIndex = current ? Math.max(0, launchLogSessions.findIndex((s) => s.session === current.session)) : 0;
+  body.textContent = "";
+  if (!view || !current || !view.lines.length) {
+    const empty = document.createElement("span");
+    empty.className = "launch-log-empty";
+    empty.textContent = invoke
+      ? "No launch log recorded for this game yet. Launch the game once and its output will appear here."
+      : "Launch logs are available in the installed app.";
+    body.appendChild(empty);
+    label.textContent = "";
+    meta.textContent = "";
+  } else {
+    for (const line of view.lines) {
+      const span = document.createElement("span");
+      span.className = line.error ? "launch-log-line error" : "launch-log-line";
+      span.textContent = line.text + "\n";
+      body.appendChild(span);
+    }
+    const started = current.started_unix_ms ? new Date(current.started_unix_ms).toLocaleString() : "";
+    label.textContent = `Session ${launchLogSessions.length - launchLogIndex} of ${launchLogSessions.length}`;
+    const size = current.size_bytes >= 1024 ? `${Math.round(current.size_bytes / 1024)} KB` : `${current.size_bytes} B`;
+    meta.textContent = `${started} · ${current.status} · ${size}${view.truncated ? " · earlier output dropped" : ""}`;
+    // Jump to the end, where launch failures usually show up.
+    body.scrollTop = body.scrollHeight;
+  }
+  const prev = document.getElementById("launch-log-prev");
+  const next = document.getElementById("launch-log-next");
+  if (prev) prev.disabled = launchLogIndex >= launchLogSessions.length - 1;
+  if (next) next.disabled = launchLogIndex <= 0;
+}
+
+async function loadLaunchLog(session = null) {
+  if (!launchLogGameId) return;
+  if (!invoke) {
+    renderLaunchLog(null);
+    return;
+  }
+  try {
+    const view = await invoke("read_launch_log", { id: launchLogGameId, session });
+    renderLaunchLog(view);
+  } catch (e) {
+    renderLaunchLog(null);
+    toast(`Could not read launch log: ${e}`, true);
+  }
+}
+
+async function openLaunchLog(gameId, title = "") {
+  if (!gameId) return;
+  launchLogGameId = gameId;
+  launchLogReturnFocus = document.activeElement;
+  const modal = launchLogModal();
+  if (!modal) return;
+  document.getElementById("launch-log-title").textContent = title ? `Launch log · ${title}` : "Launch log";
+  modal.hidden = false;
+  await loadLaunchLog(null);
+  focusFirstControl(modal);
+}
+
+function closeLaunchLog() {
+  const modal = launchLogModal();
+  if (modal) modal.hidden = true;
+  const target = launchLogReturnFocus;
+  launchLogReturnFocus = null;
+  if (target && typeof target.focus === "function" && document.contains(target)) target.focus();
+}
+
+function moveLaunchLogSession(delta) {
+  // Sessions are newest first: delta -1 = older, +1 = newer.
+  const target = launchLogIndex - delta;
+  if (target < 0 || target >= launchLogSessions.length) return;
+  loadLaunchLog(launchLogSessions[target].session);
+}
+
+function scrollLaunchLog(direction) {
+  const body = document.getElementById("launch-log-body");
+  if (body) body.scrollBy({ top: direction * Math.max(60, body.clientHeight * 0.8), behavior: "smooth" });
+}
+
+function handleLaunchLogKey(e) {
+  if (e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); scrollLaunchLog(-1); }
+  else if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); scrollLaunchLog(1); }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    movePanelFocus(e.key);
+  }
+}
+
+document.getElementById("gd-launch-log")?.addEventListener("click", () => {
+  if (currentDetailGame) openLaunchLog(currentDetailGame.id, currentDetailGame.title);
+});
+document.getElementById("launch-log-close")?.addEventListener("click", closeLaunchLog);
+document.getElementById("launch-log-prev")?.addEventListener("click", () => moveLaunchLogSession(-1));
+document.getElementById("launch-log-next")?.addEventListener("click", () => moveLaunchLogSession(1));
+document.getElementById("launch-log-refresh")?.addEventListener("click", () => {
+  const s = launchLogSessions[launchLogIndex];
+  loadLaunchLog(s ? s.session : null);
+});
+document.getElementById("launch-log-copy")?.addEventListener("click", async () => {
+  const body = document.getElementById("launch-log-body");
+  const text = body ? body.textContent : "";
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("Launch log copied to clipboard.");
+  } catch {
+    // Fallback for webviews without async clipboard access.
+    const area = document.createElement("textarea");
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    area.remove();
+    toast(ok ? "Launch log copied to clipboard." : "Could not copy the launch log.", !ok);
+  }
+});
+document.getElementById("launch-log-clear")?.addEventListener("click", async () => {
+  if (!launchLogGameId || !invoke) return;
+  try {
+    toast(await invoke("clear_launch_logs", { id: launchLogGameId }));
+    await loadLaunchLog(null);
+  } catch (e) {
+    toast(`Could not clear launch logs: ${e}`, true);
+  }
+});
