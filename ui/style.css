@@ -2256,3 +2256,157 @@ html[dir="rtl"] .drawer { right: auto; left: 0; border-left: 0; border-right: 1p
   outline: 2px solid var(--accent, #107c10);
   outline-offset: 2px;
 }
+
+
+/* Per-game & global controller remapping UI */
+.gs-full {
+  grid-column: 1 / -1;
+}
+.settings-divider {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 18px 0;
+}
+.ctrl-remap-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ctrl-remap-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ctrl-remap-head h3 {
+  margin: 0 0 4px;
+  font-size: 1em;
+}
+.ctrl-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ctrl-badge.active {
+  background: rgba(16, 124, 16, 0.22);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.ctrl-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ctrl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ctrl-toolbar select {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+.ctrl-axes-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+}
+.ctrl-dz-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ctrl-dz-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ctrl-dz-stepper input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 90px;
+}
+.ctrl-dz-stepper .ctrl-step-btn {
+  min-width: 34px;
+  padding: 4px 10px;
+  font-weight: 800;
+}
+.ctrl-dz-val {
+  min-width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.9em;
+}
+.ctrl-invert-wrap {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+.ctrl-invert-wrap label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88em;
+  font-weight: 600;
+}
+.ctrl-button-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  gap: 8px;
+}
+.ctrl-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) minmax(110px, 1.15fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border);
+}
+.ctrl-row.remapped {
+  border-color: var(--accent);
+  background: rgba(16, 124, 16, 0.14);
+}
+.ctrl-phys-label {
+  font-size: 0.85em;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctrl-row select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 0.84em;
+}
+.ctrl-turbo-btn {
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 0.76em;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+}
+.ctrl-turbo-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
