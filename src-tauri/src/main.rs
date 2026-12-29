@@ -26,8 +26,8 @@ use omniplay_core::stores::StoreStatus;
 use omniplay_core::streaming;
 use omniplay_core::updates::{Channel, Decision};
 use omniplay_core::{
-    backend_install, geproton, launch, metadata, proton, scan_all_with_refresh, steam,
-    steam_client, stores, updates,
+    backend_install, geproton, launch, launch_status, metadata, proton, scan_all_with_refresh,
+    steam, steam_client, stores, updates,
 };
 use serde::Serialize;
 use std::collections::HashMap;
@@ -49,6 +49,10 @@ struct RunningGame {
     title: String,
     pid: u32,
     started_at: u64,
+    /// Launch session token stamped on the game's environment, used to
+    /// find and close processes that outlive a forking launcher.
+    #[serde(skip)]
+    session: String,
 }
 
 struct AppState {
@@ -59,6 +63,9 @@ struct AppState {
     cancelled: Mutex<HashMap<String, bool>>,
     gaming_mode: Mutex<GamingModeHandle>,
     running_game: Mutex<Option<RunningGame>>,
+    /// Set when the user closes the running game from the App Switcher,
+    /// so the resulting non-zero exit is not reported as a failed launch.
+    stop_requested: Mutex<Option<String>>,
     steam_lifecycle: Mutex<steam_client::SteamLifecycle>,
 }
 
@@ -68,12 +75,17 @@ fn record_running_game(
     id: &str,
     title: &str,
     pid: u32,
+    session: &str,
 ) {
+    if let Ok(mut stop) = state.stop_requested.lock() {
+        *stop = None;
+    }
     let info = RunningGame {
         id: id.to_string(),
         title: title.to_string(),
         pid,
         started_at: now_unix(),
+        session: session.to_string(),
     };
     if let Ok(mut rg) = state.running_game.lock() {
         *rg = Some(info.clone());
@@ -90,6 +102,7 @@ impl Default for AppState {
             cancelled: Mutex::new(HashMap::new()),
             gaming_mode: Mutex::new(GamingModeHandle::default()),
             running_game: Mutex::new(None),
+            stop_requested: Mutex::new(None),
             steam_lifecycle: Mutex::new(steam_client::SteamLifecycle::new(
                 steam_client::detect_steam_client().is_some(),
             )),
@@ -1584,44 +1597,76 @@ fn watch_game_child(
     game_id: String,
     title: String,
     auto_gaming_mode: bool,
+    session: String,
 ) {
     let started = Instant::now();
     std::thread::spawn(move || {
-        let mut stderr_buf = String::new();
+        let mut output_buf = String::new();
         if let Some(err) = child.stderr.take() {
-            let reader = BufReader::new(err);
-            for line in reader.lines().map_while(Result::ok) {
-                stderr_buf.push_str(&line);
-                stderr_buf.push('\n');
+            // Lossy read: Wine output may contain non-UTF-8 bytes, and
+            // stopping at the first invalid byte would hide later errors.
+            let mut reader = BufReader::new(err);
+            let mut buf = Vec::new();
+            loop {
+                buf.clear();
+                match reader.read_until(b'\n', &mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        output_buf.push_str(&String::from_utf8_lossy(&buf));
+                        if !output_buf.ends_with('\n') {
+                            output_buf.push('\n');
+                        }
+                    }
+                }
             }
         }
-        let status = child.wait();
-        let elapsed_secs = started.elapsed().as_secs();
+        let mut status = child.wait();
+
+        // Forking launchers (Legendary's `Popen`, some wrappers) exit
+        // while the game keeps running in detached processes. Keep the
+        // session alive until every process stamped with this launch
+        // token has exited, so the App Switcher keeps tracking the game.
+        // Give a just-forked child a moment to appear.
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        loop {
+            let alive = launch_status::session_processes(&session);
+            if alive.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(700));
+        }
+        let elapsed = started.elapsed();
+        let elapsed_secs = elapsed.as_secs();
         let minutes = if elapsed_secs >= 30 {
             elapsed_secs.div_ceil(60)
         } else {
             0
         };
-        let failed = match &status {
-            Ok(s) => !s.success(),
-            Err(_) => true,
+
+        let st = app.state::<AppState>();
+        let stopped_by_user = st
+            .stop_requested
+            .lock()
+            .ok()
+            .map(|mut s| {
+                let hit = s.as_deref() == Some(game_id.as_str());
+                if hit {
+                    *s = None;
+                }
+                hit
+            })
+            .unwrap_or(false);
+
+        let (success, code) = match &mut status {
+            Ok(s) => (s.success(), s.code()),
+            Err(_) => (false, None),
         };
-        let error = if failed {
-            let detail = backends::last_error_line(&stderr_buf);
-            if detail == "unknown error" {
-                Some(format!(
-                    "Process exited with code {}",
-                    status
-                        .ok()
-                        .and_then(|s| s.code())
-                        .map(|c| c.to_string())
-                        .unwrap_or_else(|| "?".into())
-                ))
-            } else {
-                Some(detail)
-            }
-        } else {
-            None
+        let verdict =
+            launch_status::classify_exit(code, success, elapsed, &output_buf, stopped_by_user);
+        let failed = matches!(verdict, launch_status::ExitVerdict::Failed(_));
+        let error = match verdict {
+            launch_status::ExitVerdict::Failed(detail) => Some(detail),
+            launch_status::ExitVerdict::Closed => None,
         };
 
         if !failed && minutes > 0 {
@@ -1629,9 +1674,10 @@ fn watch_game_child(
             pt.record_session(&game_id, minutes, now_unix());
             let _ = pt.save();
         }
-        let st = app.state::<AppState>();
         if let Ok(mut rg) = st.running_game.lock() {
-            *rg = None;
+            if rg.as_ref().is_some_and(|g| g.id == game_id) {
+                *rg = None;
+            }
         }
         if auto_gaming_mode {
             if let Ok(mut gm) = st.gaming_mode.lock() {
@@ -1794,11 +1840,20 @@ async fn launch_game(
                         proc.env(k, v);
                     }
                     proc.stderr(Stdio::piped());
+                    let session = launch_status::new_session_token(&game.id);
+                    proc.env(launch_status::SESSION_ENV, &session);
                     let child = proc
                         .spawn()
                         .map_err(|e| format!("Could not start {} ({program}): {e}", game.title))?;
-                    record_running_game(&app, &state, &game.id, &game.title, child.id());
-                    watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
+                    record_running_game(&app, &state, &game.id, &game.title, child.id(), &session);
+                    watch_game_child(
+                        app,
+                        child,
+                        game.id.clone(),
+                        game.title.clone(),
+                        auto_gm,
+                        session,
+                    );
                     return Ok(format!("Launching {}…", game.title));
                 }
             }
@@ -1816,11 +1871,20 @@ async fn launch_game(
                 }
                 let mut proc = bcmd.command_visible();
                 proc.stderr(Stdio::piped());
+                let session = launch_status::new_session_token(&game.id);
+                proc.env(launch_status::SESSION_ENV, &session);
                 let child = proc.spawn().map_err(|e| {
                     format!("Could not start {} ({}): {e}", game.title, bcmd.display())
                 })?;
-                record_running_game(&app, &state, &game.id, &game.title, child.id());
-                watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
+                record_running_game(&app, &state, &game.id, &game.title, child.id(), &session);
+                watch_game_child(
+                    app,
+                    child,
+                    game.id.clone(),
+                    game.title.clone(),
+                    auto_gm,
+                    session,
+                );
                 return Ok(format!("Launching {}…", game.title));
             }
         }
@@ -1861,6 +1925,8 @@ async fn launch_game(
     if !is_uri {
         cmd.stderr(Stdio::piped());
     }
+    let session = launch_status::new_session_token(&game.id);
+    cmd.env(launch_status::SESSION_ENV, &session);
     let child = cmd.spawn().map_err(|e| {
         format!(
             "Could not start {} ({} {}): {e}",
@@ -1880,8 +1946,15 @@ async fn launch_game(
                 }
             }
         }
-        record_running_game(&app, &state, &game.id, &game.title, child.id());
-        watch_game_child(app, child, game.id.clone(), game.title.clone(), auto_gm);
+        record_running_game(&app, &state, &game.id, &game.title, child.id(), &session);
+        watch_game_child(
+            app,
+            child,
+            game.id.clone(),
+            game.title.clone(),
+            auto_gm,
+            session,
+        );
     }
     Ok(format!("Launching {}…", game.title))
 }
@@ -2141,13 +2214,19 @@ fn stop_running_game(state: State<'_, AppState>) -> Result<String, String> {
         .map_err(|e| e.to_string())?
         .clone()
         .ok_or_else(|| "No game is currently running.".to_string())?;
+    if let Ok(mut stop) = state.stop_requested.lock() {
+        *stop = Some(running.id.clone());
+    }
+    // Processes detached by Wine/Proton or a forking launcher carry the
+    // session token; close them too, since the launcher PID may be gone.
+    let detached = launch_status::terminate_session(&running.session);
     #[cfg(unix)]
     {
         let status = std::process::Command::new("kill")
             .args(["-TERM", &running.pid.to_string()])
             .status()
             .map_err(|e| format!("Could not close {}: {e}", running.title))?;
-        if !status.success() {
+        if !status.success() && detached == 0 {
             return Err(format!(
                 "Could not close {} (process may have already exited).",
                 running.title
@@ -2162,7 +2241,7 @@ fn stop_running_game(state: State<'_, AppState>) -> Result<String, String> {
         let status = cmd
             .status()
             .map_err(|e| format!("Could not close {}: {e}", running.title))?;
-        if !status.success() {
+        if !status.success() && detached == 0 {
             return Err(format!(
                 "Could not close {} (process may have already exited).",
                 running.title
