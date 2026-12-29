@@ -71,7 +71,6 @@ or platform wiring remains.
 - [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions (quick-link button added; Amazon's GraphQL endpoint currently returns HTTP 403 without session cookies, so live drops await an official public API).
 - [ ] **Real-hardware & live-account validation**: end-to-end testing on ROG Xbox Ally X, Apple Silicon macOS, Linux handhelds, and live Steam / Epic / GOG / Amazon / itch.io accounts.
 
-
 ## Packaging & Distribution (Later)
 
 - [ ] Flathub submission (vendored deps, screenshots)
@@ -90,7 +89,7 @@ or platform wiring remains.
 - [ ] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld.
 - [ ] **Handheld Extras**: gyroscope, back paddle mapping, and per-game TDP profiles on ROG Ally and Steam Deck.
 - [ ] **Playtime Statistics**: per-game and per-day playtime with a monthly recap.
-- [ ] **Multiple User Profiles & Parental Controls**: several user profiles on one machine, with parental controls.
+- [x] **Multiple User Profiles & Parental Controls**: several user profiles on one machine, with parental controls (profile picker, per-profile favorites/recent/hidden games/UI preferences, child profiles with allowed games or age limits, daily play-time limits, play hours, store/settings blocks, Argon2id admin PIN). See `docs/profiles.md`.
 
 ## Non-goals
 

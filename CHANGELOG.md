@@ -10,8 +10,15 @@
   - Box art from libretro-thumbnails by normalized name, cached locally with remembered misses and graceful fallback to local covers or the title card.
   - ROM launches go through the normal launch path with session tracking and exit-error reporting; ROM paths coming from the UI must resolve inside a configured ROM folder.
   - Reports missing PlayStation / PlayStation 2 BIOS files. OmniPlay never bundles or downloads ROMs or BIOS files.
+  - ROM launches and the Console Hub ROM list respect parental controls, and Console Hub keeps launching previously supported systems such as Nintendo 3DS, Wii U and Dreamcast.
 
 - **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
+- **Multiple user profiles & parental controls**:
+  - Added `omniplay_core::users`: local profiles with name, avatar and color, per-profile favorites, recent games, hidden games and UI preferences, stored in `profiles.json` (atomic writes, `0600` on Unix). Existing installs get a single default admin profile and behave exactly as before; older profile layouts are migrated on load.
+  - Added a controller- and keyboard-navigable profile picker at startup (only when more than one profile exists) and a profile switcher in the guide sidebar.
+  - Added parental controls for child profiles: allowed-games list or age-rating limit (admin-assigned ratings; unknown ratings fail closed), hidden games, daily play-time limit with a warning before the end, allowed play-hour windows, and blocks on store pages, purchase links and settings. Restrictions are enforced in the backend launch, install, store and settings commands.
+  - Added an admin PIN required to leave a child profile or edit controls from it, stored as an Argon2id hash and verified in constant time, with a lockout after repeated failures.
+  - Documented the feature in `docs/profiles.md`.
 
 ## 0.10.0
 
