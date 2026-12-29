@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Fixed Epic Games launch failures reported as "fsync: up and running"**:
+  - `watch_game_child` treated every non-zero exit as a failed launch and used `backends::last_error_line` on the game's stderr, so the informational Wine/Proton startup line `fsync: up and running.` (or unrelated noise such as ProtonFixes warnings and Xalia crash reports) was shown as the error, and games that simply quit with a non-zero code were reported as "Failed to launch".
+  - Added `launch_status`: informational Wine, Proton, umu, DXVK, gamescope and winetricks output is never used as an error message; the real cause (for example a missing DLL or a missing executable) is picked instead, falling back to the exit code.
+  - A non-zero exit is only reported as a failed launch when it happens within 20 seconds of starting; later non-zero exits, and exits after closing the game from the App Switcher, are treated as a normal close and playtime is still recorded.
+  - Every launch is stamped with an `OMNIPLAY_SESSION` token; the watcher keeps the game marked as running while any process of that session is alive, so forking launchers no longer end tracking early, and "Close Game" also terminates detached Wine/Proton processes.
+  - Applies to every watched launch path: Epic (Legendary direct launch), GOG, Amazon, itch.io and manual games.
+
 Security hardening, wired per-game performance & upscaling profiles, live running-game App Switcher, and universal controller navigation:
 
 - **Security & reliability hardening**:
