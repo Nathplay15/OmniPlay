@@ -35,6 +35,15 @@ Notes:
   OmniPlay scans what is installed, launches it directly, and lists
   the owned library when the user provides their own API key
   (`OMNIPLAY_ITCH_API_KEY`). No key is shipped with OmniPlay.
+- Microsoft Store / Xbox app (PC Game Pass) games are Windows-only.
+  Linux and macOS skip this library scan entirely. Any remaining or
+  manually added entries are greyed out; titles in the Xbox Cloud
+  Gaming list offer **Play in the cloud**. **Only playable** hides
+  games that cannot be played on the current operating system.
+- On Linux and macOS, Windows executables for the EA app, Ubisoft
+  Connect, Battle.net and Rockstar Games Launcher start through
+  Wine or Proton. If no compatibility tool is available, OmniPlay
+  reports an error. Heroic and Lutris launch commands keep working.
 - Detect-only is the same approach Playnite uses for these stores.
   Account scraping is fragile and against most stores' terms;
   OmniPlay does not do it.

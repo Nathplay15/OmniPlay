@@ -151,6 +151,7 @@ struct ScanReport {
     games: Vec<Game>,
     errors: Vec<String>,
     stores: Vec<StoreStatus>,
+    os: &'static str,
 }
 
 #[tauri::command]
@@ -231,6 +232,7 @@ async fn scan_report(
         games,
         errors: err_strings,
         stores: store_list,
+        os: std::env::consts::OS,
     })
 }
 
@@ -1224,6 +1226,7 @@ async fn install_game(
 ) -> Result<String, String> {
     profiles_cmd::check_launch_allowed(&id)?;
     let game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
+    omniplay_core::platform::ensure_local_action(&game, std::env::consts::OS)?;
     let store_id = game
         .store_id
         .clone()
@@ -2101,6 +2104,10 @@ async fn launch_game(
 ) -> Result<String, String> {
     profiles_cmd::check_launch_allowed(&id)?;
     let mut game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
+    if let Err(msg) = omniplay_core::platform::ensure_local_action(&game, std::env::consts::OS) {
+        record_launch_error(&game.id, &game.title, &msg);
+        return Err(msg);
+    }
     let cfg = AppConfig::load();
 
     // ROM library entries start their configured emulator directly, with
@@ -2175,6 +2182,50 @@ async fn launch_game(
         omniplay_core::config_dir()
             .join("prefixes")
             .join(game.id.replace(':', "-"))
+    };
+
+    // EA app, Ubisoft Connect, Battle.net and Rockstar stay available
+    // outside Windows, but only through a compatibility runner.
+    let mut launcher_args = Vec::new();
+    let mut inferred_launcher_prefix = None;
+    if !cfg!(target_os = "windows") {
+        let custom = (!options.custom_prefix.trim().is_empty())
+            .then(|| PathBuf::from(options.custom_prefix.trim()));
+        let prepared = omniplay_core::platform::prepare_windows_launcher(
+            &game,
+            std::env::consts::OS,
+            &builds,
+            wanted_proton,
+            wine_runner.is_some() || backends::find_on_path("wine").is_some(),
+            custom.as_deref(),
+        )
+        .inspect_err(|msg| {
+            record_launch_error(&game.id, &game.title, msg);
+        })?;
+        if prepared != game {
+            if let LaunchKind::Command { args, .. } = &game.launch {
+                launcher_args = args.clone();
+            }
+            if custom.is_none() {
+                inferred_launcher_prefix = prepared.executable.as_ref().and_then(|e| {
+                    omniplay_core::platform::prefix_for_executable(&e.to_string_lossy())
+                });
+            }
+            game = prepared;
+        }
+    }
+    let compat_dir = match inferred_launcher_prefix {
+        Some(prefix)
+            if prefix.file_name().is_some_and(|n| n == "pfx")
+                && matches!(
+                    game.launch,
+                    LaunchKind::Proton { .. } | LaunchKind::Umu { .. }
+                ) =>
+        {
+            prefix.parent().map(Path::to_path_buf).unwrap_or(prefix)
+        }
+        Some(prefix) if matches!(game.launch, LaunchKind::Wine { .. }) => prefix,
+        _ => compat_dir,
     };
 
     // Always ensure the Proton/Wine prefix directory exists on Linux
@@ -2561,6 +2612,7 @@ async fn launch_game(
 
     let is_uri = matches!(game.launch, LaunchKind::StoreUri { .. });
     if !is_uri {
+        command.args.extend(launcher_args);
         command.apply_options(&options);
     }
 
@@ -2977,8 +3029,17 @@ fn pick_random_game(
     let guard = state.library.lock().map_err(|e| e.to_string())?;
     let seed = now_unix() ^ (guard.games.len() as u64).wrapping_mul(0x9E37_79B9);
     let hltb_cache = hltb::HltbCache::load_default();
+    let playable: Vec<Game> = guard
+        .games
+        .iter()
+        .filter(|g| {
+            omniplay_core::platform::local_launch_allowed(g, std::env::consts::OS)
+                || omniplay_core::platform::xbox_cloud_url(g).is_some()
+        })
+        .cloned()
+        .collect();
     let picked = shuffle::pick_for_time(
-        &guard.games,
+        &playable,
         minutes_available,
         |g| {
             hltb_cache
