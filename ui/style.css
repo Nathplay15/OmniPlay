@@ -2698,3 +2698,65 @@ html[dir="rtl"] .drawer { right: auto; left: 0; border-left: 0; border-right: 1p
   border-color: var(--accent);
   color: #fff;
 }
+
+/* Consistent store branding */
+.store-brand-icon {
+  display: block;
+  flex: 0 0 auto;
+  fill: currentColor;
+  stroke: none;
+}
+.store-badge.icon-only svg {
+  width: 18px;
+  height: 18px;
+  color: #fff;
+}
+.store-tile .store-monogram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.store-logo svg, .store-monogram svg {
+  color: #fff;
+}
+.hero-chip .store-brand-icon, .hero-pill .store-brand-icon {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+#filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+#filters button .store-brand-icon {
+  width: 16px;
+  height: 16px;
+}
+.card-state.multi-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 58px);
+  white-space: nowrap;
+  overflow: hidden;
+  color: #fff;
+}
+.card-state.multi-store .store-brand-icon {
+  width: 12px;
+  height: 12px;
+}
+#gd-stat-store {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.store-detail-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.store-detail-entry .store-brand-icon {
+  width: 16px;
+  height: 16px;
+}
