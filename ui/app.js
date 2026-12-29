@@ -906,6 +906,7 @@ const ADVANCED_FEATURES = [
   ]],
   ["Profiles, stats and fun", [
     ["Profiles & kids mode", "profiles", "logic", "Living-room profiles, kids mode, screen-time limits."],
+    ["User profiles & parental controls", "users", "working", "Multiple profiles with per-profile favorites and preferences, child profiles with allowed games, age limits, daily play-time limits, play hours, and an admin PIN."],
     ["Playtime & achievements", "stats", "working", "Real session playtime tracked automatically when your game exits."],
     ["HowLongToBeat", "hltb", "working", "Main story, Main + Sides, and Completionist time-to-beat cached per game in Game Detail."],
     ["Achievements", "achievements", "working", "Steam Web API achievements with icons, rarity percentages, and local caching in Game Detail."],
@@ -1578,7 +1579,7 @@ function toggleFavorite() {
 
 const PANEL_IDS = ["stores", "downloads-panel", "tools-panel", "cloud-panel", "free-panel", "settings", "updates", "advanced", "game-settings", "game-detail"];
 
-const OVERLAY_IDS = ["shot-lightbox", "quit-dialog", "switcher-overlay", "firstrun", "quick-panel", "feature-panel"];
+const OVERLAY_IDS = ["profiles-overlay", "shot-lightbox", "quit-dialog", "switcher-overlay", "firstrun", "quick-panel", "feature-panel"];
 
 function openPanel() {
   for (const id of PANEL_IDS) {
@@ -1637,6 +1638,11 @@ function updateRailActive(activeId) {
 }
 
 function back() {
+  const profilesOverlay = document.getElementById("profiles-overlay");
+  if (profilesOverlay && !profilesOverlay.hidden) {
+    window.OmniPlayProfiles?.back();
+    return;
+  }
   const lb = document.getElementById("shot-lightbox");
   if (lb && !lb.hidden) {
     closeShotLightbox();
