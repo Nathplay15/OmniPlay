@@ -7,6 +7,9 @@
 
 ## Unreleased
 
+- **Clearer help when a Windows game fails with system Wine on Linux**: The error notification explains that system Wine usually lacks DXVK and VKD3D-Proton and offers a button that opens Settings → Proton to install GE-Proton. Epic, GOG and Amazon games without a chosen runner automatically use an installed GE-Proton or Proton build (through umu-run when available), including GE-Proton installed while Steam was absent and GE-Proton from Heroic or Lutris.
+- **Fixed GE-Proton downloads for architecture-specific releases**: OmniPlay now downloads the GE-Proton archive and the matching checksum for the computer's CPU.
+
 - **Fixed Epic Games launches that exit right after starting (for example Hob, "exited with code 53")**:
   - On Windows, when the Epic Games Launcher is installed, Epic games are now started through the `com.epicgames.launcher://apps/<AppName>?action=launch&silent=true` URI (opened with `explorer.exe`, so the query string never goes through `cmd.exe`). The launcher authenticates the game itself. Legendary's direct launch, which passes the Epic exchange-code arguments, remains the fallback and is still used on Linux and macOS.
   - Legendary paths are normalized (Windows separators on Linux) and resolved case-insensitively, so a manifest whose casing differs from the extracted files no longer points Wine at a file it cannot open. Wine reports that failure as exit code 53 (`STATUS_DLL_NOT_FOUND`).

@@ -262,7 +262,7 @@ pub fn detect_runners(steam_roots: &[PathBuf]) -> Vec<Runner> {
             PathBuf::from("/usr/bin/wine"),
             PathBuf::from("/usr/bin/wine64"),
         ],
-        &[fallback_compat_dir()],
+        &[fallback_compat_dir(), legacy_fallback_compat_dir()],
     )
 }
 
@@ -373,29 +373,28 @@ pub fn parse_ge_releases(text: &str) -> ConnectorResult<Vec<GeRelease>> {
         if !is_safe_release_name(tag) {
             continue;
         }
-        let mut tarball = None;
-        let mut checksum = None;
-        let mut size = 0;
-        if let Some(assets) = item.get("assets").and_then(|a| a.as_array()) {
-            for asset in assets {
-                let name = asset.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                let url = asset
-                    .get("browser_download_url")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("");
-                if !allowed_download_url(url) {
-                    continue;
-                }
-                if name == format!("{tag}.tar.gz")
-                    || (tarball.is_none() && name.ends_with(".tar.gz"))
-                {
-                    tarball = Some(url.to_string());
-                    size = asset.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
-                } else if name.ends_with(".sha512sum") {
-                    checksum = Some(url.to_string());
-                }
-            }
-        }
+        let selected = item
+            .get("assets")
+            .and_then(|v| v.as_array())
+            .and_then(|assets| {
+                crate::geproton::select_ge_assets(
+                    tag,
+                    assets,
+                    std::env::consts::ARCH,
+                    allowed_download_url,
+                )
+            });
+        let tarball = selected.as_ref().and_then(|(asset, _)| {
+            asset
+                .get("browser_download_url")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        });
+        let size = selected
+            .as_ref()
+            .and_then(|(asset, _)| asset.get("size").and_then(serde_json::Value::as_u64))
+            .unwrap_or(0);
+        let checksum = selected.and_then(|(_, checksum)| checksum);
         let Some(tarball_url) = tarball else {
             continue;
         };
@@ -459,6 +458,23 @@ fn sha512_of(path: &Path) -> ConnectorResult<String> {
 /// Fallback compatibility tools dir when Steam is not installed.
 pub fn fallback_compat_dir() -> PathBuf {
     crate::config_dir().join("compatibilitytools.d")
+}
+
+/// Directory used by earlier versions of the one-click installer when
+/// Steam was not installed. Still scanned so those builds are used.
+pub fn legacy_fallback_compat_dir() -> PathBuf {
+    crate::config_dir()
+        .join("steam")
+        .join("compatibilitytools.d")
+}
+
+/// Root passed to the one-click installer, which appends
+/// `compatibilitytools.d`.
+pub fn legacy_installer_root(steam_roots: &[PathBuf]) -> PathBuf {
+    steam_roots
+        .first()
+        .cloned()
+        .unwrap_or_else(crate::config_dir)
 }
 
 /// Where GE-Proton is installed: first Steam root's
@@ -637,6 +653,7 @@ pub fn compat_dirs(steam_roots: &[PathBuf]) -> Vec<PathBuf> {
         dirs.push(home.join(".steam/root/compatibilitytools.d"));
     }
     dirs.push(fallback_compat_dir());
+    dirs.push(legacy_fallback_compat_dir());
     dirs
 }
 
@@ -945,6 +962,57 @@ mod tests {
         assert!(!find_runner(&runners, "MyTool").unwrap().removable);
         assert!(!find_runner(&runners, "Proton 9.0").unwrap().removable);
         std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn one_click_install_without_steam_lands_in_a_detected_directory() {
+        assert_eq!(
+            ge_root_compat(&legacy_installer_root(&[])),
+            fallback_compat_dir()
+        );
+        let steam = PathBuf::from("/steam");
+        assert_eq!(
+            ge_root_compat(&legacy_installer_root(std::slice::from_ref(&steam))),
+            steam.join("compatibilitytools.d")
+        );
+
+        let home = temp("legacy-ge");
+        let legacy = home.join("steam/compatibilitytools.d");
+        touch(&legacy.join("GE-Proton11-20-x86_64/proton"));
+        touch(&home.join("bin/wine"));
+        let path = std::env::join_paths([home.join("bin")]).unwrap();
+        let detected = detect_runners_in(
+            Some(&home),
+            &[],
+            Some(path.as_os_str()),
+            &[],
+            &[home.join("compatibilitytools.d"), legacy],
+        );
+        let builds: Vec<crate::proton::ProtonBuild> = detected
+            .iter()
+            .filter(|r| r.kind == RunnerKind::Proton)
+            .map(|r| crate::proton::ProtonBuild {
+                name: r.id.clone(),
+                path: r.path.clone(),
+                source: ProtonSource::Custom,
+            })
+            .collect();
+        assert_eq!(
+            crate::proton::pick_proton(&builds, None).unwrap().name,
+            "GE-Proton11-20-x86_64"
+        );
+        assert!(effective_runner(&detected, None, None).is_none());
+        assert_eq!(
+            effective_runner(&detected, Some("wine:system:wine"), None)
+                .unwrap()
+                .kind,
+            RunnerKind::Wine
+        );
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    fn ge_root_compat(root: &Path) -> PathBuf {
+        crate::geproton::compatibility_dir(root)
     }
 
     #[test]

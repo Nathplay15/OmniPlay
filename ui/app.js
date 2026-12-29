@@ -1135,8 +1135,32 @@ function toastLaunchFailure(message, gameId) {
     openLaunchLog(gameId);
   });
   box.appendChild(btn);
+  const text = String(message ?? "");
+  if (
+    text.includes("Install GE-Proton in Settings → Proton") ||
+    text.includes("Select an installed Proton build in Settings → Proton")
+  ) {
+    const protonBtn = document.createElement("button");
+    protonBtn.type = "button";
+    protonBtn.className = "toast-action";
+    protonBtn.id = "toast-open-proton";
+    protonBtn.textContent = settings.language === "fr" ? "Ouvrir Paramètres → Proton" : "Open Settings → Proton";
+    protonBtn.addEventListener("click", openProtonSettings);
+    box.appendChild(protonBtn);
+  }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { box.hidden = true; }, 20000);
+}
+
+function openProtonSettings() {
+  // Go through the normal Settings button so parental controls apply.
+  document.getElementById("guide-settings").click();
+  if (document.getElementById("settings").hidden) return;
+  document.getElementById("toast").hidden = true;
+  clearTimeout(toastTimer);
+  document.querySelector('#settings-nav button[data-cat="proton"]')?.click();
+  refreshRunnerManager();
+  document.getElementById("set-install-ge")?.focus();
 }
 
 function escapeHtml(text) {

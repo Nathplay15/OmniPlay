@@ -207,6 +207,39 @@ pub fn meaningful_error(output: &str) -> Option<String> {
     None
 }
 
+/// Explain that a failed Windows game ran with the plain system Wine,
+/// and point the user to GE-Proton. Other runners and platforms are
+/// left unchanged.
+pub fn add_system_wine_hint(
+    detail: &mut String,
+    os: &str,
+    system_wine: bool,
+    proton_installed: bool,
+) {
+    if os != "linux" || !system_wine {
+        return;
+    }
+    if detail.contains("This game ran with the system Wine") {
+        return;
+    }
+    if !detail.is_empty() && !detail.ends_with(['.', '!', '?', ':']) {
+        detail.push('.');
+    }
+    if !detail.is_empty() {
+        detail.push(' ');
+    }
+    detail.push_str(
+        "This game ran with the system Wine, which usually lacks DXVK, VKD3D-Proton and other components that Windows games need. ",
+    );
+    if proton_installed {
+        detail.push_str(
+            "Select an installed Proton build in Settings → Proton (or install GE-Proton there), set this game to Default or to that build in its settings, and launch it again.",
+        );
+    } else {
+        detail.push_str("Install GE-Proton in Settings → Proton, then launch the game again.");
+    }
+}
+
 /// Outcome of a watched game process.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExitVerdict {
@@ -356,6 +389,40 @@ fsync: up and running.
 00a4:err:ntoskrnl:ZwLoadDriver failed to create driver L\"winebth\": c0000142
 013c:err:openxr:get_vulkan_extensions Error getting openxr_vulkan_instance_extensions, status 0x2.
 ";
+
+    #[test]
+    fn system_wine_failures_suggest_ge_proton() {
+        for code in [53, 1] {
+            let verdict = classify_exit(
+                Some(code),
+                false,
+                Duration::from_secs(1),
+                "fsync: up and running.",
+                false,
+            );
+            let ExitVerdict::Failed(mut detail) = verdict else {
+                panic!("expected an early failure");
+            };
+            add_system_wine_hint(&mut detail, "linux", true, false);
+            assert!(detail.contains(&format!("code {code}")));
+            assert!(detail.contains("Install GE-Proton in Settings → Proton"));
+            let once = detail.clone();
+            add_system_wine_hint(&mut detail, "linux", true, false);
+            assert_eq!(detail, once);
+        }
+        let mut detail = "failed".to_string();
+        add_system_wine_hint(&mut detail, "linux", true, true);
+        assert!(detail.contains("Select an installed Proton build in Settings → Proton"));
+    }
+
+    #[test]
+    fn proton_and_non_linux_failures_get_no_system_wine_hint() {
+        for (os, wine) in [("linux", false), ("windows", true), ("macos", true)] {
+            let mut detail = "failed".to_string();
+            add_system_wine_hint(&mut detail, os, wine, false);
+            assert_eq!(detail, "failed");
+        }
+    }
 
     #[test]
     fn fsync_line_is_informational() {

@@ -31,6 +31,23 @@ impl LaunchCommand {
     }
 }
 
+/// Automatic selection for an Epic, GOG or Amazon Windows game that is
+/// launched without its store engine: use Proton when one is installed.
+/// A prefix recorded on the game itself stays on Wine, because Proton
+/// uses a different prefix layout. Native games are never changed.
+pub fn prefer_proton_for_store_game(game: &mut Game, os: &str, builds: &[ProtonBuild]) {
+    if os == "linux"
+        && !builds.is_empty()
+        && matches!(
+            game.store,
+            crate::model::Store::Epic | crate::model::Store::Gog | crate::model::Store::Amazon
+        )
+        && matches!(game.launch, LaunchKind::Wine { prefix: None })
+    {
+        game.launch = LaunchKind::Proton { proton: None };
+    }
+}
+
 /// Build the command for a game. `proton_builds` and `umu` describe
 /// what the Linux host offers; they are ignored on other profiles.
 pub fn build_command(
@@ -248,6 +265,54 @@ mod tests {
             path: PathBuf::from("/steam/compatibilitytools.d/GE-Proton9-20"),
             source: ProtonSource::Custom,
         }]
+    }
+
+    #[test]
+    fn store_wine_games_automatically_prefer_proton_on_linux() {
+        for store in [Store::Epic, Store::Gog, Store::Amazon] {
+            let mut game = proton_game();
+            game.store = store;
+            game.launch = LaunchKind::Wine { prefix: None };
+
+            let mut none = game.clone();
+            prefer_proton_for_store_game(&mut none, "linux", &[]);
+            assert_eq!(none.launch, LaunchKind::Wine { prefix: None });
+
+            let mut mac = game.clone();
+            prefer_proton_for_store_game(&mut mac, "macos", &builds());
+            assert_eq!(mac.launch, LaunchKind::Wine { prefix: None });
+
+            let mut custom = game.clone();
+            custom.launch = LaunchKind::Wine {
+                prefix: Some(PathBuf::from("/prefix")),
+            };
+            prefer_proton_for_store_game(&mut custom, "linux", &builds());
+            assert!(matches!(
+                custom.launch,
+                LaunchKind::Wine { prefix: Some(_) }
+            ));
+
+            let mut native = game.clone();
+            native.launch = LaunchKind::Native;
+            prefer_proton_for_store_game(&mut native, "linux", &builds());
+            assert_eq!(native.launch, LaunchKind::Native);
+
+            prefer_proton_for_store_game(&mut game, "linux", &builds());
+            let umu = build_command_for(&game, "linux", &builds(), true, None).unwrap();
+            assert_eq!(umu.program, "umu-run");
+            let direct = build_command_for(&game, "linux", &builds(), false, None).unwrap();
+            assert_eq!(
+                PathBuf::from(direct.program),
+                PathBuf::from("/steam/compatibilitytools.d/GE-Proton9-20").join("proton")
+            );
+        }
+        for store in [Store::Manual, Store::Steam] {
+            let mut game = proton_game();
+            game.store = store;
+            game.launch = LaunchKind::Wine { prefix: None };
+            prefer_proton_for_store_game(&mut game, "linux", &builds());
+            assert_eq!(game.launch, LaunchKind::Wine { prefix: None });
+        }
     }
 
     #[test]

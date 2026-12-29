@@ -1641,10 +1641,7 @@ fn proton_builds() -> Vec<proton::ProtonBuild> {
 async fn install_ge_proton() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(|| {
         let roots = steam::SteamConnector::detect_roots();
-        let root = roots
-            .first()
-            .cloned()
-            .unwrap_or_else(|| omniplay_core::config_dir().join("steam"));
+        let root = runners::legacy_installer_root(&roots);
         let release = geproton::fetch_latest_ge().map_err(|e| e.to_string())?;
         let tag = release.tag.clone();
         geproton::install_ge(&release, &root).map_err(|e| e.to_string())?;
@@ -1852,6 +1849,18 @@ struct GameTrack {
     /// The spawned process only asks a launcher to start the game and
     /// exits right away (Epic Games Launcher URI).
     handoff: bool,
+    /// The game ran with the plain system Wine on Linux.
+    system_wine: bool,
+    /// A Proton build was installed at launch time.
+    proton_installed: bool,
+}
+
+impl GameTrack {
+    fn with_system_wine(mut self, system_wine: bool, proton_installed: bool) -> Self {
+        self.system_wine = system_wine;
+        self.proton_installed = proton_installed;
+        self
+    }
 }
 
 impl GameTrack {
@@ -2008,6 +2017,14 @@ fn watch_game_child(
                     }
                 }
             }
+        }
+        if let launch_status::ExitVerdict::Failed(detail) = &mut verdict {
+            launch_status::add_system_wine_hint(
+                detail,
+                std::env::consts::OS,
+                track.system_wine,
+                track.proton_installed,
+            );
         }
         if track.method.is_some() {
             let mut lines = vec![
@@ -2301,6 +2318,12 @@ async fn launch_game(
                 .as_ref()
                 .map(|p| p.display().to_string())
                 .unwrap_or_else(|| "wine".to_string());
+            let backend_system_wine = cfg!(target_os = "linux")
+                && matches!(compat, Compat::Wine { .. })
+                && wine_runner.as_ref().is_none_or(|_| {
+                    chosen_runner.is_some_and(|r| r.source == runners::RunnerSource::System)
+                });
+            let proton_installed = !builds.is_empty();
             if matches!(compat, Compat::Wine { .. })
                 && wine_runner.is_none()
                 && backends::find_on_path("wine").is_none()
@@ -2380,6 +2403,7 @@ async fn launch_game(
                                     exe_name,
                                     install_dir,
                                     handoff: true,
+                                    ..GameTrack::default()
                                 },
                                 start_launch_log(
                                     &game.id,
@@ -2461,7 +2485,13 @@ async fn launch_game(
                         full_args.join(" ")
                     ));
                     let child = proc.spawn().map_err(|e| {
-                        let msg = format!("Could not start {} ({program}): {e}", game.title);
+                        let mut msg = format!("Could not start {} ({program}): {e}", game.title);
+                        launch_status::add_system_wine_hint(
+                            &mut msg,
+                            std::env::consts::OS,
+                            backend_system_wine,
+                            proton_installed,
+                        );
                         record_launch_error(&game.id, &game.title, &msg);
                         msg
                     })?;
@@ -2507,6 +2537,8 @@ async fn launch_game(
                                 .map(|d| d.to_string_lossy().to_string())
                                 .or(install_dir),
                             handoff: false,
+                            system_wine: backend_system_wine,
+                            proton_installed,
                         },
                         log,
                     );
@@ -2532,12 +2564,26 @@ async fn launch_game(
                         }
                     }
                 }
+                // Native Linux GOG games do not pass a Wine prefix.
+                let backend_system_wine = backend_system_wine
+                    && bcmd
+                        .args
+                        .iter()
+                        .take_while(|a| a.as_str() != "--wrapper")
+                        .any(|a| a == "--wine-prefix");
                 let mut proc = bcmd.command_visible();
                 proc.stdout(Stdio::piped()).stderr(Stdio::piped());
                 let session = launch_status::new_session_token(&game.id);
                 proc.env(launch_status::SESSION_ENV, &session);
                 let child = proc.spawn().map_err(|e| {
-                    let msg = format!("Could not start {} ({}): {e}", game.title, bcmd.display());
+                    let mut msg =
+                        format!("Could not start {} ({}): {e}", game.title, bcmd.display());
+                    launch_status::add_system_wine_hint(
+                        &mut msg,
+                        std::env::consts::OS,
+                        backend_system_wine,
+                        proton_installed,
+                    );
                     record_launch_error(&game.id, &game.title, &msg);
                     msg
                 })?;
@@ -2550,7 +2596,7 @@ async fn launch_game(
                     game.title.clone(),
                     auto_gm,
                     session,
-                    GameTrack::default(),
+                    GameTrack::default().with_system_wine(backend_system_wine, proton_installed),
                     log,
                 );
                 return Ok(format!("Launching {}…", game.title));
@@ -2586,6 +2632,9 @@ async fn launch_game(
             _ => {}
         }
     }
+    if chosen_runner.is_none() {
+        launch::prefer_proton_for_store_game(&mut game, std::env::consts::OS, &builds);
+    }
     if let Some(p) = wanted_proton {
         match &mut game.launch {
             LaunchKind::Proton { proton } | LaunchKind::Umu { proton } => {
@@ -2615,6 +2664,13 @@ async fn launch_game(
         }
     }
 
+    let system_wine = cfg!(target_os = "linux")
+        && matches!(game.launch, LaunchKind::Wine { .. })
+        && wine_runner.as_ref().map_or(command.program == "wine", |_| {
+            chosen_runner.is_some_and(|r| r.source == runners::RunnerSource::System)
+        });
+    let proton_installed = !builds.is_empty();
+
     let is_uri = matches!(game.launch, LaunchKind::StoreUri { .. });
     if !is_uri {
         command.args.extend(launcher_args);
@@ -2635,11 +2691,17 @@ async fn launch_game(
     let session = launch_status::new_session_token(&game.id);
     cmd.env(launch_status::SESSION_ENV, &session);
     let child = cmd.spawn().map_err(|e| {
-        let msg = format!(
+        let mut msg = format!(
             "Could not start {} ({} {}): {e}",
             game.title,
             command.program,
             command.args.join(" ")
+        );
+        launch_status::add_system_wine_hint(
+            &mut msg,
+            std::env::consts::OS,
+            system_wine,
+            proton_installed,
         );
         record_launch_error(&game.id, &game.title, &msg);
         msg
@@ -2665,7 +2727,7 @@ async fn launch_game(
             game.title.clone(),
             auto_gm,
             session,
-            GameTrack::default(),
+            GameTrack::default().with_system_wine(system_wine, proton_installed),
             log,
         );
     }
