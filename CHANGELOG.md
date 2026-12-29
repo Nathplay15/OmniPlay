@@ -9,6 +9,12 @@
   - Added path-safe `list_launch_logs`, `read_launch_log` and `clear_launch_logs` Tauri commands (sanitized game folders, validated session ids, symlinks outside the logs folder rejected).
 
 - **Close Steam when game ends**: Steam games launched from OmniPlay now appear in the App Switcher while running and disappear when they end. **Settings → Steam → Close Steam when game ends** (default on) closes Steam started by OmniPlay after a configurable delay (default 30 seconds), waiting for cloud saves, downloads, and other games.
+- **Compatibility tool manager (Linux)**:
+  - Added `omniplay_core::runners`: detects Proton and Wine builds from Steam, `compatibilitytools.d` (GE-Proton and other custom tools), Heroic and Lutris (native and Flatpak) and system Wine, and reports umu-launcher availability.
+  - Lists GE-Proton releases from the GitHub releases API and installs any of them with SHA-512 verification (`.sha512sum`), live download/verify/extract progress, staged extraction, and safe removal limited to GE-Proton directories inside `compatibilitytools.d`.
+  - Global default runner (Settings → Proton) and per-game override (Game settings → Proton build) now accept Wine builds as well as Proton builds, including Heroic/Lutris Proton builds, and are applied at launch for Epic, GOG, Amazon, itch.io and manual games.
+  - Per-game shader cache report (Proton `shadercache`, DXVK and VKD3D cache files, Steam `shadercache/<appid>`) with a **Clear shader cache** action in Game settings, plus shared Mesa/NVIDIA cache sizes and cleanup in Settings → Proton. Deletion only touches known cache paths and never follows symlinks.
+  - The manager and shader cache controls are hidden on Windows and macOS.
 - **Multiple user profiles & parental controls**:
   - Added `omniplay_core::users`: local profiles with name, avatar and color, per-profile favorites, recent games, hidden games and UI preferences, stored in `profiles.json` (atomic writes, `0600` on Unix). Existing installs get a single default admin profile and behave exactly as before; older profile layouts are migrated on load.
   - Added a controller- and keyboard-navigable profile picker at startup (only when more than one profile exists) and a profile switcher in the guide sidebar.
