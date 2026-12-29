@@ -186,6 +186,12 @@ check("handheld_recommendation" in shell and "pick_random_game" in shell,
       "handheld/shuffle core commands missing in shell")
 check("allowCountries=FR" not in shell,
       "free games API still hardcoded to FR")
+check("fetch_game_hltb" in shell and "fetch_game_achievements" in shell,
+      "HLTB / achievements commands missing in shell")
+check("list_game_screenshots" in shell and "import_game_screenshot" in shell,
+      "screenshot gallery commands missing in shell")
+check('"shot-lightbox"' in js and 'id="shot-lightbox"' in html,
+      "screenshot lightbox missing or not registered in OVERLAY_IDS")
 
 if failures:
     print("UI QA failures:")
