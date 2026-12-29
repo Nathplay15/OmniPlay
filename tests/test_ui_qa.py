@@ -114,6 +114,20 @@ check("Rescan after installing" not in js,
 check('id="hero"' in html and "hero-bg" in html, "hero section missing")
 check("blur(28px)" in css, "hero blurred cover backdrop missing")
 check("renderHero" in js and "hero-play" in js, "hero not wired")
+# Store logos: every known store has a mark, rendered as an accessible SVG.
+store_labels_block = re.search(r"const STORE_LABELS = \{(.*?)\n\};", js, re.S)
+store_svgs_block = re.search(r"const STORE_SVGS = \{(.*?)\n\};", js, re.S)
+if store_labels_block and store_svgs_block:
+    label_ids = set(re.findall(r"^\s+(\w+):", store_labels_block.group(1), re.M))
+    icon_ids = set(re.findall(r"^\s+(\w+):", store_svgs_block.group(1), re.M))
+    check(label_ids <= icon_ids, "store logo missing for a labeled store")
+else:
+    check(False, "store logo definitions missing")
+check('viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet" fill="currentColor"' in js,
+      "store logos must use a centered, currentColor SVG")
+check('role="img" aria-label="' in js,
+      "store logos must include accessible store names")
+
 check("STORE_COLORS" in js and "store-badge" in js, "store colors/badges missing")
 check("<details>" in js and "store-logo" in js, "store cards not short/collapsed")
 check("install_game" in js, "install from OmniPlay not wired")
