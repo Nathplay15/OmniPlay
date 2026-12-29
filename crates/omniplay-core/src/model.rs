@@ -19,6 +19,8 @@ pub enum Store {
     /// A game or application added by hand by the user: DRM-free titles,
     /// recompiled games, emulators, tools, anything executable.
     Manual,
+    /// A ROM from the user's own ROM folders, launched with an installed emulator.
+    Emulation,
 }
 
 impl Store {
@@ -35,6 +37,7 @@ impl Store {
             Store::Xbox => "xbox",
             Store::BattleNet => "battlenet",
             Store::Manual => "manual",
+            Store::Emulation => "emulation",
         }
     }
 
@@ -57,6 +60,7 @@ impl Store {
             Store::Xbox => "Xbox",
             Store::BattleNet => "Battle.net",
             Store::Manual => "Manual",
+            Store::Emulation => "Emulation",
         }
     }
 
@@ -73,7 +77,8 @@ impl Store {
             | Store::Gog
             | Store::Amazon
             | Store::Itch
-            | Store::Manual => Integration::Full,
+            | Store::Manual
+            | Store::Emulation => Integration::Full,
             Store::Ea | Store::Ubisoft | Store::Xbox | Store::BattleNet => Integration::DetectOnly,
         }
     }

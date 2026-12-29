@@ -302,6 +302,8 @@
           <p class="setting-hint">Executables in these folders join the library as manual games.</p>
           <ul id="set-scan-folders" class="folder-list"></ul></div>
         <div class="setting-row"><label><input id="set-hide-not-installed" type="checkbox"> Hide games that are not installed</label></div>
+        <div class="setting-row" data-non-windows hidden><label><input id="set-only-playable" type="checkbox"> Only playable games (hide Windows-only games without cloud play)</label></div>
+        <div class="setting-row" data-non-windows hidden><div><strong>Microsoft Store / Xbox</strong><p class="setting-hint">The Microsoft Store is Windows-only. Microsoft Store and PC Game Pass games cannot be installed or launched locally on this operating system, and this library is not scanned. Use Xbox Cloud Gaming for supported titles.</p></div></div>
         <div class="setting-row"><label><input id="set-merge-dupes" type="checkbox" checked> Merge duplicate games across stores</label></div>
       </div>
       <div class="settings-page" data-page="downloads" hidden>
@@ -845,6 +847,7 @@
     </div>
   </div>
   <p id="stores-status" role="status" class="status-pill" hidden></p>
+  <p id="stores-msstore-notice" class="setting-hint" data-non-windows hidden data-summary="Microsoft Store and PC Game Pass games are Windows-only. This library is not scanned on this operating system. Supported titles can be played with Xbox Cloud Gaming.">The Microsoft Store is Windows-only. Microsoft Store and PC Game Pass games cannot be installed or launched locally on this operating system, and this library is not scanned. Use Xbox Cloud Gaming for supported titles.</p>
   <div id="stores-list"></div>
 
   <div class="manual-box">
@@ -1244,6 +1247,7 @@
 
 <script src="profiles.js"></script>
 <script src="app.js"></script>
+<script src="emulation.js"></script>
 <script src="stats.js"></script>
 <!-- Controller-navigable On-Screen Keyboard -->
 <div id="osk-modal" class="osk-modal" hidden role="dialog" aria-modal="true" aria-label="On-screen keyboard">
