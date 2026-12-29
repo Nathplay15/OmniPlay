@@ -33,7 +33,7 @@ screen, community translations, annual Wrapped recap.
 See docs/features.md for what each module does and what transport
 or platform wiring remains.
 
-## Shipped (v0.3.0 – v0.9.0)
+## Shipped (v0.3.0 – v0.10.0)
 
 - [x] Epic connector wiring through Legendary (in-app WebView OAuth, library, install/uninstall, direct launch via `--json` + Proton on Linux)
 - [x] GOG connector wiring through gogdl (in-app OAuth, owned + installed library, download, native Linux & Proton launch)
@@ -59,10 +59,14 @@ or platform wiring remains.
 - [x] **Handheld Performance Recommendations** & **Quick Shuffle** (*Surprise Me!*) wired from `omniplay-core` into the Quick Console drawer
 - [x] **Invisible Steam & Optional SteamCMD**: silent background Steam client orchestration per OS (preserving DRM/Steamworks), live `appmanifest_*.acf` install progress, optional SteamCMD CLI downloads, and controller-navigable **Settings → Steam**
 - [x] **Per-Game & Global Controller Remapping UI**: full 18-button remapping, built-in presets, stick deadzone, Y-axis inversion, and turbo toggles persisted per game (with global default inheritance) and applied at launch via `SDL_GAMECONTROLLERCONFIG`
+- [x] **HowLongToBeat, Achievements & Screenshots in Game Detail**: display main story / Main + Sides / completionist playtimes (cached locally), Steam Web API achievements with icons & rarity percentages (graceful fallback for other stores), and per-game local screenshot gallery with fullscreen controller-navigable lightbox.
+- [x] **Security Hardening**: stricter launch URI and Xbox Cloud URL validation, private configuration file creation, and hardened HTML escaping and artwork URL filtering
+- [x] **Controller-first Modals & Drawers**: full gamepad and keyboard navigation without input reaching the background UI
+- [x] **More Reliable Game Launch Tracking**: clearer launch errors for Epic and other watched games (informational Wine/Proton output is no longer treated as an error), and tracking of detached Wine/Proton processes
+- [x] **Modernized CI & Release Packaging**: updated workflow actions, Rust caching, pinned macOS runners, fixed Windows release-notes extraction, and independent Flatpak publishing
 
 ## Upcoming (v1.0.0)
 
-- [x] **HowLongToBeat, Achievements & Screenshots in Game Detail**: display main story / Main + Sides / completionist playtimes (cached locally), Steam Web API achievements with icons & rarity percentages (graceful fallback for other stores), and per-game local screenshot gallery with fullscreen controller-navigable lightbox.
 - [ ] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*).
 - [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions (quick-link button added; Amazon's GraphQL endpoint currently returns HTTP 403 without session cookies, so live drops await an official public API).
 - [ ] **Real-hardware & live-account validation**: end-to-end testing on ROG Xbox Ally X, Apple Silicon macOS, Linux handhelds, and live Steam / Epic / GOG / Amazon / itch.io accounts.

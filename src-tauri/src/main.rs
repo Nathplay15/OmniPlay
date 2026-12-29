@@ -3059,7 +3059,7 @@ async fn fetch_free_games() -> Result<Vec<FreeGameOffer>, String> {
             .new_agent();
         let mut resp = agent
             .get(endpoint)
-            .header("User-Agent", "OmniPlay/0.9")
+            .header("User-Agent", "OmniPlay/0.10")
             .call()
             .map_err(|e| format!("Could not reach Epic Free Games API: {e}"))?;
         let text = resp
