@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- **Handheld Big Picture UX (ROG Ally X & Windows/Linux handhelds)**: hardware auto-detection, `--big-picture` boot & fast cold start, Modern Standby sleep/resume recovery, in-game Quick Menu (volume, brightness, driver-free power modes, Resume/Close game, screenshot), sticky top bar with battery & Wi-Fi, built-in controller On-Screen Keyboard, touch/swipe support, navigation haptics, and 120 Hz compositor-only animations.
+
 ## Unreleased
 
 - **Fixed Epic Games launches that exit right after starting (for example Hob, "exited with code 53")**:
