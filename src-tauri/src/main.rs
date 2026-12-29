@@ -10,6 +10,7 @@
 use omniplay_core::artwork::{self, ArtworkCandidate, ArtworkStore, GameArtwork};
 use omniplay_core::backends::{self, BackendConnector, Compat, NileLogin};
 use omniplay_core::config::{AppConfig, GameOptions, GameOptionsStore};
+use omniplay_core::controllers::{ControllerPreset, ControllerProfile};
 use omniplay_core::emulators::{self, EmulatorInfo, RomEntry, System};
 use omniplay_core::gaming_mode::{self, GamingModeHandle, SystemStatus};
 use omniplay_core::handheld::{self, HandheldReadings, PerfSettings};
@@ -254,10 +255,45 @@ fn get_game_options(id: String) -> GameOptions {
 }
 
 #[tauri::command]
-fn save_game_options(id: String, options: GameOptions) -> Result<String, String> {
+fn save_game_options(id: String, mut options: GameOptions) -> Result<String, String> {
+    if let Some(profile) = options.controller_profile.as_mut() {
+        profile.game_id = id.clone();
+        *profile = profile.sanitized();
+    }
     let mut store = GameOptionsStore::load();
     store.set(&id, options).map_err(|e| e.to_string())?;
     Ok("Game options saved.".into())
+}
+
+#[tauri::command]
+fn controller_presets() -> Vec<ControllerPreset> {
+    ControllerProfile::presets()
+}
+
+#[tauri::command]
+fn controller_preset_profile(game_id: String, preset_id: String) -> Option<ControllerProfile> {
+    ControllerProfile::from_preset(&game_id, &preset_id)
+}
+
+#[tauri::command]
+fn get_default_controller_profile() -> Option<ControllerProfile> {
+    AppConfig::load().default_controller_profile
+}
+
+#[tauri::command]
+fn save_default_controller_profile(
+    profile: Option<ControllerProfile>,
+) -> Result<Option<ControllerProfile>, String> {
+    let mut cfg = AppConfig::load();
+    let cleaned = profile
+        .map(|mut p| {
+            p.game_id = "default".to_string();
+            p.sanitized()
+        })
+        .filter(|p| !p.is_identity());
+    cfg.default_controller_profile = cleaned.clone();
+    cfg.save().map_err(|e| e.to_string())?;
+    Ok(cleaned)
 }
 
 // ---- Manual games --------------------------------------------------
@@ -1059,7 +1095,9 @@ fn launch_game(
 ) -> Result<String, String> {
     let mut game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
     let cfg = AppConfig::load();
-    let options = GameOptionsStore::load().get(&id);
+    let options = GameOptionsStore::load()
+        .get(&id)
+        .with_default_controller(cfg.default_controller_profile.as_ref());
     let roots = steam::SteamConnector::detect_roots();
     let builds = proton::detect_proton_builds(&roots);
     let wanted_proton = options
@@ -2397,6 +2435,10 @@ fn main() {
             save_store_key,
             get_game_options,
             save_game_options,
+            controller_presets,
+            controller_preset_profile,
+            get_default_controller_profile,
+            save_default_controller_profile,
             store_connect,
             store_connect_code,
             store_disconnect,
