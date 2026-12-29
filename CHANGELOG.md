@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Microsoft Store platform availability**: On Linux and macOS, Microsoft Store and PC Game Pass library scanning is skipped, and native installation and launching of these games are blocked in both the interface and the backend. Such games appear greyed out with a Windows-only badge, offer **Play in the cloud** when Xbox Cloud Gaming supports the title, and can be hidden with **Only playable**. Settings and Stores & accounts explain the limitation. Windows behaviour is unchanged. EA app, Ubisoft Connect, Battle.net and Rockstar Windows launchers now use Wine or Proton outside Windows and are never started directly there.
+
 - **ROM library & emulation**:
   - Added an `emulation` store backend (`omniplay-core::rom_library`): ROM folders added in Console Hub are scanned recursively by extension and folder name into NES, SNES, Nintendo 64, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Mega Drive / Genesis, PlayStation, PlayStation 2, PSP, GameCube, Wii, Switch and arcade. Cue sheets hide their `.bin` tracks, `.m3u` playlists group multi-disc sets, and BIOS folders are skipped.
   - ROMs join the unified library with a system badge and a controller-focusable system filter.
