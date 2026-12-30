@@ -86,6 +86,7 @@ or platform wiring remains.
 
 ## Unreleased
 
+- [x] **First-launch Setup Wizard**: welcome and language, store detection and sign-in, GE-Proton on Linux, console mode with handheld detection and start at sign-in, optional profiles and parental controls, import summary. Skippable, remembered, reopenable from Settings.
 - [x] **Readability and accessibility**: high-contrast theme, larger text and touch targets, stronger focus indicator, and improved screen reader labels (see [accessibility.md](accessibility.md)).
 
 ## Upcoming (v1.0.0)
@@ -103,9 +104,10 @@ or platform wiring remains.
 ## Planned (post-1.0)
 
 - [x] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG (`gogdl`) before launch and after exit, with 3-way conflict prompts, automatic local backups, per-game toggles, and Game Details status (see [docs/cloud-saves.md](cloud-saves.md)).
-- [ ] **Achievements Beyond Steam**: support GOG and Epic achievements, plus RetroAchievements for emulated games.
+- [x] **Achievements Beyond Steam**: GOG Galaxy, Epic Games (Legendary metadata + GraphQL with honest catalog/fallback handling), and RetroAchievements for emulated ROMs with hash/title matching, local caching, and Settings UI (see `docs/achievements.md`).
 - [x] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld (see `docs/streaming.md`).
 - [x] **Handheld Extras**: opt-in per-watt TDP control (Quick Menu & per-game profiles with safe clamping and exit/crash restore), M1/M2 back paddle remapping, and gyro aim configuration on ROG Ally X and other handhelds (see `docs/handheld-hardware.md`).
+
 
 ## Non-goals
 

@@ -4231,6 +4231,51 @@ async fn fetch_game_hltb(
         .map_err(|e| e.to_string())
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+struct RetroAchievementsStatus {
+    configured: bool,
+    username: String,
+}
+
+#[tauri::command]
+fn get_retroachievements_status() -> RetroAchievementsStatus {
+    let cfg = AppConfig::load();
+    let username = cfg.retroachievements_username().unwrap_or_default();
+    let configured = !username.is_empty() && cfg.retroachievements_api_key().is_some();
+    RetroAchievementsStatus {
+        configured,
+        username,
+    }
+}
+
+#[tauri::command]
+fn save_retroachievements_credentials(
+    username: String,
+    api_key: String,
+    clear: Option<bool>,
+) -> Result<RetroAchievementsStatus, String> {
+    profiles_cmd::check_settings_allowed()?;
+    let mut cfg = AppConfig::load();
+    if clear.unwrap_or(false) {
+        cfg.retroachievements_username = None;
+        cfg.retroachievements_api_key = None;
+    } else {
+        let u = username.trim().to_string();
+        let k = api_key.trim().to_string();
+        cfg.retroachievements_username = (!u.is_empty()).then_some(u);
+        if !k.is_empty() {
+            cfg.retroachievements_api_key = Some(k);
+        }
+    }
+    cfg.save().map_err(|e| e.to_string())?;
+    let username = cfg.retroachievements_username().unwrap_or_default();
+    let configured = !username.is_empty() && cfg.retroachievements_api_key().is_some();
+    Ok(RetroAchievementsStatus {
+        configured,
+        username,
+    })
+}
+
 #[tauri::command]
 async fn fetch_game_achievements(
     state: State<'_, AppState>,
@@ -4631,6 +4676,8 @@ fn main() {
             playtime_stats,
             fetch_game_hltb,
             fetch_game_achievements,
+            get_retroachievements_status,
+            save_retroachievements_credentials,
             list_game_screenshots,
             import_game_screenshot,
             fetch_free_games,
