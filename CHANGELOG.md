@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Readability and accessibility**: Settings → Appearance now groups text size (Default, Large, Extra large), a high-contrast theme targeting WCAG AAA, and a stronger focus indicator. Preferences are saved per profile and the new labels are translated into all 14 languages. Larger text also enlarges touch targets and reflows Big Picture and desktop layouts.
+- **Screen reader support**: navigation, game cards, play buttons, form fields, icon-only buttons, and the Quick Menu expose accessible names and states.
+
+### Fixed
+
+- **Default contrast**: improved muted text, placeholders, Play buttons, all accent themes, controller hints, and text over game artwork to meet WCAG AA.
+- **Handheld, Quick Menu and on-screen keyboard styles**: closed an unterminated CSS rule that prevented the stylesheet section for handheld layouts, the Quick Menu, and the on-screen keyboard from applying correctly.
+
 ## 0.12.0 - 2026-12-30
 
 OmniPlay 0.12.0 adds custom pinned smart collections for each profile and makes in-game screenshots and the Quick Menu controls work on KDE Plasma and in the Flatpak build.

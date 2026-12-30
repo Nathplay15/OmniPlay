@@ -2610,6 +2610,7 @@ function applyTextScale() {
   const scale = scales[textScaleIndex] || 1;
   document.documentElement.style.setProperty("--text-scale", String(scale));
   localStorage.setItem("omniplay-text-scale", String(textScaleIndex));
+  window.OmniPlayAccessibility?.apply();
 }
 
 function openSettings() {
