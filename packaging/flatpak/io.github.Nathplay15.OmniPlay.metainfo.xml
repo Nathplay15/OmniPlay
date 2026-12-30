@@ -13,6 +13,13 @@
   <launchable type="desktop-id">io.github.Nathplay15.OmniPlay.desktop</launchable>
   <url type="homepage">https://github.com/Nathplay15/OmniPlay</url>
   <releases>
+    <release version="0.12.0" date="2026-12-30">
+      <description>
+        <p>Adds custom pinned smart collections for each user profile.
+        Fixes in-game screenshots and makes screenshots, volume, brightness,
+        and power mode controls work on KDE Plasma and in the Flatpak build.</p>
+      </description>
+    </release>
     <release version="0.11.0" date="2026-12-29">
       <description>
         <p>Adds a handheld Big Picture mode with an in-game Quick Menu,
