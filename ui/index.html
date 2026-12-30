@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="collections.css">
 <link rel="stylesheet" href="accessibility.css">
 <link rel="stylesheet" href="streaming.css">
+<link rel="stylesheet" href="cloud-saves.css">
 </head>
 <body>
 <div id="ambient" aria-hidden="true"></div>
@@ -1128,6 +1129,21 @@
     <p id="gd-description" class="gd-desc"></p>
   </div>
 
+
+  <div id="gd-cloud-saves-card" class="panel-card gd-insights-card" hidden>
+    <div class="gd-section-head">
+      <div class="gd-section-title">
+        <h3 data-i18n="cs_title">Cloud saves</h3>
+        <span id="gd-cs-pill" class="hero-pill" hidden></span>
+      </div>
+      <div class="gd-section-actions">
+        <button id="gd-cs-resolve" type="button" class="btn-play" hidden data-i18n="cs_resolve_conflict">Resolve conflict</button>
+        <button id="gd-cs-sync" type="button" class="btn-glass" hidden data-i18n="cs_sync_now">Sync now</button>
+      </div>
+    </div>
+    <div id="gd-cs-body" class="cs-body"></div>
+  </div>
+
   <div id="gd-hltb-card" class="panel-card gd-insights-card">
     <div class="gd-section-head">
       <h3 data-i18n="gd_hltb">HowLongToBeat</h3>
@@ -1269,6 +1285,37 @@
 <script src="accessibility.js"></script>
 <script src="streaming-i18n.js"></script>
 <script src="streaming.js"></script>
+<script src="cloud-saves-i18n.js"></script>
+<script src="cloud-saves.js"></script>
+
+<div id="cloud-conflict-modal" class="cs-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="cs-conflict-title">
+  <div class="cs-modal-card">
+    <div>
+      <h2 id="cs-conflict-title" data-i18n="cs_conflict_title">Cloud save conflict</h2>
+      <p id="cs-conflict-sub" class="panel-sub"></p>
+    </div>
+    <p id="cs-conflict-reason"></p>
+    <div class="cs-conflict-compare">
+      <div class="cs-conflict-side">
+        <span class="tele-label" data-i18n="cs_conflict_local">Local saves</span>
+        <strong id="cs-conflict-local-info"></strong>
+      </div>
+      <div class="cs-conflict-side">
+        <span class="tele-label" data-i18n="cs_conflict_cloud">Cloud saves</span>
+        <strong id="cs-conflict-cloud-info"></strong>
+      </div>
+    </div>
+    <p class="cs-conflict-safety" data-i18n="cs_conflict_safety">Your local saves are automatically backed up before any cloud download.</p>
+    <div class="cs-modal-actions">
+      <button id="cs-conflict-use-cloud" type="button" class="btn-play" data-i18n="cs_use_cloud">Use cloud saves</button>
+      <button id="cs-conflict-keep-local" type="button" class="btn-glass" data-i18n="cs_keep_local">Keep local saves</button>
+      <button id="cs-conflict-skip" type="button" class="btn-ghost" data-i18n="cs_skip_launch">Launch without syncing</button>
+      <button id="cs-conflict-cancel" type="button" class="btn-ghost" data-i18n="cs_cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+
 <!-- Controller-navigable On-Screen Keyboard -->
 <div id="osk-modal" class="osk-modal" hidden role="dialog" aria-modal="true" aria-label="On-screen keyboard">
   <div class="osk-shell">

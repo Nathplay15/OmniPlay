@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Epic & GOG Cloud Saves**: automatic pre-launch and post-exit cloud save synchronization for Epic Games (via Legendary) and GOG (via `gogdl`), with conservative 3-way conflict detection, automatic local save backups before every download (with one-click restore), per-game enable/disable toggle, optional custom save folder override, Game Details status card (plus a read-only Steam Cloud badge for Steam games), and a controller/touch-friendly conflict resolution dialog translated into all 14 UI languages. See `docs/cloud-saves.md`.
 - **Local game streaming (Moonlight & Sunshine)**:
   - **Moonlight client integration**: auto-detects Moonlight Qt across Windows, Linux (native and Flatpak `com.moonlight_stream.Moonlight`), and macOS, with direct links to official downloads when missing. Supports managing multiple saved gaming PCs with per-host quality presets (Saver 720p30, Balanced 1080p60, Max 1440p60, or custom resolution/FPS/bitrate/fullscreen/host-audio), Wake-on-LAN, 4-digit PIN pairing (`moonlight pair --pin`), host app discovery (`moonlight list`), and direct stream launching (`moonlight stream`).
   - **Stream from PC in Big Picture**: discovered host apps appear in a dedicated **Stream from PC** shelf on Home and can be launched with a controller, touch, or keyboard; all host form fields support the built-in On-Screen Keyboard and all 14 UI languages.
