@@ -9,6 +9,7 @@ pub mod artwork;
 pub mod backend_install;
 pub mod backends;
 pub mod cleanup;
+pub mod cloud_saves;
 pub mod collections;
 pub mod config;
 pub mod connector;

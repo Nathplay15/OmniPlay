@@ -1005,6 +1005,7 @@ const ADVANCED_FEATURES = [
     ["Graphics recommendations", "graphics", "logic", "Recommended settings per game and machine."],
   ]],
   ["Saves, sync and streaming", [
+    ["Epic & GOG Cloud Saves", "cloud_saves", "working", "Automatic pre-launch and post-exit cloud save sync for Epic (Legendary) and GOG (gogdl) with conflict prompts and local backups."],
     ["Universal Save Sync", "savesync", "working", "Snapshot game save folders to your NAS / Nextcloud / USB folder in Console Hub → Save Sync.", "tools"],
     ["Transfer between Ally and PC", "transfer", "logic", "Resume-aware LAN transfer planning; files move, licenses never do."],
     ["Stream & Wake-on-LAN", "streaming", "working", "Wake your host PC (WoL) and launch Moonlight stream in Console Hub → Streaming.", "tools"],
@@ -1981,6 +1982,7 @@ async function playFocused() {
       const message = await invoke(cmd, { id: item.id });
       toast(message);
     } catch (e) {
+      if (String(e).includes("CLOUD_SAVE_CONFLICT:")) return;
       if (item.installed) toastLaunchFailure(`Could not launch ${item.title}: ${e}`, item.id);
       else toast(`Could not launch ${item.title}: ${e}`);
       return;
@@ -2011,7 +2013,7 @@ function toggleFavorite() {
 
 const PANEL_IDS = ["stores", "downloads-panel", "tools-panel", "cloud-panel", "free-panel", "settings", "updates", "advanced", "game-settings", "game-detail"];
 
-const OVERLAY_IDS = ["profiles-overlay", "launch-log-modal", "shot-lightbox", "quit-dialog", "switcher-overlay", "firstrun", "quick-panel", "feature-panel"];
+const OVERLAY_IDS = ["profiles-overlay", "launch-log-modal", "shot-lightbox", "quit-dialog", "switcher-overlay", "firstrun", "quick-panel", "feature-panel", "cloud-conflict-modal"];
 
 function openPanel() {
   for (const id of PANEL_IDS) {
@@ -3061,6 +3063,7 @@ async function openGameDetail(item = focusedItem()) {
   loadGameHltb(item, false);
   loadGameAchievements(item, false);
   loadGameScreenshots(item);
+  window.OmniCloudSaves?.refreshDetail(item);
 
   const pdbEl = document.getElementById("gd-protondb");
   if (item.store === "steam" && item.store_id && invoke) {
