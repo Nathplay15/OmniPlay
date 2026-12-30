@@ -104,7 +104,7 @@ or platform wiring remains.
 - [x] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG (`gogdl`) before launch and after exit, with 3-way conflict prompts, automatic local backups, per-game toggles, and Game Details status (see [docs/cloud-saves.md](cloud-saves.md)).
 - [ ] **Achievements Beyond Steam**: support GOG and Epic achievements, plus RetroAchievements for emulated games.
 - [x] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld (see `docs/streaming.md`).
-- [ ] **Handheld Extras**: gyroscope, back paddle mapping, and per-game TDP profiles on ROG Ally and Steam Deck.
+- [x] **Handheld Extras**: opt-in per-watt TDP control (Quick Menu & per-game profiles with safe clamping and exit/crash restore), M1/M2 back paddle remapping, and gyro aim configuration on ROG Ally X and other handhelds (see `docs/handheld-hardware.md`).
 
 ## Non-goals
 
