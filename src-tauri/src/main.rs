@@ -42,10 +42,12 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+mod cloud_saves_cmd;
 mod collections_cmd;
 mod handheld_hw_sys;
 mod handheld_sys;
 mod profiles_cmd;
+mod streaming_cmd;
 
 use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
@@ -2113,6 +2115,7 @@ fn watch_game_child(
             }
             let _ = app.emit("gaming-mode", false);
         }
+        let post_exit_id = game_id.clone();
         let _ = app.emit(
             "game-exited",
             GameExitedEvent {
@@ -2122,6 +2125,7 @@ fn watch_game_child(
                 error,
             },
         );
+        cloud_saves_cmd::spawn_post_exit_sync(app, post_exit_id, failed);
     });
 }
 
@@ -2130,6 +2134,7 @@ async fn launch_game(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     id: String,
+    skip_cloud_sync: Option<bool>,
 ) -> Result<String, String> {
     profiles_cmd::check_launch_allowed(&id)?;
     let mut game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
@@ -2306,6 +2311,10 @@ async fn launch_game(
         } else {
             format!("Launching {}…", game.title)
         });
+    }
+
+    if !skip_cloud_sync.unwrap_or(false) && matches!(game.store, Store::Epic | Store::Gog) {
+        cloud_saves_cmd::sync_before_launch_async(&app, &game, options.offline).await?;
     }
 
     if let Some(connector) = BackendConnector::for_store(game.store) {
@@ -3698,20 +3707,21 @@ fn wol_wake(mac: String) -> Result<String, String> {
 
 #[tauri::command]
 fn launch_moonlight(host: String) -> Result<String, String> {
-    let host = host.trim();
-    if host.is_empty() {
-        return Err("Enter your Sunshine/Moonlight host IP or name first.".into());
-    }
-    for bin in ["moonlight-qt", "moonlight"] {
-        if let Some(path) = backends::find_on_path(bin) {
-            std::process::Command::new(path)
-                .args(["stream", host, "Desktop"])
-                .spawn()
-                .map_err(|e| e.to_string())?;
-            return Ok(format!("Starting Moonlight stream to {host}…"));
-        }
-    }
-    Err("Moonlight is not installed on PATH. Install Moonlight Qt to stream from your PC.".into())
+    let host = streaming::validate_host_address(&host)?;
+    let det = streaming::detect_moonlight();
+    let Some(program) = det.command else {
+        return Err(format!(
+            "Moonlight is not installed. Download Moonlight Qt from {}",
+            det.download_url
+        ));
+    };
+    let mut args = det.prefix_args;
+    args.extend(["stream".to_string(), host.clone(), "Desktop".to_string()]);
+    std::process::Command::new(program)
+        .args(&args)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(format!("Starting Moonlight stream to {host}…"))
 }
 
 #[tauri::command]
@@ -4443,6 +4453,11 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            cloud_saves_cmd::cloud_saves_status,
+            cloud_saves_cmd::cloud_saves_set_enabled,
+            cloud_saves_cmd::cloud_saves_set_path,
+            cloud_saves_cmd::cloud_saves_sync,
+            cloud_saves_cmd::cloud_saves_restore_backup,
             collections_cmd::collections_list,
             collections_cmd::collections_create,
             collections_cmd::collections_update,
@@ -4530,6 +4545,17 @@ fn main() {
             backup_saves,
             wol_wake,
             launch_moonlight,
+            streaming_cmd::streaming_overview,
+            streaming_cmd::streaming_generate_pin,
+            streaming_cmd::streaming_save_host,
+            streaming_cmd::streaming_delete_host,
+            streaming_cmd::streaming_pair_host,
+            streaming_cmd::streaming_list_apps,
+            streaming_cmd::streaming_launch,
+            streaming_cmd::streaming_wake_host,
+            streaming_cmd::streaming_sunshine_preview,
+            streaming_cmd::streaming_sunshine_export,
+            streaming_cmd::streaming_sunshine_clean,
             import_os_shortcuts,
             detect_xbox_ecosystem,
             launch_xbox_cloud,

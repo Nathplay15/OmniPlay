@@ -2944,6 +2944,7 @@ button.play-button:disabled,
 #gd-play:disabled {
   opacity: 0.55;
   cursor: default;
+}
 
 /* ---- Handheld Big Picture UX, Top Bar Status, Quick Menu & OSK ---- */
 

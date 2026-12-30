@@ -83,6 +83,10 @@ or platform wiring remains.
 - [x] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*). Create, edit, delete, pin and reorder collections from the **Collections** button, with rules by store, platform, tags, installed state, playtime, recently played and favorites; stored per profile and filtered by parental controls.
 - [x] **Quick Menu screenshots and Linux controls**: capture the running game and save screenshots to its gallery, with KDE Plasma, PulseAudio and Flatpak support for Quick Menu controls.
 
+## Unreleased
+
+- [x] **Readability and accessibility**: high-contrast theme, larger text and touch targets, stronger focus indicator, and improved screen reader labels (see [accessibility.md](accessibility.md)).
+
 ## Upcoming (v1.0.0)
 
 - [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions (quick-link button added; Amazon's GraphQL endpoint currently returns HTTP 403 without session cookies, so live drops await an official public API).
@@ -97,9 +101,9 @@ or platform wiring remains.
 
 ## Planned (post-1.0)
 
-- [ ] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG cloud sync, like Steam Cloud.
+- [x] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG (`gogdl`) before launch and after exit, with 3-way conflict prompts, automatic local backups, per-game toggles, and Game Details status (see [docs/cloud-saves.md](cloud-saves.md)).
 - [ ] **Achievements Beyond Steam**: support GOG and Epic achievements, plus RetroAchievements for emulated games.
-- [ ] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld.
+- [x] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld (see `docs/streaming.md`).
 - [x] **Handheld Extras**: opt-in per-watt TDP control (Quick Menu & per-game profiles with safe clamping and exit/crash restore), M1/M2 back paddle remapping, and gyro aim configuration on ROG Ally X and other handhelds (see `docs/handheld-hardware.md`).
 
 ## Non-goals
