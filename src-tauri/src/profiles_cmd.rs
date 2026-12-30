@@ -184,6 +184,9 @@ pub fn profiles_delete(id: String, pin: Option<String>) -> Result<ProfilesSnapsh
     authorize_edit(&store, pin.as_deref())?;
     store.delete_profile(&id)?;
     save(&store)?;
+    if let Err(e) = crate::collections_cmd::cleanup_profile_collections(&id) {
+        eprintln!("Could not remove collections of deleted profile {id}: {e}");
+    }
     Ok(snapshot(&store))
 }
 

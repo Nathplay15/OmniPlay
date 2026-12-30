@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Custom pinned smart collections**: create, edit, delete, pin and reorder rule-based collections from the new **Collections** button in the library tabs. Rules can combine stores, platforms (PC or emulated systems), tags (genres and categories), installed state, favorites, unplayed games, playtime ranges and recently played games, matching all or any condition, and sort by title, recently played or playtime. Pinned collections appear as shelves on the Home screen in the chosen order, and every collection has its own tab. Collections are stored per profile in `user_collections.json`; child profiles only see games allowed by parental controls, and editing follows the parental "block settings" rule. The manager and editor work with controller, touch, keyboard and the built-in on-screen keyboard in Big Picture and desktop mode.
+- **Collections translations and cleanup**: the Collections manager and editor, including validation errors, are available in all 14 supported languages. Deleting a user profile now also deletes that profile's collections.
+
 ### Fixed
 
 - **Quick Menu screenshots**: during a game, OmniPlay temporarily minimizes to capture the game, then restores the Quick Menu. The screenshot stays in Pictures and is also added to that game's gallery. Taking screenshots in quick succession no longer overwrites an earlier screenshot.

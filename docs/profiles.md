@@ -17,6 +17,7 @@ with optional parental controls for child profiles.
 - **Managing profiles.** *Manage profiles* in the picker lets an admin
   add (up to 12), rename, restyle or delete profiles, and configure
   parental controls. The admin profile cannot be deleted.
+  Deleting a profile also removes its smart collections.
 
 The picker, the manager and the PIN pad are fully navigable with a
 controller (D-pad / stick to move, A to select, B to go back) and with
