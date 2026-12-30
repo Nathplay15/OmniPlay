@@ -3,7 +3,9 @@
 //! (WMI WmiMonitorBrightnessMethods on Windows, /sys/class/backlight on Linux),
 //! Windows power mode overlays (PowerSetActiveOverlayScheme), and screenshots.
 
-use omniplay_core::handheld::{clamp_brightness, clamp_volume, power_mode_label, PowerMode};
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+use omniplay_core::handheld::{clamp_brightness, power_mode_label};
+use omniplay_core::handheld::{clamp_volume, PowerMode};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
