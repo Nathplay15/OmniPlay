@@ -4,10 +4,16 @@
 
 ### Added
 
+- **Non-Steam achievements (GOG, Epic Games & RetroAchievements)**:
+  - Extended Game Detail achievements beyond Steam to support **GOG** (via existing `gogdl` OAuth + Galaxy `gameplay.gog.com` API and local `goggame-*.info` client ID detection), **Epic Games** (via Legendary metadata `sandboxId` + Epic GraphQL with honest catalog-only/blocked fallback), and **RetroAchievements** for emulated ROMs.
+  - Added pure-Rust RetroAchievements ROM MD5 hashing (NES iNES header strip, SNES copier header strip, N64 `.v64`/`.n64` endian normalization, GB/GBC/GBA/Genesis) with normalized title fallback for disc/arcade systems and 7-day local caching of console game lists.
+  - Added RetroAchievements username & Web API key settings in **Settings → Library** (controller/touch/on-screen keyboard friendly, stored in `config.json` with `0600` permissions on Unix, never echoed back to the UI or logged), translated across all 14 UI languages.
+  - Reused the existing Game Detail achievements card with provider/cache badges, localized labels, and offline fallback to cached summaries. Documented API coverage and gaps in `docs/achievements.md`.
 - **ROG Ally X & handheld hardware control (opt-in)**:
   - **Per-watt APU TDP control**: opt-in 7–30 W slider, `-`/`+` steppers, quick presets, and "Restore default" button in the Quick Menu, plus optional per-game **Custom TDP (watts)** in Game Settings. Uses ASUS ATKACPI (`\\.\ATKACPI`) with optional `ryzenadj` and Windows Power Overlay fallback on Windows, and `asus-armoury` / `asus-nb-wmi` sysfs with `platform_profile` / `power-profiles-daemon` fallback on Linux. Clamps to conservative per-device safe ranges (including battery ceilings), explains elevation requirements honestly, yields to Handheld Companion / Armoury Crate SE / `hhd` when active, and restores defaults automatically on game exit, app exit, or after a crash.
   - **Back paddles (M1/M2) & Gyro Aim**: detects ROG Ally / Ally X back paddles (`hid-asus`, InputPlumber, Handheld Companion) and IMU sensors (e.g. Bosch `bmi323-imu`), adds M1/M2 labels and ROG Ally / Ally X SDL templates, introduces an opt-in Gyro Aim editor (mouse / right stick / left stick, LT/RT/M1/M2/always-on activation, sensitivity, deadzone, X/Y inversion) in both Global and Per-Game Controller Remapping, and adds the **ROG Ally X FPS (M1/M2 + Gyro Aim)** preset across all 14 UI languages.
 - **Epic & GOG Cloud Saves**: automatic pre-launch and post-exit cloud save synchronization for Epic Games (via Legendary) and GOG (via `gogdl`), with conservative 3-way conflict detection, automatic local save backups before every download (with one-click restore), per-game enable/disable toggle, optional custom save folder override, Game Details status card (plus a read-only Steam Cloud badge for Steam games), and a controller/touch-friendly conflict resolution dialog translated into all 14 UI languages. See `docs/cloud-saves.md`.
+
 - **Local game streaming (Moonlight & Sunshine)**:
   - **Moonlight client integration**: auto-detects Moonlight Qt across Windows, Linux (native and Flatpak `com.moonlight_stream.Moonlight`), and macOS, with direct links to official downloads when missing. Supports managing multiple saved gaming PCs with per-host quality presets (Saver 720p30, Balanced 1080p60, Max 1440p60, or custom resolution/FPS/bitrate/fullscreen/host-audio), Wake-on-LAN, 4-digit PIN pairing (`moonlight pair --pin`), host app discovery (`moonlight list`), and direct stream launching (`moonlight stream`).
   - **Stream from PC in Big Picture**: discovered host apps appear in a dedicated **Stream from PC** shelf on Home and can be launched with a controller, touch, or keyboard; all host form fields support the built-in On-Screen Keyboard and all 14 UI languages.
@@ -19,6 +25,7 @@
 
 - **Default contrast**: improved muted text, placeholders, Play buttons, all accent themes, controller hints, and text over game artwork to meet WCAG AA.
 - **Handheld, Quick Menu and on-screen keyboard styles**: closed an unterminated CSS rule that prevented the stylesheet section for handheld layouts, the Quick Menu, and the on-screen keyboard from applying correctly.
+
 
 ## 0.12.0 - 2026-12-30
 
