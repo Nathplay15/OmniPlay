@@ -21,6 +21,10 @@ pub struct AppConfig {
     pub itch_api_key: Option<String>,
     /// Optional SteamGridDB API key for custom cover art search.
     pub steamgriddb_api_key: Option<String>,
+    /// RetroAchievements username for emulated game achievements.
+    pub retroachievements_username: Option<String>,
+    /// RetroAchievements Web API key (stored with 0o600 permissions on Unix, never logged).
+    pub retroachievements_api_key: Option<String>,
     /// Where Epic/GOG/Amazon games are installed.
     pub install_dir: Option<PathBuf>,
     /// Default Proton build name (Linux), `None` = automatic.
@@ -43,6 +47,8 @@ pub struct AppConfig {
     pub default_controller_profile: Option<crate::controllers::ControllerProfile>,
     /// Handheld UI, quick-overlay combo, haptics and fast cold start settings.
     pub handheld: crate::handheld::HandheldConfig,
+    /// Opt-in handheld hardware control (per-watt TDP, external manager yield, exit restore).
+    pub handheld_hw: crate::handheld_hw::HandheldHwConfig,
 }
 
 impl AppConfig {
@@ -108,6 +114,16 @@ impl AppConfig {
             .or_else(|| std::env::var(crate::itch::API_KEY_ENV).ok())
     }
 
+    pub fn retroachievements_username(&self) -> Option<String> {
+        non_empty(self.retroachievements_username.clone())
+            .or_else(|| non_empty(std::env::var("OMNIPLAY_RA_USERNAME").ok()))
+    }
+
+    pub fn retroachievements_api_key(&self) -> Option<String> {
+        non_empty(self.retroachievements_api_key.clone())
+            .or_else(|| non_empty(std::env::var("OMNIPLAY_RA_API_KEY").ok()))
+    }
+
     pub fn steam_id(&self) -> Option<String> {
         non_empty(self.steam_id.clone())
             .or_else(|| std::env::var("OMNIPLAY_STEAM_ID").ok())
@@ -155,6 +171,8 @@ pub struct GameOptions {
     pub offline: bool,
     /// Per-game performance profile ("eco", "balanced", "turbo").
     pub perf_profile: Option<String>,
+    /// Optional per-game sustained TDP ceiling in watts (clamped to detected handheld safe range).
+    pub tdp_watts: Option<u32>,
     /// Optional FPS cap (applied via gamescope -r or MangoHud fps_limit on Linux).
     pub fps_cap: Option<u32>,
     /// Per-game upscaler ("none", "gamescope-fsr", "vkbasalt", "optiscaler", "lossless-scaling").

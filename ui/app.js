@@ -626,6 +626,15 @@ const I18N_EXTRA = {
     free_sub: "Live free game drops from Epic Games Store — claim them before they expire.",
     switcher_title: "Quick Resume & Recent",
     row_lightweight: "Quick installs (< 10 GB)",
+    ach_unlocked: "Unlocked", ach_locked: "Locked", ach_loading: "Loading achievements…",
+    ach_of_players: "of players", ach_source_cache: "Cached",
+    set_ra_title: "RetroAchievements (Emulation)",
+    set_ra_hint: "Connect your RetroAchievements account (retroachievements.org/settings) to show achievements for emulated ROMs.",
+    set_ra_user_ph: "RetroAchievements username", set_ra_key_ph: "Web API key",
+    set_ra_key_saved_ph: "Saved (enter new key to replace)",
+    set_ra_save: "Save credentials", set_ra_clear: "Clear",
+    set_ra_configured: "Connected as", set_ra_not_configured: "Not configured yet.",
+    set_ra_saved_toast: "RetroAchievements credentials saved.", set_ra_cleared_toast: "RetroAchievements credentials cleared.",
   },
   fr: {
     nav_desktop: "Bureau", btn_uninstall: "Désinstaller",
@@ -663,6 +672,15 @@ const I18N_EXTRA = {
     free_sub: "Les jeux offerts en direct sur l'Epic Games Store — réclamez-les avant la fin de l'offre.",
     switcher_title: "Quick Resume & Récents",
     row_lightweight: "Jeux légers (< 10 Go)",
+    ach_unlocked: "Débloqué", ach_locked: "Verrouillé", ach_loading: "Chargement des succès…",
+    ach_of_players: "des joueurs", ach_source_cache: "En cache",
+    set_ra_title: "RetroAchievements (Émulation)",
+    set_ra_hint: "Connectez votre compte RetroAchievements (retroachievements.org/settings) pour afficher vos succès sur vos ROM émulées.",
+    set_ra_user_ph: "Nom d'utilisateur RetroAchievements", set_ra_key_ph: "Clé Web API",
+    set_ra_key_saved_ph: "Enregistrée (saisissez une nouvelle clé pour remplacer)",
+    set_ra_save: "Enregistrer", set_ra_clear: "Effacer",
+    set_ra_configured: "Connecté en tant que", set_ra_not_configured: "Non configuré.",
+    set_ra_saved_toast: "Identifiants RetroAchievements enregistrés.", set_ra_cleared_toast: "Identifiants RetroAchievements effacés.",
   },
   es: {
     nav_desktop: "Escritorio", btn_uninstall: "Desinstalar",
@@ -678,6 +696,15 @@ const I18N_EXTRA = {
     store_install_connect: "Instalar y conectar", store_oneclick: "Configuración 1 clic",
     store_ready_signin: "Listo para iniciar sesión", store_local: "Detección local", store_not_detected: "No detectado",
     store_games_count: "juegos en biblioteca", btn_rescan_short: "Actualizar",
+    ach_unlocked: "Desbloqueado", ach_locked: "Bloqueado", ach_loading: "Cargando logros…",
+    ach_of_players: "de jugadores", ach_source_cache: "En caché",
+    set_ra_title: "RetroAchievements (Emulación)",
+    set_ra_hint: "Conecta tu cuenta de RetroAchievements (retroachievements.org/settings) para ver logros de tus ROM emuladas.",
+    set_ra_user_ph: "Usuario de RetroAchievements", set_ra_key_ph: "Clave Web API",
+    set_ra_key_saved_ph: "Guardada (introduce otra para reemplazar)",
+    set_ra_save: "Guardar", set_ra_clear: "Borrar",
+    set_ra_configured: "Conectado como", set_ra_not_configured: "Sin configurar.",
+    set_ra_saved_toast: "Credenciales de RetroAchievements guardadas.", set_ra_cleared_toast: "Credenciales de RetroAchievements borradas.",
   },
   de: {
     nav_desktop: "Desktop", btn_uninstall: "Deinstallieren",
@@ -693,6 +720,15 @@ const I18N_EXTRA = {
     store_install_connect: "Installieren & verbinden", store_oneclick: "1-Klick-Setup",
     store_ready_signin: "Bereit zur Anmeldung", store_local: "Lokal erkannt", store_not_detected: "Nicht erkannt",
     store_games_count: "Spiele in Bibliothek", btn_rescan_short: "Aktualisieren",
+    ach_unlocked: "Freigeschaltet", ach_locked: "Gesperrt", ach_loading: "Erfolge werden geladen…",
+    ach_of_players: "der Spieler", ach_source_cache: "Zwischengespeichert",
+    set_ra_title: "RetroAchievements (Emulation)",
+    set_ra_hint: "Verbinde dein RetroAchievements-Konto (retroachievements.org/settings), um Erfolge für emulierte ROMs anzuzeigen.",
+    set_ra_user_ph: "RetroAchievements-Benutzername", set_ra_key_ph: "Web-API-Schlüssel",
+    set_ra_key_saved_ph: "Gespeichert (neuen Schlüssel zum Ersetzen eingeben)",
+    set_ra_save: "Speichern", set_ra_clear: "Löschen",
+    set_ra_configured: "Verbunden als", set_ra_not_configured: "Noch nicht eingerichtet.",
+    set_ra_saved_toast: "RetroAchievements-Zugangsdaten gespeichert.", set_ra_cleared_toast: "RetroAchievements-Zugangsdaten gelöscht.",
   },
   it: {
     nav_desktop: "Desktop", btn_uninstall: "Disinstalla",
@@ -708,6 +744,15 @@ const I18N_EXTRA = {
     store_install_connect: "Installa e connetti", store_oneclick: "Configurazione 1 clic",
     store_ready_signin: "Pronto per accedere", store_local: "Rilevamento locale", store_not_detected: "Non rilevato",
     store_games_count: "giochi in libreria", btn_rescan_short: "Aggiorna",
+    ach_unlocked: "Sbloccato", ach_locked: "Bloccato", ach_loading: "Caricamento obiettivi…",
+    ach_of_players: "dei giocatori", ach_source_cache: "In cache",
+    set_ra_title: "RetroAchievements (Emulazione)",
+    set_ra_hint: "Collega il tuo account RetroAchievements (retroachievements.org/settings) per vedere gli obiettivi delle ROM emulate.",
+    set_ra_user_ph: "Nome utente RetroAchievements", set_ra_key_ph: "Chiave Web API",
+    set_ra_key_saved_ph: "Salvata (inserisci una nuova chiave per sostituirla)",
+    set_ra_save: "Salva", set_ra_clear: "Cancella",
+    set_ra_configured: "Connesso come", set_ra_not_configured: "Non configurato.",
+    set_ra_saved_toast: "Credenziali RetroAchievements salvate.", set_ra_cleared_toast: "Credenziali RetroAchievements cancellate.",
   },
   pt: {
     nav_desktop: "Desktop", btn_uninstall: "Desinstalar",
@@ -723,6 +768,15 @@ const I18N_EXTRA = {
     store_install_connect: "Instalar e conectar", store_oneclick: "Setup 1 clique",
     store_ready_signin: "Pronto para entrar", store_local: "Detecção local", store_not_detected: "Não detectado",
     store_games_count: "jogos na biblioteca", btn_rescan_short: "Atualizar",
+    ach_unlocked: "Desbloqueado", ach_locked: "Bloqueado", ach_loading: "Carregando conquistas…",
+    ach_of_players: "dos jogadores", ach_source_cache: "Em cache",
+    set_ra_title: "RetroAchievements (Emulação)",
+    set_ra_hint: "Conecte sua conta RetroAchievements (retroachievements.org/settings) para ver conquistas de ROMs emuladas.",
+    set_ra_user_ph: "Usuário RetroAchievements", set_ra_key_ph: "Chave Web API",
+    set_ra_key_saved_ph: "Salva (digite uma nova chave para substituir)",
+    set_ra_save: "Salvar", set_ra_clear: "Limpar",
+    set_ra_configured: "Conectado como", set_ra_not_configured: "Ainda não configurado.",
+    set_ra_saved_toast: "Credenciais do RetroAchievements salvas.", set_ra_cleared_toast: "Credenciais do RetroAchievements removidas.",
   },
   nl: {
     nav_desktop: "Bureaublad", btn_uninstall: "Verwijderen",
@@ -738,6 +792,15 @@ const I18N_EXTRA = {
     store_install_connect: "Installeren & verbinden", store_oneclick: "1-klik setup",
     store_ready_signin: "Klaar om in te loggen", store_local: "Lokaal gedetecteerd", store_not_detected: "Niet gevonden",
     store_games_count: "games in bibliotheek", btn_rescan_short: "Vernieuwen",
+    ach_unlocked: "Ontgrendeld", ach_locked: "Vergrendeld", ach_loading: "Prestaties laden…",
+    ach_of_players: "van spelers", ach_source_cache: "Gecachet",
+    set_ra_title: "RetroAchievements (Emulatie)",
+    set_ra_hint: "Koppel je RetroAchievements-account (retroachievements.org/settings) om prestaties voor geëmuleerde ROM's te tonen.",
+    set_ra_user_ph: "RetroAchievements-gebruikersnaam", set_ra_key_ph: "Web API-sleutel",
+    set_ra_key_saved_ph: "Opgeslagen (voer een nieuwe sleutel in om te vervangen)",
+    set_ra_save: "Opslaan", set_ra_clear: "Wissen",
+    set_ra_configured: "Verbonden als", set_ra_not_configured: "Nog niet ingesteld.",
+    set_ra_saved_toast: "RetroAchievements-gegevens opgeslagen.", set_ra_cleared_toast: "RetroAchievements-gegevens gewist.",
   },
   pl: {
     nav_desktop: "Pulpit", btn_uninstall: "Odinstaluj",
@@ -753,6 +816,15 @@ const I18N_EXTRA = {
     store_install_connect: "Zainstaluj i połącz", store_oneclick: "Konfiguracja 1 klik",
     store_ready_signin: "Gotowe do logowania", store_local: "Lokalnie", store_not_detected: "Nie wykryto",
     store_games_count: "gier w bibliotece", btn_rescan_short: "Odśwież",
+    ach_unlocked: "Odblokowane", ach_locked: "Zablokowane", ach_loading: "Ładowanie osiągnięć…",
+    ach_of_players: "graczy", ach_source_cache: "Z pamięci podręcznej",
+    set_ra_title: "RetroAchievements (Emulacja)",
+    set_ra_hint: "Połącz konto RetroAchievements (retroachievements.org/settings), aby wyświetlać osiągnięcia dla emulowanych ROM-ów.",
+    set_ra_user_ph: "Nazwa użytkownika RetroAchievements", set_ra_key_ph: "Klucz Web API",
+    set_ra_key_saved_ph: "Zapisano (wpisz nowy klucz, aby zastąpić)",
+    set_ra_save: "Zapisz", set_ra_clear: "Wyczyść",
+    set_ra_configured: "Połączono jako", set_ra_not_configured: "Nie skonfigurowano.",
+    set_ra_saved_toast: "Dane RetroAchievements zapisane.", set_ra_cleared_toast: "Dane RetroAchievements wyczyszczone.",
   },
   ru: {
     nav_desktop: "Рабочий стол", btn_uninstall: "Удалить",
@@ -768,6 +840,15 @@ const I18N_EXTRA = {
     store_install_connect: "Установить и войти", store_oneclick: "Установка в 1 клик",
     store_ready_signin: "Готово ко входу", store_local: "Локально", store_not_detected: "Не найдено",
     store_games_count: "игр в библиотеке", btn_rescan_short: "Обновить",
+    ach_unlocked: "Открыто", ach_locked: "Закрыто", ach_loading: "Загрузка достижений…",
+    ach_of_players: "игроков", ach_source_cache: "Из кэша",
+    set_ra_title: "RetroAchievements (Эмуляция)",
+    set_ra_hint: "Подключите аккаунт RetroAchievements (retroachievements.org/settings) для отображения достижений эмулируемых ROM.",
+    set_ra_user_ph: "Имя пользователя RetroAchievements", set_ra_key_ph: "Ключ Web API",
+    set_ra_key_saved_ph: "Сохранено (введите новый ключ для замены)",
+    set_ra_save: "Сохранить", set_ra_clear: "Очистить",
+    set_ra_configured: "Подключено как", set_ra_not_configured: "Не настроено.",
+    set_ra_saved_toast: "Данные RetroAchievements сохранены.", set_ra_cleared_toast: "Данные RetroAchievements очищены.",
   },
   ja: {
     nav_desktop: "デスクトップ", btn_uninstall: "アンインストール",
@@ -783,6 +864,15 @@ const I18N_EXTRA = {
     store_install_connect: "導入して連携", store_oneclick: "ワンクリック設定",
     store_ready_signin: "サインイン可能", store_local: "ローカル検出", store_not_detected: "未検出",
     store_games_count: "本のゲーム", btn_rescan_short: "再スキャン",
+    ach_unlocked: "解除済み", ach_locked: "未解除", ach_loading: "実績を読み込み中…",
+    ach_of_players: "のプレイヤー", ach_source_cache: "キャッシュ",
+    set_ra_title: "RetroAchievements（エミュレーション）",
+    set_ra_hint: "RetroAchievementsアカウント（retroachievements.org/settings）を連携すると、エミュレートROMの実績を表示できます。",
+    set_ra_user_ph: "RetroAchievements ユーザー名", set_ra_key_ph: "Web API キー",
+    set_ra_key_saved_ph: "保存済み（変更する場合は新しいキーを入力）",
+    set_ra_save: "保存", set_ra_clear: "消去",
+    set_ra_configured: "接続中:", set_ra_not_configured: "未設定",
+    set_ra_saved_toast: "RetroAchievementsの認証情報を保存しました。", set_ra_cleared_toast: "RetroAchievementsの認証情報を消去しました。",
   },
   ko: {
     nav_desktop: "데스크톱", btn_uninstall: "제거",
@@ -798,6 +888,15 @@ const I18N_EXTRA = {
     store_install_connect: "설치 및 연결", store_oneclick: "원클릭 설정",
     store_ready_signin: "로그인 준비됨", store_local: "로컬 감지", store_not_detected: "감지 안 됨",
     store_games_count: "개의 게임", btn_rescan_short: "새로고침",
+    ach_unlocked: "달성함", ach_locked: "잠김", ach_loading: "도전 과제 불러오는 중…",
+    ach_of_players: "플레이어", ach_source_cache: "캐시됨",
+    set_ra_title: "RetroAchievements (에뮬레이션)",
+    set_ra_hint: "RetroAchievements 계정(retroachievements.org/settings)을 연결하여 에뮬레이션 ROM의 도전 과제를 표시합니다.",
+    set_ra_user_ph: "RetroAchievements 사용자 이름", set_ra_key_ph: "Web API 키",
+    set_ra_key_saved_ph: "저장됨 (새 키를 입력하면 교체)",
+    set_ra_save: "저장", set_ra_clear: "지우기",
+    set_ra_configured: "연결됨:", set_ra_not_configured: "설정되지 않음",
+    set_ra_saved_toast: "RetroAchievements 자격 증명이 저장되었습니다.", set_ra_cleared_toast: "RetroAchievements 자격 증명이 삭제되었습니다.",
   },
   zh: {
     nav_desktop: "桌面模式", btn_uninstall: "卸载",
@@ -813,6 +912,15 @@ const I18N_EXTRA = {
     store_install_connect: "安装并连接", store_oneclick: "一键配置",
     store_ready_signin: "可登录", store_local: "本地检测", store_not_detected: "未检测到",
     store_games_count: "款游戏", btn_rescan_short: "刷新",
+    ach_unlocked: "已解锁", ach_locked: "未解锁", ach_loading: "正在加载成就…",
+    ach_of_players: "玩家", ach_source_cache: "已缓存",
+    set_ra_title: "RetroAchievements（模拟器）",
+    set_ra_hint: "连接您的 RetroAchievements 账户（retroachievements.org/settings）以显示模拟 ROM 的成就。",
+    set_ra_user_ph: "RetroAchievements 用户名", set_ra_key_ph: "Web API 密钥",
+    set_ra_key_saved_ph: "已保存（输入新密钥以替换）",
+    set_ra_save: "保存", set_ra_clear: "清除",
+    set_ra_configured: "已连接：", set_ra_not_configured: "尚未配置。",
+    set_ra_saved_toast: "RetroAchievements 凭据已保存。", set_ra_cleared_toast: "RetroAchievements 凭据已清除。",
   },
   tr: {
     nav_desktop: "Masaüstü", btn_uninstall: "Kaldır",
@@ -828,6 +936,15 @@ const I18N_EXTRA = {
     store_install_connect: "Kur ve bağlan", store_oneclick: "Tek tık kurulum",
     store_ready_signin: "Giriş hazır", store_local: "Yerel algılama", store_not_detected: "Bulunamadı",
     store_games_count: "oyun", btn_rescan_short: "Yenile",
+    ach_unlocked: "Açıldı", ach_locked: "Kilitli", ach_loading: "Başarımlar yükleniyor…",
+    ach_of_players: "oyuncu", ach_source_cache: "Önbellekten",
+    set_ra_title: "RetroAchievements (Emülasyon)",
+    set_ra_hint: "Emüle edilmiş ROM başarımlarını görmek için RetroAchievements hesabınızı (retroachievements.org/settings) bağlayın.",
+    set_ra_user_ph: "RetroAchievements kullanıcı adı", set_ra_key_ph: "Web API anahtarı",
+    set_ra_key_saved_ph: "Kaydedildi (değiştirmek için yeni anahtar girin)",
+    set_ra_save: "Kaydet", set_ra_clear: "Temizle",
+    set_ra_configured: "Bağlandı:", set_ra_not_configured: "Henüz ayarlanmadı.",
+    set_ra_saved_toast: "RetroAchievements bilgileri kaydedildi.", set_ra_cleared_toast: "RetroAchievements bilgileri temizlendi.",
   },
   ar: {
     nav_desktop: "سطح المكتب", btn_uninstall: "إلغاء التثبيت",
@@ -843,6 +960,15 @@ const I18N_EXTRA = {
     store_install_connect: "تثبيت واتصال", store_oneclick: "إعداد بنقرة واحدة",
     store_ready_signin: "جاهز لتسجيل الدخول", store_local: "كشف محلي", store_not_detected: "غير مكتشف",
     store_games_count: "ألعاب في المكتبة", btn_rescan_short: "تحديث",
+    ach_unlocked: "مفتوح", ach_locked: "مقفل", ach_loading: "جارٍ تحميل الإنجازات…",
+    ach_of_players: "من اللاعبين", ach_source_cache: "من الذاكرة المؤقتة",
+    set_ra_title: "RetroAchievements (المحاكي)",
+    set_ra_hint: "اربط حساب RetroAchievements (retroachievements.org/settings) لعرض إنجازات ألعاب المحاكي.",
+    set_ra_user_ph: "اسم مستخدم RetroAchievements", set_ra_key_ph: "مفتاح Web API",
+    set_ra_key_saved_ph: "محفوظ (أدخل مفتاحاً جديداً للاستبدال)",
+    set_ra_save: "حفظ", set_ra_clear: "مسح",
+    set_ra_configured: "متصل باسم", set_ra_not_configured: "غير مُعد بعد.",
+    set_ra_saved_toast: "تم حفظ بيانات RetroAchievements.", set_ra_cleared_toast: "تم مسح بيانات RetroAchievements.",
   },
 };
 
@@ -1019,7 +1145,7 @@ const ADVANCED_FEATURES = [
     ["User profiles & parental controls", "users", "working", "Multiple profiles with per-profile favorites and preferences, child profiles with allowed games, age limits, daily play-time limits, play hours, and an admin PIN."],
     ["Playtime & achievements", "stats", "working", "Real session playtime tracked automatically when your game exits."],
     ["HowLongToBeat", "hltb", "working", "Main story, Main + Sides, and Completionist time-to-beat cached per game in Game Detail."],
-    ["Achievements", "achievements", "working", "Steam Web API achievements with icons, rarity percentages, and local caching in Game Detail."],
+    ["Achievements", "achievements", "working", "Steam, GOG, Epic Games, and RetroAchievements (emulated ROMs) with icons, rarity percentages, and offline caching in Game Detail."],
     ["Screenshot gallery", "screenshots", "working", "Per-game local screenshot gallery (Steam, OmniPlay captures, game folders) with fullscreen lightbox."],
     ["Playtime tracking", "playtime", "working", "Local session history persisted per game."],
     ["Playtime statistics", "sessions", "working", "Stats page with total and per-game playtime, daily charts, streaks and a monthly recap."],
@@ -1032,6 +1158,7 @@ const ADVANCED_FEATURES = [
   ]],
   ["System", [
     ["Handheld battery & performance", "handheld", "working", "Live battery, power profile and free storage telemetry in Quick Console.", "quick"],
+    ["Handheld TDP, paddles & gyro", "handheld_hw", "working", "Opt-in per-watt APU TDP (7–30 W on ROG Ally X), M1/M2 back paddles and gyro aim.", "quick"],
     ["Storage & Disk cleanup", "cleanup", "working", "Storage breakdown by game + 1-click orphan Proton prefix cleanup in Console Hub.", "tools"],
     ["Themes", "themes", "working", "Accent themes and accessibility text scaling in Settings → Appearance.", "settings"],
     ["Automatic updates", "updates", "working", "Signed OTA updates from GitHub Releases, stable/prerelease channels.", "updates"],
@@ -2461,6 +2588,9 @@ async function openGameSettings() {
   document.getElementById("settings-env").value = rustOpts.env || "";
   document.getElementById("settings-prefix").value = rustOpts.custom_prefix || local.prefix || "";
   document.getElementById("settings-perf-profile").value = rustOpts.perf_profile || local.perfProfile || "";
+  if (window.OmniPlayHandheldHw) {
+    window.OmniPlayHandheldHw.syncGameTdpInput(rustOpts.tdp_watts ?? local.tdpWatts ?? null);
+  }
   document.getElementById("settings-fps-cap").value = rustOpts.fps_cap ? String(rustOpts.fps_cap) : (local.fpsCap ? String(local.fpsCap) : "");
   document.getElementById("settings-gamemode").checked = !!rustOpts.gamemode;
   document.getElementById("settings-mangohud").checked = !!rustOpts.mangohud;
@@ -2813,6 +2943,7 @@ async function refreshSettingsDynamic() {
         : createDefaultControllerProfile("default");
     } catch { /* demo */ }
     await refreshSteamStatus();
+    await refreshRetroAchievementsSettings();
     try {
       detectedProtons = await invoke("proton_builds");
       const sel = document.getElementById("set-proton-default");
@@ -3212,15 +3343,30 @@ function renderAchievementsSummary(summary) {
     return;
   }
 
+  const sourceLabel = ({
+    steam_api: "Steam",
+    gog_api: "GOG",
+    epic_api: "Epic",
+    retroachievements_api: "RetroAchievements",
+    cache: t("ach_source_cache"),
+  })[summary.source] || "";
+
   if (pill) {
-    pill.textContent = `${summary.unlocked} / ${summary.total} · ${summary.percent}%`;
+    pill.textContent = `${summary.unlocked} / ${summary.total} · ${summary.percent}%${sourceLabel ? ` · ${sourceLabel}` : ""}`;
     pill.hidden = false;
   }
   if (progWrap && progFill) {
     progFill.style.width = `${Math.min(100, Math.max(0, summary.percent || 0))}%`;
     progWrap.hidden = false;
   }
-  if (status) status.hidden = true;
+  if (status) {
+    if (summary.message) {
+      status.textContent = summary.message;
+      status.hidden = false;
+    } else {
+      status.hidden = true;
+    }
+  }
 
   list.innerHTML = summary.achievements
     .slice(0, 60)
@@ -3230,14 +3376,14 @@ function renderAchievementsSummary(summary) {
         ? `<img class="gd-ach-icon" src="${escapeHtml(iconUrl)}" alt="" loading="lazy">`
         : `<div class="gd-ach-icon-fallback" aria-hidden="true">${a.unlocked ? "🏆" : "🔒"}</div>`;
       const parts = [];
-      parts.push(a.unlocked ? "Unlocked" : "Locked");
+      parts.push(a.unlocked ? t("ach_unlocked") : t("ach_locked"));
       if (a.unlocked && a.unlock_time) {
         try {
           parts.push(new Date(a.unlock_time * 1000).toLocaleDateString());
         } catch { /* ignore */ }
       }
       if (typeof a.global_percent === "number") {
-        parts.push(`${a.global_percent.toFixed(1)}% of players`);
+        parts.push(`${a.global_percent.toFixed(1)}% ${t("ach_of_players")}`);
       }
       return `<div class="gd-ach-item ${a.unlocked ? "unlocked" : "locked"}">
         ${iconHtml}
@@ -3270,7 +3416,7 @@ async function loadGameAchievements(item, forceRefresh = false) {
   if (progWrap) progWrap.hidden = true;
   list.innerHTML = "";
   if (status) {
-    status.textContent = "Loading achievements…";
+    status.textContent = t("ach_loading");
     status.hidden = false;
   }
   try {
@@ -3579,6 +3725,7 @@ document.getElementById("settings-save").addEventListener("click", async () => {
     gamescope_resolution: document.getElementById("settings-output").value.trim(),
     offline: document.getElementById("settings-offline").checked,
     perf_profile: perfProfile,
+    tdp_watts: window.OmniPlayHandheldHw ? window.OmniPlayHandheldHw.readGameTdpInput() : null,
     fps_cap: Number.isFinite(fpsRaw) && fpsRaw > 0 ? fpsRaw : null,
     upscaler: upscaler === "none" ? null : upscaler,
     render_resolution: renderRes,
@@ -3594,6 +3741,7 @@ document.getElementById("settings-save").addEventListener("click", async () => {
     options: options.args,
     prefix: customPrefix,
     perfProfile: perfProfile || "",
+    tdpWatts: options.tdp_watts || "",
     fpsCap: options.fps_cap || "",
     upscaler,
     quality: qualityNum,
@@ -3802,6 +3950,63 @@ document.getElementById("set-vibrate").addEventListener("click", () => {
   } else {
     toast("No controller with rumble detected.");
   }
+});
+
+async function refreshRetroAchievementsSettings() {
+  const userEl = document.getElementById("set-ra-username");
+  const keyEl = document.getElementById("set-ra-api-key");
+  const statusEl = document.getElementById("set-ra-status");
+  if (!userEl || !keyEl) return;
+  userEl.placeholder = t("set_ra_user_ph");
+  keyEl.placeholder = t("set_ra_key_ph");
+  if (!invoke) {
+    if (statusEl) statusEl.textContent = t("set_ra_not_configured");
+    return;
+  }
+  try {
+    const st = await invoke("get_retroachievements_status");
+    userEl.value = st.username || "";
+    keyEl.value = "";
+    keyEl.placeholder = st.configured ? t("set_ra_key_saved_ph") : t("set_ra_key_ph");
+    if (statusEl) {
+      statusEl.textContent = st.configured
+        ? `${t("set_ra_configured")} ${st.username}`
+        : t("set_ra_not_configured");
+    }
+  } catch { /* ignore */ }
+}
+
+document.getElementById("set-ra-save")?.addEventListener("click", async () => {
+  if (!invoke) return;
+  const username = document.getElementById("set-ra-username")?.value?.trim() || "";
+  const apiKey = document.getElementById("set-ra-api-key")?.value?.trim() || "";
+  try {
+    await invoke("save_retroachievements_credentials", { username, apiKey, clear: false });
+    achievementsCache.clear();
+    await refreshRetroAchievementsSettings();
+    toast(t("set_ra_saved_toast"));
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("set-ra-clear")?.addEventListener("click", async () => {
+  if (!invoke) return;
+  try {
+    await invoke("save_retroachievements_credentials", { username: "", apiKey: "", clear: true });
+    achievementsCache.clear();
+    await refreshRetroAchievementsSettings();
+    toast(t("set_ra_cleared_toast"));
+  } catch (e) {
+    toast(String(e));
+  }
+});
+
+document.getElementById("set-ra-user-osk")?.addEventListener("click", () => {
+  openOsk(document.getElementById("set-ra-username"));
+});
+document.getElementById("set-ra-key-osk")?.addEventListener("click", () => {
+  openOsk(document.getElementById("set-ra-api-key"));
 });
 
 document.getElementById("set-open-stores").addEventListener("click", () => openStores(false));
@@ -4124,8 +4329,8 @@ const CONTROLLER_BUTTONS = [
   ["rb", "RB"],
   ["lt", "LT"],
   ["rt", "RT"],
-  ["back1", "Back 1 (L4)"],
-  ["back2", "Back 2 (R4)"],
+  ["back1", "Back 1 (M1 / L4)"],
+  ["back2", "Back 2 (M2 / R4)"],
   ["dpad-up", "D-Pad Up"],
   ["dpad-down", "D-Pad Down"],
   ["dpad-left", "D-Pad Left"],
@@ -4142,6 +4347,7 @@ let controllerPresets = [
   { id: "bumper-jumper", name: "Bumper Jumper", description: "Swaps A and LB; maps Back 1 to A and Back 2 to B." },
   { id: "tactical", name: "Tactical (Crouch on R3)", description: "Swaps Right Stick Click (R3) with B." },
   { id: "back-paddles", name: "Handheld Back Paddles", description: "Maps Back 1 to A and Back 2 to B." },
+  { id: "ally-x-fps", name: "ROG Ally X FPS (M1/M2 + Gyro Aim)", description: "Maps M1 to A, M2 to B, and enables gyro-to-mouse while holding LT." },
   { id: "inverted-camera", name: "Inverted Camera (Right Y)", description: "Inverts Right Stick vertical axis." },
 ];
 
@@ -4154,6 +4360,9 @@ function createDefaultControllerProfile(gameId = "") {
     invert_right_y: false,
     deadzone: 0.1,
     turbo: [],
+    gyro: window.OmniPlayHandheldHw
+      ? window.OmniPlayHandheldHw.defaultGyro()
+      : { enabled: false, mode: "off", activation: "left-trigger", sensitivity: 1.0, deadzone: 0.05, invert_x: false, invert_y: false, smoothing: 0.2 },
   };
 }
 
@@ -4173,11 +4382,16 @@ function normalizeControllerProfile(raw, gameId = "") {
     : [];
   const invert_left_y = !!raw.invert_left_y;
   const invert_right_y = !!raw.invert_right_y;
+  const gyro = window.OmniPlayHandheldHw
+    ? window.OmniPlayHandheldHw.normalizeGyro(raw.gyro)
+    : (raw.gyro && typeof raw.gyro === "object" ? raw.gyro : base.gyro);
+  const gyroDefault = !gyro.enabled;
   const isDefault =
     Object.keys(remap).length === 0 &&
     !invert_left_y &&
     !invert_right_y &&
     turbo.length === 0 &&
+    gyroDefault &&
     Math.abs(deadzone - 0.1) < 0.001;
   const trimmedName = typeof raw.name === "string" ? raw.name.trim() : "";
   return {
@@ -4188,6 +4402,7 @@ function normalizeControllerProfile(raw, gameId = "") {
     invert_right_y,
     deadzone,
     turbo,
+    gyro,
   };
 }
 
@@ -4199,6 +4414,7 @@ function isIdentityControllerProfile(profile) {
     !p.invert_left_y &&
     !p.invert_right_y &&
     p.turbo.length === 0 &&
+    !(p.gyro && p.gyro.enabled) &&
     Math.abs(p.deadzone - 0.1) < 0.001
   );
 }
@@ -4213,6 +4429,7 @@ function summarizeControllerProfile(profile) {
   if (p.invert_right_y) parts.push("Inv R-Y");
   if (Math.abs(p.deadzone - 0.1) >= 0.001) parts.push(`DZ ${p.deadzone.toFixed(2)}`);
   if (p.turbo.length) parts.push(`${p.turbo.length} turbo`);
+  if (p.gyro && p.gyro.enabled) parts.push(`Gyro (${p.gyro.mode})`);
   const label = p.name && p.name !== "Default" && p.name !== "Custom" ? `${p.name} · ` : "";
   return label + (parts.length ? parts.join(", ") : "Custom");
 }
@@ -4256,6 +4473,10 @@ function buildLocalPresetProfile(gameId, presetId) {
   } else if (presetId === "back-paddles") {
     p.name = "Handheld Back Paddles";
     p.remap = { back1: "a", back2: "b" };
+  } else if (presetId === "ally-x-fps") {
+    p.name = "ROG Ally X FPS (M1/M2 + Gyro Aim)";
+    p.remap = { back1: "a", back2: "b" };
+    p.gyro = { ...p.gyro, enabled: true, mode: "mouse", activation: "left-trigger", sensitivity: 1.25 };
   } else if (presetId === "inverted-camera") {
     p.name = "Inverted Camera (Right Y)";
     p.invert_right_y = true;
@@ -4324,6 +4545,14 @@ function renderControllerEditor(container, stateObj, { onChange, gameId }) {
       </div>`;
   }).join("");
 
+  if (window.OmniPlayHandheldHw) {
+    const hwScope = gameId ? "game" : "global";
+    window.OmniPlayHandheldHw.syncGyroEditor(hwScope, profile.gyro);
+    window.OmniPlayHandheldHw.onGyroChange(hwScope, (gyro) => {
+      stateObj.profile.gyro = gyro;
+      onChange();
+    });
+  }
   container.innerHTML = `
     <div class="ctrl-toolbar">
       <select class="ctrl-preset-select" aria-label="Controller preset">${presetOptions}</select>
@@ -6267,6 +6496,7 @@ async function refreshHandheldQuickControls() {
       document.querySelectorAll("#quick-power-modes .quick-seg-btn").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.mode === st.power_mode);
       });
+      if (window.OmniPlayHandheldHw) window.OmniPlayHandheldHw.refresh();
     } catch { /* ignore on resume */ }
   } else {
     let pct = 86;
@@ -6481,11 +6711,16 @@ function renderOsk() {
   });
 }
 
-function openOsk() {
+let oskTargetInput = null;
+
+function openOsk(targetInput = null) {
   if (settings.oskEnabled === false) return;
   const modal = document.getElementById("osk-modal");
   if (!modal) return;
-  oskValue = searchText || document.getElementById("search")?.value || "";
+  oskTargetInput = targetInput instanceof HTMLInputElement ? targetInput : null;
+  oskValue = oskTargetInput
+    ? (oskTargetInput.value || "")
+    : (searchText || document.getElementById("search")?.value || "");
   oskRow = 0;
   oskCol = 0;
   modal.hidden = false;
@@ -6496,15 +6731,21 @@ function closeOsk(applySearch) {
   const modal = document.getElementById("osk-modal");
   if (modal) modal.hidden = true;
   if (applySearch) {
-    const searchEl = document.getElementById("search");
-    if (searchEl) {
-      searchEl.value = oskValue;
-      searchText = oskValue;
-      focusRow = 0;
-      focusIndex = 0;
-      render();
+    if (oskTargetInput) {
+      oskTargetInput.value = oskValue;
+      oskTargetInput.dispatchEvent(new Event("input", { bubbles: true }));
+    } else {
+      const searchEl = document.getElementById("search");
+      if (searchEl) {
+        searchEl.value = oskValue;
+        searchText = oskValue;
+        focusRow = 0;
+        focusIndex = 0;
+        render();
+      }
     }
   }
+  oskTargetInput = null;
 }
 
 function oskInsert(ch) {

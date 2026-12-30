@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="accessibility.css">
 <link rel="stylesheet" href="streaming.css">
 <link rel="stylesheet" href="cloud-saves.css">
+<link rel="stylesheet" href="handheld-hw.css">
 </head>
 <body>
 <div id="ambient" aria-hidden="true"></div>
@@ -320,6 +321,24 @@
         <div class="setting-row" data-non-windows hidden><label><input id="set-only-playable" type="checkbox"> Only playable games (hide Windows-only games without cloud play)</label></div>
         <div class="setting-row" data-non-windows hidden><div><strong>Microsoft Store / Xbox</strong><p class="setting-hint">The Microsoft Store is Windows-only. Microsoft Store and PC Game Pass games cannot be installed or launched locally on this operating system, and this library is not scanned. Use Xbox Cloud Gaming for supported titles.</p></div></div>
         <div class="setting-row"><label><input id="set-merge-dupes" type="checkbox" checked> Merge duplicate games across stores</label></div>
+        <hr class="settings-divider">
+        <div class="setting-row" id="set-ra-section">
+          <strong data-i18n="set_ra_title">RetroAchievements (Emulation)</strong>
+          <p class="setting-hint" data-i18n="set_ra_hint">Connect your RetroAchievements account (retroachievements.org/settings) to show achievements for emulated ROMs.</p>
+          <div class="inline-field">
+            <input id="set-ra-username" type="text" autocomplete="off" placeholder="RetroAchievements username" aria-label="RetroAchievements username">
+            <button id="set-ra-user-osk" type="button" class="btn-ghost" title="On-screen keyboard" aria-label="On-screen keyboard for username">⌨</button>
+          </div>
+          <div class="inline-field">
+            <input id="set-ra-api-key" type="password" autocomplete="off" placeholder="Web API key" aria-label="RetroAchievements Web API key">
+            <button id="set-ra-key-osk" type="button" class="btn-ghost" title="On-screen keyboard" aria-label="On-screen keyboard for API key">⌨</button>
+          </div>
+          <div class="inline-actions">
+            <button id="set-ra-save" type="button" class="btn-primary" data-i18n="set_ra_save">Save credentials</button>
+            <button id="set-ra-clear" type="button" class="btn-ghost" data-i18n="set_ra_clear">Clear</button>
+          </div>
+          <p id="set-ra-status" class="setting-hint" role="status"></p>
+        </div>
       </div>
       <div class="settings-page" data-page="downloads" hidden>
         <div class="setting-row"><label for="set-download-dir">Game install folder</label>
@@ -538,7 +557,7 @@
         <button type="button" data-mode="balanced" class="quick-seg-btn active">Balanced</button>
         <button type="button" data-mode="turbo" class="quick-seg-btn">Turbo</button>
       </div>
-      <p class="setting-hint">Safe driver-free OS power mode. For custom per-watt APU TDP on Ally X, use Armoury Crate SE or Handheld Companion.</p>
+      <p class="setting-hint">Safe driver-free OS power mode. Enable per-watt APU TDP below for fine-grained ROG Ally X control.</p>
     </div>
   </div>
 
@@ -1284,6 +1303,8 @@
 <script src="collections.js"></script>
 <script src="wizard-i18n.js"></script>
 <script src="wizard.js"></script>
+<script src="handheld-hw-i18n.js"></script>
+<script src="handheld-hw.js"></script>
 <script src="accessibility-i18n.js"></script>
 <script src="accessibility.js"></script>
 <script src="streaming-i18n.js"></script>
