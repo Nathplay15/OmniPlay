@@ -33,7 +33,7 @@ screen, community translations, annual Wrapped recap.
 See docs/features.md for what each module does and what transport
 or platform wiring remains.
 
-## Shipped (v0.3.0 – v0.12.0)
+## Shipped (v0.3.0 – v0.13.0)
 
 - [x] Epic connector wiring through Legendary (in-app WebView OAuth, library, install/uninstall, direct launch via `--json` + Proton on Linux)
 - [x] GOG connector wiring through gogdl (in-app OAuth, owned + installed library, download, native Linux & Proton launch)
@@ -84,11 +84,16 @@ or platform wiring remains.
 - [x] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*). Create, edit, delete, pin and reorder collections from the **Collections** button, with rules by store, platform, tags, installed state, playtime, recently played and favorites; stored per profile and filtered by parental controls.
 - [x] **Quick Menu screenshots and Linux controls**: capture the running game and save screenshots to its gallery, with KDE Plasma, PulseAudio and Flatpak support for Quick Menu controls.
 
-## Unreleased
+## Shipped in v0.13.0
 
 - [x] **First-launch Setup Wizard**: welcome and language, store detection and sign-in, GE-Proton on Linux, console mode with handheld detection and start at sign-in, optional profiles and parental controls, import summary. Skippable, remembered, reopenable from Settings.
 - [x] **Readability and accessibility**: high-contrast theme, larger text and touch targets, stronger focus indicator, and improved screen reader labels (see [accessibility.md](accessibility.md)).
 - [x] Controller quick search (R3, Ctrl+K) across games, collections, stores and settings, with recent searches and letter jump, and smoother compositor-friendly Big Picture focus and view transitions (`docs/big-picture-search.md`)
+- [x] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG (`gogdl`) before launch and after exit, with 3-way conflict prompts, automatic local backups, per-game toggles, and Game Details status (see [docs/cloud-saves.md](cloud-saves.md)).
+- [x] **Achievements Beyond Steam**: GOG Galaxy, Epic Games (Legendary metadata + GraphQL with honest catalog/fallback handling), and RetroAchievements for emulated ROMs with hash/title matching, local caching, and Settings UI (see `docs/achievements.md`).
+- [x] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld (see `docs/streaming.md`).
+- [x] **Handheld Extras**: opt-in per-watt TDP control (Quick Menu & per-game profiles with safe clamping and exit/crash restore), M1/M2 back paddle remapping, and gyro aim configuration on ROG Ally X and other handhelds (see `docs/handheld-hardware.md`).
+- [x] **Security hardening**: automated dependency audits, stricter Content Security Policy and interface permissions, persistent admin PIN lockout with backoff, and protection of stored credentials (see [security.md](security.md)).
 
 ## Upcoming (v1.0.0)
 
@@ -101,14 +106,6 @@ or platform wiring remains.
 - [ ] Windows code signing (removes SmartScreen warning)
 - [ ] macOS notarization (requires Apple Developer account)
 - [ ] Optional self-hosted library sync between machines
-
-## Planned (post-1.0)
-
-- [x] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG (`gogdl`) before launch and after exit, with 3-way conflict prompts, automatic local backups, per-game toggles, and Game Details status (see [docs/cloud-saves.md](cloud-saves.md)).
-- [x] **Achievements Beyond Steam**: GOG Galaxy, Epic Games (Legendary metadata + GraphQL with honest catalog/fallback handling), and RetroAchievements for emulated ROMs with hash/title matching, local caching, and Settings UI (see `docs/achievements.md`).
-- [x] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld (see `docs/streaming.md`).
-- [x] **Handheld Extras**: opt-in per-watt TDP control (Quick Menu & per-game profiles with safe clamping and exit/crash restore), M1/M2 back paddle remapping, and gyro aim configuration on ROG Ally X and other handhelds (see `docs/handheld-hardware.md`).
-
 
 ## Non-goals
 

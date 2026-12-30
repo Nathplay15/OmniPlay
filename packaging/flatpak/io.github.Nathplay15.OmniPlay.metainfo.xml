@@ -13,6 +13,15 @@
   <launchable type="desktop-id">io.github.Nathplay15.OmniPlay.desktop</launchable>
   <url type="homepage">https://github.com/Nathplay15/OmniPlay</url>
   <releases>
+    <release version="0.13.0" date="2026-12-30">
+      <description>
+        <p>Adds a first-launch setup wizard, Epic Games and GOG cloud saves,
+        achievements for GOG, Epic Games and RetroAchievements, local game
+        streaming with Moonlight and Sunshine, and ROG Ally X power and
+        controller settings. Improves accessibility and Big Picture search
+        and transitions, and hardens security and credential protection.</p>
+      </description>
+    </release>
     <release version="0.12.0" date="2026-12-30">
       <description>
         <p>Adds custom pinned smart collections for each user profile.

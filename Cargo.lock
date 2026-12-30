@@ -328,7 +328,7 @@ dependencies = [
 
 [[package]]
 name = "omniplay-cli"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "omniplay-core",
  "serde_json",
@@ -336,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "omniplay-core"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "argon2",
  "flate2",
