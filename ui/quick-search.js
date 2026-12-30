@@ -627,15 +627,16 @@
 
   // Header search button and a dedicated touch/mouse button.
   function addHeaderButton() {
-    const wrap = document.querySelector(".search-wrap");
-    if (!wrap || document.getElementById("quick-search-btn")) return;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = "quick-search-btn";
-    btn.className = "osk-trigger qs-trigger";
-    btn.innerHTML = "🔎";
-    btn.addEventListener("click", () => open());
-    wrap.appendChild(btn);
+    // Reuse the header keyboard button: it opens quick search, which embeds
+    // the same on-screen keyboard and adds collections, stores and settings.
+    const btn = document.getElementById("search-osk-btn");
+    if (!btn || btn.dataset.quickSearch) return;
+    btn.dataset.quickSearch = "1";
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      open();
+    }, true);
     const sync = () => {
       btn.title = tr("open_hint");
       btn.setAttribute("aria-label", tr("open_hint"));

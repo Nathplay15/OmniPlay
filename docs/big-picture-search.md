@@ -10,7 +10,7 @@ mouse or a physical keyboard.
 | --- | --- |
 | Right stick click (R3) | Open or close quick search |
 | Ctrl+K or Ctrl+F | Open or close quick search |
-| Header magnifier button | Open quick search (touch and mouse) |
+| Header keyboard button (next to the search field) | Open quick search (touch and mouse) |
 | `/` | Focus the header search field (unchanged) |
 | D-pad or left stick | Move between keys, results, the letter bar and recent searches |
 | A | Press the highlighted key, or open the highlighted result |
