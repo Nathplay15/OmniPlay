@@ -180,11 +180,61 @@ pub fn search_artwork(
 pub fn import_local_art(game_id: &str, source: &Path, slot: &str) -> ConnectorResult<PathBuf> {
     let dir = art_cache_dir();
     std::fs::create_dir_all(&dir)?;
-    let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("png");
-    let safe_id = game_id.replace([':', '/', '\\', ' '], "_");
+    let ext = source
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_else(|| "png".to_string());
+    if !matches!(
+        ext.as_str(),
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp"
+    ) {
+        return Err(ConnectorError::Parse(
+            "unsupported image format (use PNG, JPG, WebP, GIF or BMP)".into(),
+        ));
+    }
+    if !source.is_file() {
+        return Err(ConnectorError::NotFound(
+            "selected artwork file does not exist".into(),
+        ));
+    }
+    // Keep only file-name characters so neither the id nor the slot
+    // can ever leave the artwork cache directory.
+    let clean = |text: &str| -> String {
+        text.chars()
+            .take(96)
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect()
+    };
+    let safe_id = clean(game_id);
+    let slot = clean(slot);
+    let slot = slot.as_str();
     let dest = dir.join(format!("{safe_id}-{slot}.{ext}"));
     std::fs::copy(source, &dest)?;
     Ok(dest)
+}
+
+#[cfg(test)]
+mod import_tests {
+    use super::*;
+
+    #[test]
+    fn import_rejects_non_images_and_sanitizes_names() {
+        let dir = std::env::temp_dir().join(format!("omniplay-art-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = dir.join("payload.sh");
+        std::fs::write(&script, b"#!/bin/sh").unwrap();
+        assert!(import_local_art("steam:1", &script, "custom").is_err());
+        let missing = dir.join("missing.png");
+        assert!(import_local_art("steam:1", &missing, "custom").is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 #[cfg(test)]

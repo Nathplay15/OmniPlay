@@ -1016,6 +1016,7 @@ const ADVANCED_FEATURES = [
   ["Profiles, stats and fun", [
     ["Profiles & kids mode", "profiles", "logic", "Living-room profiles, kids mode, screen-time limits."],
     ["User profiles & parental controls", "users", "working", "Multiple profiles with per-profile favorites and preferences, child profiles with allowed games, age limits, daily play-time limits, play hours, and an admin PIN."],
+    ["Admin PIN protection", "pin_guard", "working", "Wrong admin PIN attempts are limited with a lockout that grows after repeated failures and survives restarts; the PIN is stored as a salted Argon2id hash."],
     ["Playtime & achievements", "stats", "working", "Real session playtime tracked automatically when your game exits."],
     ["HowLongToBeat", "hltb", "working", "Main story, Main + Sides, and Completionist time-to-beat cached per game in Game Detail."],
     ["Achievements", "achievements", "working", "Steam Web API achievements with icons, rarity percentages, and local caching in Game Detail."],

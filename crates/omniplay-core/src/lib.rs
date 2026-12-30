@@ -40,6 +40,7 @@ pub mod metadata;
 pub mod model;
 pub mod mods;
 pub mod overlay;
+pub mod pin_guard;
 pub mod platform;
 pub mod playtime;
 pub mod profiles;

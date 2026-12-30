@@ -354,9 +354,41 @@ pub fn hash_pin(pin: &str) -> Result<String, String> {
         .map_err(|e| format!("Could not hash PIN: {e}"))
 }
 
-/// Verify a PIN against a stored PHC hash. Argon2's verifier compares
-/// digests in constant time.
+/// Prefix marking a legacy admin PIN stored as a decimal FNV-1a
+/// fingerprint (the format of the old per-profile `pin_fingerprint`).
+pub const LEGACY_FNV_PREFIX: &str = "fnv1a:";
+
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && bool::from(subtle::ConstantTimeEq::ct_eq(a, b))
+}
+
+/// Legacy fingerprint stored in `hash`, if it is not an Argon2 PHC string.
+fn legacy_fingerprint(hash: &str) -> Option<u64> {
+    let h = hash.trim();
+    if h.starts_with("$argon2") {
+        return None;
+    }
+    let digits = h.strip_prefix(LEGACY_FNV_PREFIX).unwrap_or(h);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    digits.parse::<u64>().ok()
+}
+
+/// True when the stored admin PIN uses a legacy format and should be
+/// re-hashed with Argon2id after the next successful check.
+pub fn is_legacy_pin_hash(hash: &str) -> bool {
+    legacy_fingerprint(hash).is_some()
+}
+
+/// Verify a PIN against a stored hash. Argon2's verifier compares
+/// digests in constant time. Legacy FNV-1a fingerprints are accepted
+/// so older stores keep working until they are upgraded.
 pub fn verify_pin(hash: &str, pin: &str) -> bool {
+    if let Some(expected) = legacy_fingerprint(hash) {
+        let actual = crate::savesync::fingerprint(pin.as_bytes());
+        return ct_eq(&expected.to_le_bytes(), &actual.to_le_bytes());
+    }
     let Ok(parsed) = PasswordHash::new(hash) else {
         return false;
     };
@@ -364,7 +396,29 @@ pub fn verify_pin(hash: &str, pin: &str) -> bool {
         .verify_password(pin.as_bytes(), &parsed)
         .is_ok();
     // Keep the comparison itself constant-time as well.
-    bool::from(subtle::ConstantTimeEq::ct_eq(&[ok as u8][..], &[1u8][..]))
+    ct_eq(&[ok as u8][..], &[1u8][..])
+}
+
+impl ProfileStore {
+    /// Upgrade a legacy admin PIN hash to Argon2id after `pin` was
+    /// verified. Returns true when the store changed.
+    pub fn upgrade_admin_pin_hash(&mut self, pin: &str) -> bool {
+        let legacy = self
+            .admin_pin_hash
+            .as_deref()
+            .map(is_legacy_pin_hash)
+            .unwrap_or(false);
+        if !legacy || !self.check_admin_pin(Some(pin)) {
+            return false;
+        }
+        match hash_pin(pin) {
+            Ok(hash) => {
+                self.admin_pin_hash = Some(hash);
+                true
+            }
+            Err(_) => false,
+        }
+    }
 }
 
 // ---- Time rules -----------------------------------------------------
@@ -541,7 +595,22 @@ impl ProfileStore {
         if !obj.contains_key("profiles") {
             return None;
         }
+        let mut value = value;
+        // A legacy fingerprint may have been stored as a JSON number.
+        if let Some(fp) = value.get("admin_pin_hash").and_then(|v| v.as_u64()) {
+            value["admin_pin_hash"] = serde_json::Value::String(fp.to_string());
+        }
+        let obj = value.as_object()?;
         let mut store: ProfileStore = serde_json::from_value(value.clone()).ok()?;
+        if store.admin_pin_hash.is_none() {
+            // Very old layouts kept the admin PIN as a bare fingerprint.
+            for key in ["admin_pin_fingerprint", "admin_pin"] {
+                if let Some(fp) = obj.get(key).and_then(|v| v.as_u64()) {
+                    store.admin_pin_hash = Some(format!("{LEGACY_FNV_PREFIX}{fp}"));
+                    break;
+                }
+            }
+        }
         if obj.get("version").is_none() {
             // Version 0: profiles existed but had no admin flag.
             if !store.profiles.iter().any(|p| p.is_admin) {
@@ -955,6 +1024,29 @@ mod tests {
         assert!(verify_pin(&hash, "1234"));
         assert!(!verify_pin(&hash, "1235"));
         assert!(!verify_pin("not-a-hash", "1234"));
+        // Legacy fingerprint formats verify and upgrade to Argon2id.
+        let fp = crate::savesync::fingerprint(b"1234");
+        for legacy in [format!("fnv1a:{fp}"), fp.to_string()] {
+            assert!(is_legacy_pin_hash(&legacy));
+            assert!(verify_pin(&legacy, "1234"));
+            assert!(!verify_pin(&legacy, "9999"));
+            let mut store = ProfileStore {
+                admin_pin_hash: Some(legacy),
+                ..ProfileStore::default()
+            };
+            assert!(!store.upgrade_admin_pin_hash("9999"));
+            assert!(store.upgrade_admin_pin_hash("1234"));
+            let upgraded = store.admin_pin_hash.clone().unwrap();
+            assert!(upgraded.starts_with("$argon2id$"));
+            assert!(store.check_admin_pin(Some("1234")));
+            assert!(!store.upgrade_admin_pin_hash("1234"));
+        }
+        assert!(!is_legacy_pin_hash(&hash));
+        let old =
+            format!(r#"{{"admin_pin_fingerprint":{fp},"profiles":[{{"id":"dad","name":"Dad"}}]}}"#);
+        let store = ProfileStore::migrate(&old).unwrap();
+        assert!(store.check_admin_pin(Some("1234")));
+        assert!(!store.check_admin_pin(Some("0000")));
         assert_ne!(hash, hash_pin("1234").unwrap(), "salt must be random");
         assert!(hash_pin("12").is_err());
         assert!(hash_pin("12a4").is_err());
