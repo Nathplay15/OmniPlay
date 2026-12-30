@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **First-launch setup wizard**: on first run, a skippable step-by-step setup replaces the old welcome dialog. It covers a welcome screen with language choice (all 14 languages), detection of installed stores and launchers with one-click connect or sign-in through the existing store flows, GE-Proton installation on Linux through the Proton manager, console mode with handheld detection, Big Picture by default and "Start OmniPlay in Big Picture at sign-in" (plus the Xbox mode startup instructions on Windows), optional profiles and parental controls, and an import summary. Every step can be skipped, Back/B/Esc goes to the previous step, and completion is remembered. The wizard works with controller, touch and keyboard in Big Picture and desktop mode, and can be reopened from Settings → General → Setup wizard. Users who already completed the old welcome screen are not shown it again.
+
 ## 0.12.0 - 2026-12-30
 
 OmniPlay 0.12.0 adds custom pinned smart collections for each profile and makes in-game screenshots and the Quick Menu controls work on KDE Plasma and in the Flatpak build.
