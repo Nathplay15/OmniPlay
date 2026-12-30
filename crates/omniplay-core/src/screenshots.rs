@@ -185,6 +185,51 @@ pub fn collect_screenshots(
     out
 }
 
+/// Add a captured screenshot to a game's gallery without removing the original.
+/// A hard link avoids duplicating data when both folders are on the same filesystem.
+pub fn add_capture_to_gallery(
+    game_id: &str,
+    source_path: &Path,
+    omniplay_config_dir: &Path,
+) -> std::io::Result<PathBuf> {
+    let filename = source_path.file_name().ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "Missing screenshot filename",
+        )
+    })?;
+    let dir = omniplay_config_dir
+        .join("screenshots")
+        .join(safe_game_dir_name(game_id));
+    std::fs::create_dir_all(&dir)?;
+    let mut dest = dir.join(filename);
+    if dest.symlink_metadata().is_ok() {
+        let stem = source_path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy();
+        for n in 1u64.. {
+            dest = dir.join(format!("{stem}_gallery_{n}.png"));
+            if dest.symlink_metadata().is_err() {
+                break;
+            }
+        }
+    }
+    if std::fs::hard_link(source_path, &dest).is_err() {
+        let mut input = std::fs::File::open(source_path)?;
+        let mut output = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&dest)?;
+        if let Err(e) = std::io::copy(&mut input, &mut output) {
+            drop(output);
+            let _ = std::fs::remove_file(&dest);
+            return Err(e);
+        }
+    }
+    Ok(dest)
+}
+
 /// Import a user-picked image into OmniPlay's per-game screenshots folder.
 pub fn import_screenshot(
     game_id: &str,
@@ -320,6 +365,30 @@ mod tests {
         assert!(sources.contains("omniplay"));
         assert!(sources.contains("game_dir"));
 
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn captured_screenshot_appears_only_in_its_game_gallery() {
+        let base =
+            std::env::temp_dir().join(format!("omniplay-quick-shots-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let src = base.join("omniplay-1.png");
+        std::fs::write(&src, b"first").unwrap();
+        let config = base.join("config");
+        let game = Game::new(Store::Steam, "1145360", "Hades");
+        let other = Game::new(Store::Steam, "20", "Other");
+
+        let first = add_capture_to_gallery(&game.id, &src, &config).unwrap();
+        std::fs::write(base.join("second.png"), b"second").unwrap();
+        let second = add_capture_to_gallery(&game.id, &src, &config).unwrap();
+        assert_ne!(first, second);
+        assert_eq!(std::fs::read(&src).unwrap(), b"first");
+        let shots = collect_screenshots(&game, &[], &config);
+        assert_eq!(shots.len(), 2);
+        assert!(shots.iter().all(|s| s.source == "omniplay"));
+        assert!(collect_screenshots(&other, &[], &config).is_empty());
         let _ = std::fs::remove_dir_all(&base);
     }
 

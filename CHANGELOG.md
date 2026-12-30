@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Quick Menu screenshots**: during a game, OmniPlay temporarily minimizes to capture the game, then restores the Quick Menu. The screenshot stays in Pictures and is also added to that game's gallery. Taking screenshots in quick succession no longer overwrites an earlier screenshot.
+- **Linux Quick Menu controls**: screenshots now support KDE Plasma's Spectacle, and brightness can be adjusted through KDE Plasma or systemd-logind when brightnessctl is unavailable.
+
 ## 0.11.0 - 2026-12-29
 
 OmniPlay 0.11.0 brings a handheld-focused Big Picture mode for devices such as the ROG Ally X, a unified ROM library with emulation, a Proton and Wine manager for Linux, multiple user profiles with parental controls, and playtime statistics. It also makes game launches easier to troubleshoot and fixes Epic Games launches that stop right after starting.
