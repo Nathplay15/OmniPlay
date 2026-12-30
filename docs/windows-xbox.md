@@ -67,3 +67,7 @@ Windows immediately falls back to the system default `explorer.exe` on the next 
 - **Xbox / Guide button & ASUS Armoury Crate buttons:** Windows reserves the Guide button for Game Bar, and ASUS's hardware service owns the two dedicated Ally side buttons. OmniPlay does not install fragile input hooks (which can break after Windows updates or trip online anti-cheat).
 - **Power modes without kernel drivers:** OmniPlay's Quick Menu switches Windows' built-in power mode overlays (Eco / Balanced / Turbo via `PowerSetActiveOverlayScheme`). For custom per-watt APU TDP curves on the Ally X, continue using Armoury Crate SE or Handheld Companion alongside OmniPlay.
 - **Xbox FSE home-app slot:** Windows does not expose a public API for third-party launchers to register as the native Xbox Mode home app. Option A (or Option B for advanced users) is the clean, reversible alternative.
+
+### Quick Menu Screenshots
+
+When a game is running, **Screenshot** in the Quick Menu temporarily minimizes OmniPlay, captures the game, and brings the Quick Menu back. The image is saved in `Pictures/OmniPlay Screenshots` and added to the running game's screenshot gallery. Without a running game, it captures the current screen.

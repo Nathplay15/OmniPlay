@@ -31,11 +31,18 @@ fn screenshots_dir() -> PathBuf {
     base.join("OmniPlay Screenshots")
 }
 
-fn timestamp_slug() -> u64 {
-    SystemTime::now()
+fn unique_screenshot_path(dir: &std::path::Path) -> PathBuf {
+    let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
-        .unwrap_or(0)
+        .unwrap_or(0);
+    let mut dest = dir.join(format!("omniplay-{timestamp}.png"));
+    let mut n = 1u64;
+    while dest.symlink_metadata().is_ok() {
+        dest = dir.join(format!("omniplay-{timestamp}-{n}.png"));
+        n += 1;
+    }
+    dest
 }
 
 // ---- Windows implementation -----------------------------------------
@@ -354,7 +361,7 @@ $ep.SetMasterVolumeLevelScalar([float]{scalar:.3}, [Guid]::Empty) | Out-Null
     pub fn take_screenshot() -> Result<String, String> {
         let dir = screenshots_dir();
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let dest = dir.join(format!("omniplay-{}.png", timestamp_slug()));
+        let dest = unique_screenshot_path(&dir);
         let escaped = dest.to_string_lossy().replace("'", "''");
         let script = format!(
             "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $bmp = New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $bmp.Save('{escaped}',[System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose()"
@@ -432,7 +439,313 @@ mod platform {
         (false, None)
     }
 
-    fn read_brightness() -> Option<u8> {
+    enum DbusArg<'a> {
+        Str(&'a str),
+        Int(i32),
+        Uint(u32),
+    }
+
+    fn kde_session() -> bool {
+        [
+            "XDG_CURRENT_DESKTOP",
+            "XDG_SESSION_DESKTOP",
+            "DESKTOP_SESSION",
+        ]
+        .iter()
+        .filter_map(|key| std::env::var(key).ok())
+        .any(|v| {
+            let v = v.to_ascii_lowercase();
+            v.contains("kde") || v.contains("plasma")
+        })
+    }
+
+    enum DbusOutput {
+        Json(serde_json::Value),
+        Text(String),
+    }
+
+    fn dbus_call(
+        session: bool,
+        service: &str,
+        path: &str,
+        interface: &str,
+        method: &str,
+        args: &[DbusArg<'_>],
+    ) -> Option<DbusOutput> {
+        let signature: String = args
+            .iter()
+            .map(|a| match a {
+                DbusArg::Str(_) => 's',
+                DbusArg::Int(_) => 'i',
+                DbusArg::Uint(_) => 'u',
+            })
+            .collect();
+        let mut busctl = Command::new("busctl");
+        busctl
+            .args([
+                if session { "--user" } else { "--system" },
+                "--json=short",
+                "--timeout=3",
+                "call",
+                service,
+                path,
+                interface,
+                method,
+            ])
+            .arg(signature);
+        for arg in args {
+            match arg {
+                DbusArg::Str(v) => busctl.arg(v),
+                DbusArg::Int(v) => busctl.arg(v.to_string()),
+                DbusArg::Uint(v) => busctl.arg(v.to_string()),
+            };
+        }
+        match busctl.output() {
+            Ok(out) if out.status.success() => {
+                if out.stdout.iter().all(u8::is_ascii_whitespace) {
+                    return Some(DbusOutput::Json(serde_json::Value::Null));
+                }
+                let value: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
+                return Some(DbusOutput::Json(value["data"][0].clone()));
+            }
+            Ok(_) => return None,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return None,
+        }
+
+        let mut gdbus = Command::new("gdbus");
+        gdbus.args([
+            "call",
+            if session { "--session" } else { "--system" },
+            "--timeout",
+            "3",
+            "--dest",
+            service,
+            "--object-path",
+            path,
+            "--method",
+            &format!("{interface}.{method}"),
+        ]);
+        for arg in args {
+            match arg {
+                // Single-quoted GVariant strings; reject characters that would
+                // change the literal. All callers pass system identifiers.
+                DbusArg::Str(v) => {
+                    if v.contains(['\'', '\\', '\n', '\r']) {
+                        return None;
+                    }
+                    gdbus.arg(format!("'{v}'"))
+                }
+                DbusArg::Int(v) => gdbus.arg(format!("int32 {v}")),
+                DbusArg::Uint(v) => gdbus.arg(format!("uint32 {v}")),
+            };
+        }
+        let out = gdbus.output().ok()?;
+        if out.status.success() {
+            Some(DbusOutput::Text(
+                String::from_utf8_lossy(&out.stdout).trim().to_string(),
+            ))
+        } else {
+            None
+        }
+    }
+
+    const KDE_SERVICE: &str = "org.kde.Solid.PowerManagement";
+
+    struct KdeDisplay {
+        path: String,
+        brightness: i32,
+        max: i32,
+        internal: bool,
+        legacy: bool,
+    }
+
+    fn unwrap_dbus(mut value: &serde_json::Value) -> &serde_json::Value {
+        while value.is_object() && value.get("data").is_some() {
+            value = &value["data"];
+        }
+        value
+    }
+
+    fn text_property<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+        let rest = text.split(&format!("'{key}': <")).nth(1)?;
+        rest.split('>').next()
+    }
+
+    fn kde_displays() -> Vec<KdeDisplay> {
+        let Some(list) = dbus_call(
+            true,
+            KDE_SERVICE,
+            "/org/kde/ScreenBrightness",
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            &[
+                DbusArg::Str("org.kde.ScreenBrightness"),
+                DbusArg::Str("DisplaysDBusNames"),
+            ],
+        ) else {
+            return kde_legacy_display().into_iter().collect();
+        };
+        let names: Vec<String> = match list {
+            DbusOutput::Json(v) => unwrap_dbus(&v)
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|n| n.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            DbusOutput::Text(t) => t
+                .split('\'')
+                .enumerate()
+                .filter(|&(i, _n)| i % 2 == 1)
+                .map(|(_i, n)| n.to_string())
+                .collect(),
+        };
+        let mut displays = Vec::new();
+        for name in names {
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                continue;
+            }
+            let path = format!("/org/kde/ScreenBrightness/{name}");
+            let Some(props) = dbus_call(
+                true,
+                KDE_SERVICE,
+                &path,
+                "org.freedesktop.DBus.Properties",
+                "GetAll",
+                &[DbusArg::Str("org.kde.ScreenBrightness.Display")],
+            ) else {
+                continue;
+            };
+            let parsed = match props {
+                DbusOutput::Json(v) => {
+                    let brightness = unwrap_dbus(&v["Brightness"]).as_i64();
+                    let max = unwrap_dbus(&v["MaxBrightness"]).as_i64();
+                    let internal = unwrap_dbus(&v["IsInternal"]).as_bool().unwrap_or(false);
+                    brightness.zip(max).map(|(b, m)| (b, m, internal))
+                }
+                DbusOutput::Text(t) => {
+                    let brightness = text_property(&t, "Brightness").and_then(|v| v.parse().ok());
+                    let max = text_property(&t, "MaxBrightness").and_then(|v| v.parse().ok());
+                    let internal = text_property(&t, "IsInternal") == Some("true");
+                    brightness.zip(max).map(|(b, m)| (b, m, internal))
+                }
+            };
+            if let Some((brightness, max, internal)) = parsed {
+                if max > 0 && max <= i32::MAX as i64 {
+                    displays.push(KdeDisplay {
+                        path,
+                        brightness: brightness.clamp(0, max) as i32,
+                        max: max as i32,
+                        internal,
+                        legacy: false,
+                    });
+                }
+            }
+        }
+        displays.sort_by_key(|d| !d.internal);
+        displays
+    }
+
+    const KDE_LEGACY_PATH: &str = "/org/kde/Solid/PowerManagement/Actions/BrightnessControl";
+    const KDE_LEGACY_IFACE: &str = "org.kde.Solid.PowerManagement.Actions.BrightnessControl";
+
+    fn kde_legacy_display() -> Option<KdeDisplay> {
+        let read = |method: &str| -> Option<i32> {
+            let value = match dbus_call(
+                true,
+                KDE_SERVICE,
+                KDE_LEGACY_PATH,
+                KDE_LEGACY_IFACE,
+                method,
+                &[],
+            )? {
+                DbusOutput::Json(v) => v.as_i64()?,
+                DbusOutput::Text(t) => t
+                    .trim_start_matches('(')
+                    .split([',', ')'])
+                    .next()?
+                    .trim()
+                    .parse()
+                    .ok()?,
+            };
+            i32::try_from(value).ok()
+        };
+        let max = read("brightnessMax")?;
+        let brightness = read("brightness")?;
+        (max > 0).then(|| KdeDisplay {
+            path: KDE_LEGACY_PATH.to_string(),
+            brightness: brightness.clamp(0, max),
+            max,
+            internal: true,
+            legacy: true,
+        })
+    }
+
+    fn scaled_brightness(max: u32, percent: u8) -> u32 {
+        ((u64::from(max) * u64::from(percent) + 50) / 100) as u32
+    }
+
+    fn set_kde_brightness(percent: u8) -> bool {
+        let mut changed = false;
+        for display in kde_displays() {
+            let value = scaled_brightness(display.max as u32, percent).max(1) as i32;
+            let result = if display.legacy {
+                dbus_call(
+                    true,
+                    KDE_SERVICE,
+                    &display.path,
+                    KDE_LEGACY_IFACE,
+                    "setBrightnessSilent",
+                    &[DbusArg::Int(value)],
+                )
+            } else {
+                dbus_call(
+                    true,
+                    KDE_SERVICE,
+                    &display.path,
+                    "org.kde.ScreenBrightness.Display",
+                    "SetBrightness",
+                    &[DbusArg::Int(value), DbusArg::Uint(1)],
+                )
+            };
+            changed |= result.is_some();
+        }
+        changed
+    }
+
+    fn set_logind_brightness(percent: u8) -> bool {
+        let Ok(entries) = std::fs::read_dir("/sys/class/backlight") else {
+            return false;
+        };
+        for entry in entries.flatten() {
+            let max = std::fs::read_to_string(entry.path().join("max_brightness"))
+                .ok()
+                .and_then(|s| s.trim().parse::<u32>().ok());
+            let Some(max) = max.filter(|m| *m > 0) else {
+                continue;
+            };
+            let name = entry.file_name().to_string_lossy().to_string();
+            let value = scaled_brightness(max, percent).max(1);
+            return dbus_call(
+                false,
+                "org.freedesktop.login1",
+                "/org/freedesktop/login1/session/auto",
+                "org.freedesktop.login1.Session",
+                "SetBrightness",
+                &[
+                    DbusArg::Str("backlight"),
+                    DbusArg::Str(&name),
+                    DbusArg::Uint(value),
+                ],
+            )
+            .is_some();
+        }
+        false
+    }
+
+    fn read_sysfs_brightness() -> Option<u8> {
         let entries = std::fs::read_dir("/sys/class/backlight").ok()?;
         for e in entries.flatten() {
             let p = e.path();
@@ -449,6 +762,20 @@ mod platform {
             }
         }
         None
+    }
+
+    fn read_brightness() -> Option<u8> {
+        read_sysfs_brightness().or_else(|| {
+            if !kde_session() {
+                return None;
+            }
+            let display = kde_displays().into_iter().next()?;
+            Some(
+                ((f64::from(display.brightness) / f64::from(display.max)) * 100.0)
+                    .round()
+                    .clamp(0.0, 100.0) as u8,
+            )
+        })
     }
 
     fn read_volume() -> (Option<u8>, bool) {
@@ -516,7 +843,16 @@ mod platform {
                 return Ok(v);
             }
         }
-        Err("Install brightnessctl or grant backlight permission to adjust brightness.".to_string())
+        if kde_session() && set_kde_brightness(v) {
+            return Ok(v);
+        }
+        if set_logind_brightness(v) {
+            return Ok(v);
+        }
+        Err(
+            "Could not adjust brightness. Install brightnessctl or grant backlight permission."
+                .to_string(),
+        )
     }
 
     pub fn set_volume(percent: u8, muted: Option<bool>) -> Result<u8, String> {
@@ -566,23 +902,49 @@ mod platform {
         }
     }
 
-    pub fn take_screenshot() -> Result<String, String> {
-        let dir = screenshots_dir();
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let dest = dir.join(format!("omniplay-{}.png", timestamp_slug()));
+    fn capture_file_exists(path: &std::path::Path) -> bool {
+        std::fs::metadata(path)
+            .map(|m| m.is_file() && m.len() > 0)
+            .unwrap_or(false)
+    }
+
+    fn capture_linux(dest: &std::path::Path, kde: bool) -> Result<String, String> {
         let dest_str = dest.to_string_lossy().to_string();
-        for (prog, args) in [
-            ("grim", vec![dest_str.as_str()]),
-            ("gnome-screenshot", vec!["-f", dest_str.as_str()]),
-            ("scrot", vec![dest_str.as_str()]),
-        ] {
+        let grim = ("grim", vec![dest_str.as_str()]);
+        let gnome = ("gnome-screenshot", vec!["-f", dest_str.as_str()]);
+        let scrot = ("scrot", vec![dest_str.as_str()]);
+        // A separate instance exits only after the screenshot has been saved.
+        let spectacle = (
+            "spectacle",
+            vec![
+                "--new-instance",
+                "--background",
+                "--nonotify",
+                "--fullscreen",
+                "--output",
+                dest_str.as_str(),
+            ],
+        );
+        let commands = if kde {
+            vec![spectacle, grim, gnome, scrot]
+        } else {
+            vec![grim, gnome, scrot, spectacle]
+        };
+        for (prog, args) in commands {
             if let Ok(out) = Command::new(prog).args(&args).output() {
-                if out.status.success() {
+                if out.status.success() && capture_file_exists(dest) {
                     return Ok(dest_str.clone());
                 }
             }
         }
-        Err("No screenshot tool found (grim, gnome-screenshot, or scrot).".to_string())
+        Err("Could not take a screenshot. Install a screenshot tool (Spectacle on KDE Plasma, grim, gnome-screenshot, or scrot).".to_string())
+    }
+
+    pub fn take_screenshot() -> Result<String, String> {
+        let dir = screenshots_dir();
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let dest = unique_screenshot_path(&dir);
+        capture_linux(&dest, kde_session())
     }
 }
 
@@ -633,7 +995,7 @@ mod platform {
     pub fn take_screenshot() -> Result<String, String> {
         let dir = screenshots_dir();
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let dest = dir.join(format!("omniplay-{}.png", timestamp_slug()));
+        let dest = unique_screenshot_path(&dir);
         let dest_str = dest.to_string_lossy().to_string();
         let out = Command::new("screencapture")
             .args(["-x", &dest_str])

@@ -3885,11 +3885,81 @@ async fn handheld_set_power_mode(mode: String) -> Result<String, String> {
         .map_err(|e| e.to_string())?
 }
 
+#[derive(Serialize)]
+struct HandheldScreenshot {
+    path: String,
+    gallery_error: Option<String>,
+}
+
 #[tauri::command]
-async fn handheld_take_screenshot() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(handheld_sys::take_screenshot)
-        .await
+async fn handheld_take_screenshot(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<HandheldScreenshot, String> {
+    let game_id = state
+        .running_game
+        .lock()
         .map_err(|e| e.to_string())?
+        .as_ref()
+        .map(|g| g.id.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        static CAPTURE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _capture = CAPTURE
+            .try_lock()
+            .map_err(|_| "A screenshot is already being taken.".to_string())?;
+
+        struct RestoreWindow {
+            window: tauri::WebviewWindow,
+            fullscreen: bool,
+            always_on_top: bool,
+        }
+        impl Drop for RestoreWindow {
+            fn drop(&mut self) {
+                let _ = self.window.unminimize();
+                let _ = self.window.show();
+                if self.fullscreen && !self.window.is_fullscreen().unwrap_or(false) {
+                    let _ = self.window.set_fullscreen(true);
+                }
+                if self.always_on_top {
+                    let _ = self.window.set_always_on_top(true);
+                }
+                let _ = self.window.set_focus();
+            }
+        }
+
+        let restore = if game_id.is_some() {
+            app.get_webview_window("main")
+                .filter(|w| w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false))
+                .map(|window| RestoreWindow {
+                    fullscreen: window.is_fullscreen().unwrap_or(false),
+                    always_on_top: window.is_always_on_top().unwrap_or(false),
+                    window,
+                })
+        } else {
+            None
+        };
+        if let Some(r) = &restore {
+            let _ = r.window.set_always_on_top(false);
+            r.window.minimize().map_err(|e| e.to_string())?;
+            // Give the window manager time to reveal and repaint the game.
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+
+        let result = handheld_sys::take_screenshot();
+        drop(restore);
+        let path = result?;
+        let gallery_error = game_id.and_then(|id| {
+            screenshots::add_capture_to_gallery(&id, Path::new(&path), &omniplay_core::config_dir())
+                .err()
+                .map(|e| e.to_string())
+        });
+        Ok(HandheldScreenshot {
+            path,
+            gallery_error,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

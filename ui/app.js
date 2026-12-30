@@ -6298,16 +6298,29 @@ document.getElementById("quick-close-game-btn")?.addEventListener("click", async
   }
 });
 
+let quickScreenshotBusy = false;
 document.getElementById("quick-shot-btn")?.addEventListener("click", async () => {
   if (!invoke) {
     toast("Screenshot saved (preview mode).");
     return;
   }
+  if (quickScreenshotBusy) return;
+  quickScreenshotBusy = true;
   try {
-    const path = await invoke("handheld_take_screenshot");
-    toast(`Screenshot saved: ${path}`);
+    const game = currentRunningGame;
+    const { path, gallery_error: galleryError } = await invoke("handheld_take_screenshot");
+    if (galleryError) {
+      toast(`Screenshot saved: ${path}. It could not be added to the game gallery.`, true);
+    } else if (game) {
+      toast(`Screenshot saved to ${game.title}: ${path}`);
+    } else {
+      toast(`Screenshot saved: ${path}`);
+    }
+    if (currentDetailGame) loadGameScreenshots(currentDetailGame);
   } catch (e) {
-    toast(String(e));
+    toast(String(e), true);
+  } finally {
+    quickScreenshotBusy = false;
   }
 });
 
