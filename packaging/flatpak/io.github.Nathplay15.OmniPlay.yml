@@ -49,6 +49,17 @@ finish-args:
   - --device=all
   - --filesystem=home
   - --talk-name=org.freedesktop.Flatpak
+  # Quick Menu controls. The screenshot portal needs no permission.
+  # Volume, and the fallback for screenshots, brightness and power
+  # modes, run the host tools through flatpak-spawn --host (above).
+  # Brightness and power modes otherwise use narrow D-Bus access:
+  #   org.kde.Solid.PowerManagement   KDE Plasma screen brightness
+  #   org.freedesktop.login1          session SetBrightness on the backlight
+  #   power-profiles-daemon           ActiveProfile (both bus names)
+  - --talk-name=org.kde.Solid.PowerManagement
+  - --system-talk-name=org.freedesktop.login1
+  - --system-talk-name=net.hadess.PowerProfiles
+  - --system-talk-name=org.freedesktop.UPower.PowerProfiles
   - --env=RUST_BACKTRACE=1
 build-options:
   # Release-bundle builds fetch crates from crates.io. Flathub

@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- **Flatpak Quick Menu controls**: in the Flatpak build, in-game screenshots now go through the desktop screenshot portal and are saved to Pictures and the game's gallery, with the host screenshot tools (Spectacle, grim, gnome-screenshot, scrot) as a fallback through the existing `flatpak-spawn --host` access. Volume, brightness and power modes now reach the host audio tools, KDE Plasma or systemd-logind brightness, and power-profiles-daemon instead of failing because those tools are missing from the runtime. The manifest adds narrow D-Bus access to KDE PowerManagement, systemd-logind and power-profiles-daemon only.
+- **Linux volume without wpctl**: the Quick Menu now reads and sets volume, including mute, with PulseAudio's `pactl` when `wpctl` is unavailable, and reads the power mode from power-profiles-daemon over D-Bus when `powerprofilesctl` is missing.
 - **Quick Menu screenshots**: during a game, OmniPlay temporarily minimizes to capture the game, then restores the Quick Menu. The screenshot stays in Pictures and is also added to that game's gallery. Taking screenshots in quick succession no longer overwrites an earlier screenshot.
 - **Linux Quick Menu controls**: screenshots now support KDE Plasma's Spectacle, and brightness can be adjusted through KDE Plasma or systemd-logind when brightnessctl is unavailable.
 
