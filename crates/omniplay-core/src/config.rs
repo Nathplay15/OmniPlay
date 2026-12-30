@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppConfig {
     /// Steam Web API key (https://steamcommunity.com/dev/apikey) for
@@ -130,6 +130,49 @@ impl AppConfig {
             .or_else(
                 || crate::steam::detect_steam_id(&crate::steam::SteamConnector::detect_roots()),
             )
+    }
+}
+
+impl AppConfig {
+    /// Copy of this configuration safe to send to the webview: every
+    /// stored API key is removed.
+    pub fn redacted_for_ui(&self) -> AppConfig {
+        let mut public = self.clone();
+        public.steam_api_key = None;
+        public.itch_api_key = None;
+        public.steamgriddb_api_key = None;
+        public.retroachievements_api_key = None;
+        public
+    }
+
+    /// Keep credentials managed by dedicated commands when the webview
+    /// saves general settings. A stale or redacted settings snapshot must
+    /// neither erase newly saved keys nor restore cleared ones.
+    pub fn preserve_credentials(&mut self, current: &AppConfig) {
+        self.steam_api_key = current.steam_api_key.clone();
+        self.itch_api_key = current.itch_api_key.clone();
+        self.steamgriddb_api_key = current.steamgriddb_api_key.clone();
+        self.retroachievements_api_key = current.retroachievements_api_key.clone();
+        self.retroachievements_username = current.retroachievements_username.clone();
+    }
+}
+
+impl std::fmt::Debug for AppConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut value = serde_json::to_value(self).map_err(|_| std::fmt::Error)?;
+        for key in [
+            "steam_api_key",
+            "itch_api_key",
+            "steamgriddb_api_key",
+            "retroachievements_api_key",
+        ] {
+            if let Some(v) = value.get_mut(key) {
+                if !v.is_null() {
+                    *v = serde_json::Value::String("[redacted]".into());
+                }
+            }
+        }
+        f.debug_tuple("AppConfig").field(&value).finish()
     }
 }
 
@@ -364,6 +407,55 @@ impl GameOptionsStore {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn ui_and_debug_configuration_hide_credentials() {
+        let stored = AppConfig {
+            steam_api_key: Some("steam-secret".into()),
+            itch_api_key: Some("itch-secret".into()),
+            steamgriddb_api_key: Some("grid-secret".into()),
+            retroachievements_username: Some("player".into()),
+            retroachievements_api_key: Some("ra-secret".into()),
+            default_proton: Some("GE-Proton".into()),
+            ..Default::default()
+        };
+        let public = stored.redacted_for_ui();
+        let sent = serde_json::to_string(&public).unwrap();
+        let debug = format!("{stored:?}");
+        for secret in ["steam-secret", "itch-secret", "grid-secret", "ra-secret"] {
+            assert!(!sent.contains(secret));
+            assert!(!debug.contains(secret));
+        }
+        assert_eq!(public.default_proton.as_deref(), Some("GE-Proton"));
+        assert!(serde_json::to_string(&stored)
+            .unwrap()
+            .contains("ra-secret"));
+
+        let mut incoming = public;
+        incoming.default_proton = Some("Proton Experimental".into());
+        incoming.preserve_credentials(&stored);
+        assert_eq!(incoming.steam_api_key, stored.steam_api_key);
+        assert_eq!(incoming.itch_api_key, stored.itch_api_key);
+        assert_eq!(incoming.steamgriddb_api_key, stored.steamgriddb_api_key);
+        assert_eq!(
+            incoming.retroachievements_api_key,
+            stored.retroachievements_api_key
+        );
+        assert_eq!(
+            incoming.retroachievements_username.as_deref(),
+            Some("player")
+        );
+        assert_eq!(
+            incoming.default_proton.as_deref(),
+            Some("Proton Experimental")
+        );
+
+        // A stale snapshot cannot bring back credentials that were cleared.
+        incoming.preserve_credentials(&AppConfig::default());
+        assert!(incoming.retroachievements_api_key.is_none());
+        assert!(incoming.steam_api_key.is_none());
+    }
+
     use super::*;
 
     #[test]

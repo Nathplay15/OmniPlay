@@ -253,14 +253,15 @@ async fn scan_report(
 
 #[tauri::command]
 fn get_config() -> AppConfig {
-    AppConfig::load()
+    AppConfig::load().redacted_for_ui()
 }
 
 #[tauri::command]
-fn save_config(config: AppConfig) -> Result<AppConfig, String> {
+fn save_config(mut config: AppConfig) -> Result<AppConfig, String> {
     profiles_cmd::check_settings_allowed()?;
+    config.preserve_credentials(&AppConfig::load());
     config.save().map_err(|e| e.to_string())?;
-    Ok(config)
+    Ok(config.redacted_for_ui())
 }
 
 #[tauri::command]
@@ -3657,6 +3658,11 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<usize> {
     let mut count = 0;
     for entry in std::fs::read_dir(src)?.flatten() {
         let path = entry.path();
+        // Do not follow symlinks: a link inside a save folder could
+        // otherwise pull unrelated files (or loop) into the backup.
+        if entry.file_type().map(|t| t.is_symlink()).unwrap_or(true) {
+            continue;
+        }
         let target = dst.join(entry.file_name());
         if path.is_dir() {
             count += copy_dir_recursive(&path, &target)?;
@@ -3676,7 +3682,8 @@ async fn backup_saves(source_dir: String, label: String) -> Result<String, Strin
     let safe_label = label
         .trim()
         .replace(['/', '\\', ':', '*', '?', '"', '<', '>', '|'], "_");
-    let safe_label = if safe_label.is_empty() {
+    // `.` and `..` would escape the Save Sync folder.
+    let safe_label = if safe_label.is_empty() || safe_label.chars().all(|c| c == '.') {
         "snapshot".to_string()
     } else {
         safe_label
@@ -3705,9 +3712,72 @@ fn wol_wake(mac: String) -> Result<String, String> {
     Ok(format!("Wake-on-LAN packet sent to {mac}."))
 }
 
+/// A Moonlight host is an IPv4/IPv6 address or DNS name, optionally
+/// followed by `:port`. Anything else (leading `-`, spaces, shell
+/// metacharacters) is refused so it can never be read as an option.
+fn is_safe_stream_host(host: &str) -> bool {
+    if host.is_empty() || host.len() > 255 || host.starts_with('-') {
+        return false;
+    }
+    let bare = host
+        .strip_prefix('[')
+        .and_then(|h| h.split_once(']'))
+        .map(|(inner, rest)| {
+            if rest.is_empty() || rest.starts_with(':') {
+                Some(inner)
+            } else {
+                None
+            }
+        })
+        .unwrap_or(Some(host));
+    let Some(bare) = bare else {
+        return false;
+    };
+    if bare.is_empty() {
+        return false;
+    }
+    host.chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']' | '_'))
+        && bare.chars().any(|c| c.is_ascii_alphanumeric())
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::is_safe_stream_host;
+
+    #[test]
+    fn stream_host_validation() {
+        for ok in [
+            "192.168.1.20",
+            "gaming-pc",
+            "pc.local",
+            "pc.local:47989",
+            "[fe80::1]",
+            "[fe80::1]:47989",
+        ] {
+            assert!(is_safe_stream_host(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "-pair",
+            "--help",
+            "pc; rm -rf ~",
+            "pc && calc",
+            "pc name",
+            "$(id)",
+            "[]",
+        ] {
+            assert!(!is_safe_stream_host(bad), "{bad}");
+        }
+    }
+}
+
 #[tauri::command]
 fn launch_moonlight(host: String) -> Result<String, String> {
     let host = streaming::validate_host_address(&host)?;
+    if !is_safe_stream_host(&host) {
+        return Err("Invalid host: use an IP address or host name, optionally with a port.".into());
+    }
     let det = streaming::detect_moonlight();
     let Some(program) = det.command else {
         return Err(format!(

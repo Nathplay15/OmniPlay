@@ -697,10 +697,19 @@ pub fn fetch_retroachievements_with_fetcher(
 // 2. GOG Galaxy Achievements
 // =======================================================================
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct GogCredentials {
     pub access_token: String,
     pub user_id: String,
+}
+
+impl std::fmt::Debug for GogCredentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GogCredentials")
+            .field("access_token", &"[redacted]")
+            .field("user_id", &self.user_id)
+            .finish()
+    }
 }
 
 /// Extract the GOG Galaxy `clientId` from an installed game's `goggame-<id>.info`
@@ -961,10 +970,19 @@ pub fn fetch_gog_achievements(
 // 3. Epic Games Achievements (Legendary metadata + Epic GraphQL)
 // =======================================================================
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct EpicCredentials {
     pub access_token: String,
     pub account_id: String,
+}
+
+impl std::fmt::Debug for EpicCredentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EpicCredentials")
+            .field("access_token", &"[redacted]")
+            .field("account_id", &self.account_id)
+            .finish()
+    }
 }
 
 /// Read Legendary's `user.json` for the signed-in Epic account id and token.
