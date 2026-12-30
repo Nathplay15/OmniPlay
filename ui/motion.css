@@ -1,0 +1,75 @@
+/* OmniPlay Big Picture motion. Transform and opacity only, so animations
+   stay on the compositor and do not trigger layout or paint on every frame. */
+
+:root {
+  --om-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Console-style focus: the tile scales up with transform; the glow is a
+   static shadow that is only painted when focus changes (no animated
+   box-shadow keyframes). */
+.card {
+  transition: transform 0.18s var(--om-ease), border-color 0.18s var(--om-ease), box-shadow 0.18s var(--om-ease);
+}
+.card.focused {
+  transform: translate3d(0, -4px, 0) scale(1.045);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--focus-ring), 0 0 34px var(--accent-glow);
+  will-change: transform;
+}
+body.big-picture .card.focused {
+  transform: translate3d(0, -6px, 0) scale(1.06);
+}
+.card:not(.focused) {
+  will-change: auto;
+}
+.card-art img {
+  transition: transform 0.28s var(--om-ease);
+}
+
+/* Shelves and grids ease in when the view changes. */
+@keyframes omViewIn {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.om-anim-view {
+  animation: omViewIn 0.2s var(--om-ease) both;
+}
+
+/* Panels, dialogs, the on-screen keyboard and the Quick Menu. */
+@keyframes omPanelIn {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes omDrawerIn {
+  from { opacity: 0; transform: translate3d(32px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.om-anim-panel {
+  animation: omPanelIn 0.18s var(--om-ease) both;
+}
+#quick-panel.om-anim-panel {
+  animation: omDrawerIn 0.2s var(--om-ease) both;
+}
+
+/* Focused controls in panels and dialogs get a soft lift. */
+.panel button, .drawer button, dialog button, .osk-key, .qs-result, .qs-key, .qs-letter {
+  transition: transform 0.14s var(--om-ease), background-color 0.14s var(--om-ease), border-color 0.14s var(--om-ease);
+}
+.panel button:focus-visible, .drawer button:focus-visible, .qs-result.focused {
+  transform: scale(1.02);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+  .om-anim-view, .om-anim-panel, #quick-panel.om-anim-panel { animation: none; }
+  .card.focused, body.big-picture .card.focused { transform: none; }
+}
+body.no-anim .card { transition: none; }
+body.no-anim .om-anim-view, body.no-anim .om-anim-panel, body.no-anim #quick-panel.om-anim-panel { animation: none; }
+body.no-anim .card.focused, body.no-anim.big-picture .card.focused { transform: none; }
+
+/* The Quick Menu uses the shared drawer entrance above. */
+.drawer { animation: none; }
+.drawer.om-anim-panel, #quick-panel.om-anim-panel { animation: omDrawerIn 0.2s var(--om-ease) both; }
+body.no-anim .drawer.om-anim-panel { animation: none; }
+@media (prefers-reduced-motion: reduce) { .drawer.om-anim-panel { animation: none; } }
