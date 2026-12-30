@@ -5511,6 +5511,12 @@ function pollGamepad() {
       prevButtons.set(i, pressed);
       return pressed && !was;
     };
+    // Optional modules (quick search) can take over controller input.
+    if (window.OmniPlayGamepadHook?.(pad, edge)) {
+      checkHandheldOverlayCombo(pad);
+      requestAnimationFrame(pollGamepad);
+      return;
+    }
     const oskEl = document.getElementById("osk-modal");
     const inOsk = !!(oskEl && !oskEl.hidden);
     const llm = document.getElementById("launch-log-modal");
