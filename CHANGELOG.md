@@ -2,11 +2,25 @@
 
 ## [Unreleased]
 
+### Added
+
 - **Non-Steam achievements (GOG, Epic Games & RetroAchievements)**:
   - Extended Game Detail achievements beyond Steam to support **GOG** (via existing `gogdl` OAuth + Galaxy `gameplay.gog.com` API and local `goggame-*.info` client ID detection), **Epic Games** (via Legendary metadata `sandboxId` + Epic GraphQL with honest catalog-only/blocked fallback), and **RetroAchievements** for emulated ROMs.
   - Added pure-Rust RetroAchievements ROM MD5 hashing (NES iNES header strip, SNES copier header strip, N64 `.v64`/`.n64` endian normalization, GB/GBC/GBA/Genesis) with normalized title fallback for disc/arcade systems and 7-day local caching of console game lists.
   - Added RetroAchievements username & Web API key settings in **Settings → Library** (controller/touch/on-screen keyboard friendly, stored in `config.json` with `0600` permissions on Unix, never echoed back to the UI or logged), translated across all 14 UI languages.
   - Reused the existing Game Detail achievements card with provider/cache badges, localized labels, and offline fallback to cached summaries. Documented API coverage and gaps in `docs/achievements.md`.
+- **Local game streaming (Moonlight & Sunshine)**:
+  - **Moonlight client integration**: auto-detects Moonlight Qt across Windows, Linux (native and Flatpak `com.moonlight_stream.Moonlight`), and macOS, with direct links to official downloads when missing. Supports managing multiple saved gaming PCs with per-host quality presets (Saver 720p30, Balanced 1080p60, Max 1440p60, or custom resolution/FPS/bitrate/fullscreen/host-audio), Wake-on-LAN, 4-digit PIN pairing (`moonlight pair --pin`), host app discovery (`moonlight list`), and direct stream launching (`moonlight stream`).
+  - **Stream from PC in Big Picture**: discovered host apps appear in a dedicated **Stream from PC** shelf on Home and can be launched with a controller, touch, or keyboard; all host form fields support the built-in On-Screen Keyboard and all 14 UI languages.
+  - **Opt-in Sunshine host export**: detects Sunshine and its `apps.json` across Windows, Linux (native and Flatpak), and macOS, previews exports, optionally adds an "OmniPlay Big Picture" Sunshine app, and safely merges installed OmniPlay games into `apps.json` with a timestamped backup, atomic replacement, preservation of existing user apps, and one-click cleanup.
+- **Readability and accessibility**: Settings → Appearance now groups text size (Default, Large, Extra large), a high-contrast theme targeting WCAG AAA, and a stronger focus indicator. Preferences are saved per profile and the new labels are translated into all 14 languages. Larger text also enlarges touch targets and reflows Big Picture and desktop layouts.
+- **Screen reader support**: navigation, game cards, play buttons, form fields, icon-only buttons, and the Quick Menu expose accessible names and states.
+
+### Fixed
+
+- **Default contrast**: improved muted text, placeholders, Play buttons, all accent themes, controller hints, and text over game artwork to meet WCAG AA.
+- **Handheld, Quick Menu and on-screen keyboard styles**: closed an unterminated CSS rule that prevented the stylesheet section for handheld layouts, the Quick Menu, and the on-screen keyboard from applying correctly.
+
 
 ## 0.12.0 - 2026-12-30
 

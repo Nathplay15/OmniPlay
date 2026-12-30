@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="profiles.css">
 <link rel="stylesheet" href="collections.css">
+<link rel="stylesheet" href="accessibility.css">
+<link rel="stylesheet" href="streaming.css">
 </head>
 <body>
 <div id="ambient" aria-hidden="true"></div>
@@ -282,10 +284,20 @@
             <option value="compact">Compact</option><option value="standard" selected>Standard</option>
             <option value="large">Large</option>
           </select></div>
-        <div class="setting-row"><label for="set-text-size">Text size</label>
-          <select id="set-text-size">
-            <option value="0">100%</option><option value="1">125%</option><option value="2">150%</option>
-          </select></div>
+        <div class="a11y-settings" role="group" aria-labelledby="a11y-settings-title">
+          <h3 id="a11y-settings-title" data-a11y-text="a11y_title">Readability and accessibility</h3>
+          <div class="setting-row"><label for="set-text-size" data-a11y-text="a11y_text_label">Text size</label>
+            <select id="set-text-size">
+              <option value="0" data-a11y-text="a11y_text_default">Default (100%)</option>
+              <option value="1" data-a11y-text="a11y_text_large">Large (125%)</option>
+              <option value="2" data-a11y-text="a11y_text_xlarge">Extra large (150%)</option>
+            </select></div>
+          <div class="setting-row"><label for="set-high-contrast"><input id="set-high-contrast" type="checkbox" aria-describedby="a11y-high-contrast-hint"> <span data-a11y-text="a11y_high_contrast">High contrast</span></label>
+            <p id="a11y-high-contrast-hint" class="setting-hint" data-a11y-text="a11y_high_contrast_hint">White text on black backgrounds with clearly defined controls.</p></div>
+          <div class="setting-row"><label for="set-strong-focus"><input id="set-strong-focus" type="checkbox" aria-describedby="a11y-strong-focus-hint"> <span data-a11y-text="a11y_strong_focus">Stronger focus indicator</span></label>
+            <p id="a11y-strong-focus-hint" class="setting-hint" data-a11y-text="a11y_strong_focus_hint">Show the selected item with a thick yellow outline.</p></div>
+          <div class="a11y-preview"><span data-a11y-text="a11y_preview">Preview: text and controls in this size</span></div>
+        </div>
         <div class="setting-row"><label><input id="set-backdrop" type="checkbox" checked> Dynamic backdrop from the focused game</label></div>
         <div class="setting-row"><label><input id="set-animations" type="checkbox" checked> Animations</label></div>
         <div class="setting-row"><label><input id="set-show-clock" type="checkbox" checked> Show clock</label></div>
@@ -704,7 +716,8 @@
   </div>
 
   <div class="hub-page" data-hub-page="streaming" hidden>
-    <div class="panel-card">
+    <div id="streaming-root"></div>
+    <div class="panel-card" hidden>
       <h3>PC → Handheld Streaming (Sunshine / Moonlight + Wake-on-LAN)</h3>
       <div class="inline-two">
         <div class="setting-row">
@@ -1270,6 +1283,10 @@
 <script src="stats.js"></script>
 <script src="collections-i18n.js"></script>
 <script src="collections.js"></script>
+<script src="accessibility-i18n.js"></script>
+<script src="accessibility.js"></script>
+<script src="streaming-i18n.js"></script>
+<script src="streaming.js"></script>
 <!-- Controller-navigable On-Screen Keyboard -->
 <div id="osk-modal" class="osk-modal" hidden role="dialog" aria-modal="true" aria-label="On-screen keyboard">
   <div class="osk-shell">
