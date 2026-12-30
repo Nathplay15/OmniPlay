@@ -251,6 +251,36 @@ for sheet in sorted((ROOT / "ui").glob("*.css")):
             break
     check(depth == 0, f"unbalanced CSS braces in {sheet.name}")
 
+# Security configuration guardrails.
+import json
+_conf = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text(encoding="utf-8"))
+_csp = {}
+for _part in _conf["app"]["security"]["csp"].split(";"):
+    _bits = _part.split()
+    if _bits:
+        _csp[_bits[0]] = _bits[1:]
+check(_csp.get("script-src") == ["'self'"], "CSP must only allow bundled scripts")
+for _directive in ("object-src", "base-uri", "frame-src", "form-action"):
+    check(_csp.get(_directive) == ["'none'"], f"CSP must disable {_directive}")
+check(not any(x in _csp.get("connect-src", []) for x in ("*", "https:", "http:")),
+      "CSP must not allow arbitrary connections from the interface")
+for _cap_file in sorted((ROOT / "src-tauri/capabilities").glob("*.json")):
+    _cap = json.loads(_cap_file.read_text(encoding="utf-8"))
+    check(_cap.get("windows") == ["main"] and not _cap.get("remote"),
+          f"{_cap_file.name} must only grant access to the local main window")
+    check(set(_cap.get("permissions", [])) <= {"core:event:allow-listen", "core:event:allow-unlisten"},
+          f"{_cap_file.name} grants unused webview permissions")
+_updater = _conf.get("plugins", {}).get("updater", {})
+check(bool(_updater.get("pubkey")), "updater public key is missing")
+check(bool(_updater.get("endpoints")) and all(e.startswith("https://") for e in _updater.get("endpoints", [])),
+      "updater endpoints must use HTTPS")
+check(not any(k.startswith("dangerous") for k in _updater), "updater has a dangerous option")
+check(not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html, re.I), "inline script in index.html")
+for _ui_file in sorted((ROOT / "ui").glob("*.js")):
+    _text = _ui_file.read_text(encoding="utf-8")
+    check(not re.search(r"plugin:[a-z-]+\|", _text),
+          f"{_ui_file.name} calls a Tauri plugin directly")
+
 if failures:
     print("UI QA failures:")
     for failure in failures:

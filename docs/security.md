@@ -67,15 +67,26 @@ workflow secrets.
   guard file or the PIN hash. The PIN protects against casual use by
   children on a shared device, not against the owner of the account.
 
+## Stored credentials
+
+Steam, itch.io, SteamGridDB and RetroAchievements API keys stay in
+`config.json`, written with mode 0600 on Unix. `get_config` and
+`save_config` return a copy without these keys. Saving general
+settings preserves the keys currently stored on disk; keys are only
+changed through their dedicated commands. The interface learns whether
+RetroAchievements is configured from a status command that returns only
+the username and a boolean. Debug output for the configuration and for
+GOG and Epic access tokens redacts secrets. Achievement requests run
+in the Rust backend, and errors returned to the interface are generic
+messages without request URLs.
+
 ## Dependencies
 
 The `Dependency audit` CI job runs `cargo audit` on both lockfiles
 (`Cargo.lock` and `src-tauri/Cargo.lock`) for every pull request and
 push to `main`, and fails on known vulnerabilities. Current status:
-no vulnerabilities. `src-tauri/Cargo.lock` contains `field-offset`
-0.3.7 marked as yanked, pulled in by `gtk` on Linux through
-Tauri; it is not a vulnerability and is fixed when the GTK bindings
-move to a newer release.
+no vulnerabilities. The yanked `field-offset` 0.3.7 in the shell
+lockfile was updated to 0.3.8.
 
 ## Flatpak
 

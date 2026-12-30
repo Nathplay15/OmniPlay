@@ -4,6 +4,7 @@
 
 ### Security
 
+- **Credential protection**: settings sent to the interface no longer include Steam, itch.io, SteamGridDB or RetroAchievements API keys, and saving general settings preserves the stored keys. Debug output redacts these keys and GOG/Epic access tokens. All Moonlight host commands now use the same host validation, and the yanked `field-offset` dependency was updated to 0.3.8.
 - **Security hardening**: a new `Dependency audit` CI job runs `cargo audit` on the workspace and Tauri shell lockfiles. The Content Security Policy now blocks objects, frames, `<base>` changes and form submissions, and no longer allows outbound HTTPS connections from the interface. The main window capability only grants event listening, since dialogs, updates and autostart are driven from Rust. The parental-controls admin PIN lockout now survives restarts and backs off from 30 seconds up to 15 minutes, and legacy fingerprint PIN hashes are accepted and upgraded to Argon2id. Save backup labels can no longer be `.` or `..`, backups skip symbolic links, custom artwork import only accepts image files, and the Moonlight host is validated. See `docs/security.md`.
 ### Added
 

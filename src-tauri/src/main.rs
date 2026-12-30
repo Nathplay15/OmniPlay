@@ -253,14 +253,15 @@ async fn scan_report(
 
 #[tauri::command]
 fn get_config() -> AppConfig {
-    AppConfig::load()
+    AppConfig::load().redacted_for_ui()
 }
 
 #[tauri::command]
-fn save_config(config: AppConfig) -> Result<AppConfig, String> {
+fn save_config(mut config: AppConfig) -> Result<AppConfig, String> {
     profiles_cmd::check_settings_allowed()?;
+    config.preserve_credentials(&AppConfig::load());
     config.save().map_err(|e| e.to_string())?;
-    Ok(config)
+    Ok(config.redacted_for_ui())
 }
 
 #[tauri::command]

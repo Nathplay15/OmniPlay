@@ -572,8 +572,11 @@ pub fn validate_host_address(raw: &str) -> Result<String, String> {
     }
     if addr
         .chars()
-        .any(|c| c.is_whitespace() || c.is_control() || matches!(c, ';' | '&' | '|' | '$' | '`'))
+        .any(|c| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']' | '_')))
     {
+        return Err("Host address contains invalid characters.".into());
+    }
+    if !addr.chars().any(|c| c.is_ascii_alphanumeric()) {
         return Err("Host address contains invalid characters.".into());
     }
     Ok(addr.to_string())
@@ -1200,6 +1203,11 @@ mod tests {
         assert!(validate_host_address("--help").is_err());
         assert!(validate_host_address("192.168.1.1; rm -rf /").is_err());
         assert!(validate_host_address("host name").is_err());
+        assert!(validate_host_address("[fe80::1]:47989").is_ok());
+        assert!(validate_host_address("pc.local:47989").is_ok());
+        for bad in ["pc/../../x", "pc?x=1", "pc\nname", "[]", "pc\"name"] {
+            assert!(validate_host_address(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
