@@ -32,6 +32,40 @@
 
   const esc = (s) => escapeHtml(s);
 
+  function tr(key, vars = {}) {
+    return t("col_" + key).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  }
+  const tx = (key, vars) => esc(tr(key, vars));
+
+  function plural(n, one, many) {
+    let singular = n === 1;
+    if ((settings?.language || "en") === "fr") singular = n === 0 || n === 1;
+    return tr(singular ? one : many, { n });
+  }
+
+  function storeLabel(id) {
+    if (id === "manual" || id === "emulation") return tr(id);
+    return STORE_LABELS[id] || id;
+  }
+
+  function platformLabel(id, fallback) {
+    if (id === "pc" || id === "arcade" || id === "emulation") return tr(id);
+    return PLATFORM_LABELS[id] || fallback;
+  }
+
+  // Translate known backend error messages for display.
+  function errorText(e) {
+    const msg = String(e && e.message ? e.message : e);
+    let m;
+    if ((m = /^Collection name must be 1 to (\d+) characters\.$/.exec(msg))) return tr("err_name", { max: m[1] });
+    if ((m = /^A collection named "([\s\S]*)" already exists\.$/.exec(msg))) return tr("err_dup", { name: m[1] });
+    if ((m = /^At most (\d+) collections are supported per profile\.$/.exec(msg))) return tr("err_limit", { max: m[1] });
+    if ((m = /^Could not save collections: ([\s\S]*)$/.exec(msg))) return tr("err_save", { error: m[1] });
+    if (msg === "Unknown collection.") return tr("err_unknown");
+    if (msg === "Settings are blocked by parental controls on this profile.") return tr("err_blocked");
+    return msg;
+  }
+
   function playData() {
     return {
       favorites: [...favorites],
@@ -199,8 +233,8 @@
     btn.type = "button";
     btn.id = "collections-open";
     btn.className = "collections-open-btn";
-    btn.textContent = state.collections.length ? `Collections (${state.collections.length})` : "Collections";
-    btn.title = "Create and manage smart collections";
+    btn.textContent = state.collections.length ? tr("button_count", { n: state.collections.length }) : tr("button");
+    btn.title = tr("button_title");
     btn.addEventListener("click", () => {
       playUiSound("select");
       openCollections();
@@ -237,7 +271,7 @@
     el.hidden = true;
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-modal", "true");
-    el.setAttribute("aria-label", "Smart collections");
+    el.setAttribute("aria-label", tr("title"));
     // Keep the controller/keyboard focused control visible while scrolling.
     el.addEventListener("focusin", (e) => {
       if (e.target && e.target.scrollIntoView) e.target.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -261,6 +295,7 @@
 
   function show(html, focusSelector) {
     const el = overlay();
+    el.setAttribute("aria-label", tr("title"));
     el.innerHTML = `<div class="collections-card">${html}</div>`;
     el.hidden = false;
     bindOverlay(el);
@@ -298,24 +333,24 @@
   function describeRules(rules) {
     const r = rules || {};
     const parts = [];
-    if ((r.stores || []).length) parts.push(r.stores.map((s) => STORE_LABELS[s] || s).join(" / "));
-    if ((r.platforms || []).length) parts.push(r.platforms.map((p) => PLATFORM_LABELS[p] || p).join(" / "));
-    if ((r.tags || []).length) parts.push(`Tags: ${r.tags.join(", ")}`);
-    if (r.installed === "installed") parts.push("Installed");
-    if (r.installed === "not-installed") parts.push("Not installed");
-    if (r.favorites_only) parts.push("Favorites");
-    if (r.unplayed_only) parts.push("Unplayed");
-    if (r.min_playtime_minutes != null) parts.push(`≥ ${fmtMinutes(r.min_playtime_minutes)} played`);
-    if (r.max_playtime_minutes != null) parts.push(`≤ ${fmtMinutes(r.max_playtime_minutes)} played`);
-    if (r.played_within_days) parts.push(`Played in the last ${r.played_within_days} days`);
-    if (!parts.length) return "All games";
-    return parts.join(r.mode === "any" ? " · or · " : " · ");
+    if ((r.stores || []).length) parts.push(r.stores.map(storeLabel).join(" / "));
+    if ((r.platforms || []).length) parts.push(r.platforms.map((p) => platformLabel(p, p)).join(" / "));
+    if ((r.tags || []).length) parts.push(tr("tags") + ((settings?.language || "en") === "fr" ? "\u00a0: " : ": ") + r.tags.join(", "));
+    if (r.installed === "installed") parts.push(tr("installed"));
+    if (r.installed === "not-installed") parts.push(tr("not_installed"));
+    if (r.favorites_only) parts.push(tr("favorites"));
+    if (r.unplayed_only) parts.push(tr("unplayed"));
+    if (r.min_playtime_minutes != null) parts.push(tr("min_played", { time: fmtMinutes(r.min_playtime_minutes) }));
+    if (r.max_playtime_minutes != null) parts.push(tr("max_played", { time: fmtMinutes(r.max_playtime_minutes) }));
+    if (r.played_within_days) parts.push(r.played_within_days === 1 ? tr("recent_one") : tr("recent", { n: r.played_within_days }));
+    if (!parts.length) return tr("all_games");
+    return parts.join(r.mode === "any" ? " · " + tr("or") + " · " : " · ");
   }
 
   function fmtMinutes(m) {
-    if (m < 60) return `${m} min`;
+    if (m < 60) return tr("minutes", { n: m });
     const h = m / 60;
-    return `${Number.isInteger(h) ? h : h.toFixed(1)} h`;
+    return tr("hours", { n: Number.isInteger(h) ? String(h) : h.toLocaleString(settings?.language || "en", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) });
   }
 
   function renderList(focusSelector) {
@@ -327,33 +362,33 @@
         const dis = ro ? "disabled" : "";
         return `<li class="collection-item" data-id="${esc(c.id)}">
           <div class="collection-info">
-            <strong>${c.pinned ? '<span class="collection-pin" aria-label="Pinned to Home">📌</span> ' : ""}${esc(c.name)}</strong>
+            <strong>${c.pinned ? ("<span class='collection-pin' aria-label='" + tx("pinned") + "'>📌</span> ") : ""}${esc(c.name)}</strong>
             <span class="collection-rules">${esc(describeRules(c.rules))}</span>
-            <span class="collection-count">${count} ${count === 1 ? "game" : "games"}</span>
+            <span class="collection-count">${esc(plural(count, "game_one", "games"))}</span>
           </div>
           <div class="collection-actions">
-            <button type="button" class="btn-ghost" data-act="open" data-id="${esc(c.id)}">Open</button>
-            <button type="button" class="btn-ghost" data-act="pin" data-id="${esc(c.id)}" aria-pressed="${c.pinned}" ${dis}>${c.pinned ? "Unpin" : "Pin to Home"}</button>
-            <button type="button" class="btn-ghost" data-act="up" data-id="${esc(c.id)}" aria-label="Move ${esc(c.name)} up" ${dis || i === 0 ? "disabled" : ""}>▲</button>
-            <button type="button" class="btn-ghost" data-act="down" data-id="${esc(c.id)}" aria-label="Move ${esc(c.name)} down" ${dis || i === state.collections.length - 1 ? "disabled" : ""}>▼</button>
-            <button type="button" class="btn-ghost" data-act="edit" data-id="${esc(c.id)}" ${dis}>Edit</button>
-            <button type="button" class="btn-danger" data-act="delete" data-id="${esc(c.id)}" ${dis}>Delete</button>
+            <button type="button" class="btn-ghost" data-act="open" data-id="${esc(c.id)}">${tx("open")}</button>
+            <button type="button" class="btn-ghost" data-act="pin" data-id="${esc(c.id)}" aria-pressed="${c.pinned}" ${dis}>${c.pinned ? tx("unpin") : tx("pin")}</button>
+            <button type="button" class="btn-ghost" data-act="up" data-id="${esc(c.id)}" aria-label="${tx("up", { name: c.name })}" ${dis || i === 0 ? "disabled" : ""}>▲</button>
+            <button type="button" class="btn-ghost" data-act="down" data-id="${esc(c.id)}" aria-label="${tx("down", { name: c.name })}" ${dis || i === state.collections.length - 1 ? "disabled" : ""}>▼</button>
+            <button type="button" class="btn-ghost" data-act="edit" data-id="${esc(c.id)}" ${dis}>${tx("edit")}</button>
+            <button type="button" class="btn-danger" data-act="delete" data-id="${esc(c.id)}" ${dis}>${tx("delete")}</button>
           </div>
         </li>`;
       })
       .join("");
     show(
       `<div class="collections-head">
-        <h2>Smart collections</h2>
-        <button type="button" class="btn-ghost" data-act="close" aria-label="Close">✕</button>
+        <h2>${tx("title")}</h2>
+        <button type="button" class="btn-ghost" data-act="close" aria-label="${tx("close")}">✕</button>
       </div>
-      <p class="collections-sub">Dynamic shelves that update with your library. Pinned collections appear on the Home screen, in this order.</p>
-      ${ro ? '<p class="collections-note">Collections are read-only: settings are blocked by parental controls on this profile.</p>' : ""}
+      <p class="collections-sub">${tx("subtitle")}</p>
+      ${ro ? `<p class="collections-note">${tx("read_only")}</p>` : ""}
       ${errorHtml()}
-      ${state.collections.length ? `<ul class="collections-list">${items}</ul>` : '<p class="collections-empty">No collections yet. Create one, for example “Couch co-op”, “Switch” or “Finish this weekend”.</p>'}
+      ${state.collections.length ? `<ul class="collections-list">${items}</ul>` : `<p class="collections-empty">${tx("empty")}</p>`}
       <div class="collections-footer">
-        <button type="button" class="btn-primary" data-act="new" ${ro ? "disabled" : ""}>+ New collection</button>
-        <button type="button" class="btn-ghost" data-act="close">Close</button>
+        <button type="button" class="btn-primary" data-act="new" ${ro ? "disabled" : ""}>${tx("new_button")}</button>
+        <button type="button" class="btn-ghost" data-act="close">${tx("close")}</button>
       </div>`,
       focusSelector
     );
@@ -420,69 +455,69 @@
     const tags = knownTags();
     show(
       `<div class="collections-head">
-        <h2>${state.editingId ? "Edit collection" : "New collection"}</h2>
-        <button type="button" class="btn-ghost" data-act="cancel" aria-label="Back">✕</button>
+        <h2>${tx(state.editingId ? "edit_title" : "new")}</h2>
+        <button type="button" class="btn-ghost" data-act="cancel" aria-label="${tx("back")}">✕</button>
       </div>
       ${errorHtml()}
       <div class="collection-field">
-        <label for="collection-name">Name</label>
+        <label for="collection-name">${tx("name")}</label>
         <div class="collection-name-row">
-          <input id="collection-name" type="text" maxlength="${MAX_NAME}" value="${esc(d.name)}" placeholder="e.g. Couch co-op" autocomplete="off">
-          <button type="button" class="btn-ghost osk-trigger" data-act="osk" aria-label="Type the name with the on-screen keyboard">⌨</button>
+          <input id="collection-name" type="text" maxlength="${MAX_NAME}" value="${esc(d.name)}" placeholder="${tx("name_ph")}" autocomplete="off">
+          <button type="button" class="btn-ghost osk-trigger" data-act="osk" aria-label="${tx("osk_name")}">⌨</button>
         </div>
       </div>
       <div class="collection-field collection-inline">
-        <label><input id="collection-pinned" type="checkbox" ${d.pinned ? "checked" : ""}> Pin to the Home screen</label>
+        <label><input id="collection-pinned" type="checkbox" ${d.pinned ? "checked" : ""}> ${tx("pin_screen")}</label>
       </div>
       <div class="collection-field collection-inline">
-        <label for="collection-mode">Match</label>
+        <label for="collection-mode">${tx("match")}</label>
         <select id="collection-mode">
-          <option value="all" ${r.mode !== "any" ? "selected" : ""}>all conditions</option>
-          <option value="any" ${r.mode === "any" ? "selected" : ""}>any condition</option>
+          <option value="all" ${r.mode !== "any" ? "selected" : ""}>${tx("match_all")}</option>
+          <option value="any" ${r.mode === "any" ? "selected" : ""}>${tx("match_any")}</option>
         </select>
-        <label for="collection-sort">Sort by</label>
+        <label for="collection-sort">${tx("sort")}</label>
         <select id="collection-sort">
-          <option value="title" ${r.sort === "title" || !r.sort ? "selected" : ""}>Title</option>
-          <option value="recent" ${r.sort === "recent" ? "selected" : ""}>Recently played</option>
-          <option value="playtime" ${r.sort === "playtime" ? "selected" : ""}>Playtime</option>
+          <option value="title" ${r.sort === "title" || !r.sort ? "selected" : ""}>${tx("sort_title")}</option>
+          <option value="recent" ${r.sort === "recent" ? "selected" : ""}>${tx("sort_recent")}</option>
+          <option value="playtime" ${r.sort === "playtime" ? "selected" : ""}>${tx("sort_playtime")}</option>
         </select>
       </div>
-      <fieldset class="collection-field"><legend>Stores</legend><div class="collection-chips">
-        ${stores.map((s) => chip("stores", s, STORE_LABELS[s] || s, (r.stores || []).includes(s))).join("") || '<span class="collections-sub">No stores in the library.</span>'}
+      <fieldset class="collection-field"><legend>${tx("stores")}</legend><div class="collection-chips">
+        ${stores.map((s) => chip("stores", s, storeLabel(s), (r.stores || []).includes(s))).join("") || `<span class="collections-sub">${tx("no_stores")}</span>`}
       </div></fieldset>
-      <fieldset class="collection-field"><legend>Platforms</legend><div class="collection-chips">
-        ${knownPlatforms().map((p) => chip("platforms", p, PLATFORM_LABELS[p] || p.toUpperCase(), (r.platforms || []).includes(p))).join("")}
+      <fieldset class="collection-field"><legend>${tx("platforms")}</legend><div class="collection-chips">
+        ${knownPlatforms().map((p) => chip("platforms", p, platformLabel(p, p.toUpperCase()), (r.platforms || []).includes(p))).join("")}
       </div></fieldset>
-      <fieldset class="collection-field"><legend>Tags (genres or categories)</legend><div class="collection-chips">
+      <fieldset class="collection-field"><legend>${tx("tags_legend")}</legend><div class="collection-chips">
         ${tags.map(([k, label]) => chip("tags", k, label, (r.tags || []).map((t) => t.toLowerCase()).includes(k))).join("")}
         <span class="collection-tag-add">
-          <input id="collection-tag-input" type="text" maxlength="64" placeholder="Add a tag" aria-label="Add a tag" autocomplete="off">
-          <button type="button" class="btn-ghost osk-trigger" data-act="osk-tag" aria-label="Type a tag with the on-screen keyboard">⌨</button>
-          <button type="button" class="btn-ghost" data-act="add-tag">Add</button>
+          <input id="collection-tag-input" type="text" maxlength="64" placeholder="${tx("add_tag")}" aria-label="${tx("add_tag")}" autocomplete="off">
+          <button type="button" class="btn-ghost osk-trigger" data-act="osk-tag" aria-label="${tx("osk_tag")}">⌨</button>
+          <button type="button" class="btn-ghost" data-act="add-tag">${tx("add")}</button>
         </span>
       </div></fieldset>
       <div class="collection-field collection-inline">
-        <label for="collection-installed">Installed state</label>
+        <label for="collection-installed">${tx("installed_state")}</label>
         <select id="collection-installed">
-          <option value="any" ${r.installed === "any" || !r.installed ? "selected" : ""}>Any</option>
-          <option value="installed" ${r.installed === "installed" ? "selected" : ""}>Installed</option>
-          <option value="not-installed" ${r.installed === "not-installed" ? "selected" : ""}>Not installed</option>
+          <option value="any" ${r.installed === "any" || !r.installed ? "selected" : ""}>${tx("any")}</option>
+          <option value="installed" ${r.installed === "installed" ? "selected" : ""}>${tx("installed")}</option>
+          <option value="not-installed" ${r.installed === "not-installed" ? "selected" : ""}>${tx("not_installed")}</option>
         </select>
-        <label><input id="collection-favorites" type="checkbox" ${r.favorites_only ? "checked" : ""}> Favorites only</label>
-        <label><input id="collection-unplayed" type="checkbox" ${r.unplayed_only ? "checked" : ""}> Unplayed only</label>
+        <label><input id="collection-favorites" type="checkbox" ${r.favorites_only ? "checked" : ""}> ${tx("favorites_only")}</label>
+        <label><input id="collection-unplayed" type="checkbox" ${r.unplayed_only ? "checked" : ""}> ${tx("unplayed_only")}</label>
       </div>
       <div class="collection-field collection-inline">
-        <label for="collection-min">Playtime from (hours)</label>
+        <label for="collection-min">${tx("min")}</label>
         <input id="collection-min" type="number" min="0" step="0.5" inputmode="decimal" value="${hoursValue(r.min_playtime_minutes)}">
-        <label for="collection-max">to (hours)</label>
+        <label for="collection-max">${tx("max")}</label>
         <input id="collection-max" type="number" min="0" step="0.5" inputmode="decimal" value="${hoursValue(r.max_playtime_minutes)}">
-        <label for="collection-recent">Played within (days)</label>
+        <label for="collection-recent">${tx("days")}</label>
         <input id="collection-recent" type="number" min="1" step="1" inputmode="numeric" value="${r.played_within_days || ""}">
       </div>
-      <p class="collection-preview" id="collection-preview">${previewCount()} matching games</p>
+      <p class="collection-preview" id="collection-preview">${esc(plural(previewCount(), "match_one", "matches"))}</p>
       <div class="collections-footer">
-        <button type="button" class="btn-primary" data-act="save">Save</button>
-        <button type="button" class="btn-ghost" data-act="cancel">Cancel</button>
+        <button type="button" class="btn-primary" data-act="save">${tx("save")}</button>
+        <button type="button" class="btn-ghost" data-act="cancel">${tx("cancel")}</button>
       </div>`,
       focusSelector || "#collection-name"
     );
@@ -515,7 +550,7 @@
   function updatePreview() {
     readEditor();
     const p = state.overlay && state.overlay.querySelector("#collection-preview");
-    if (p) p.textContent = `${previewCount()} matching games`;
+    if (p) p.textContent = plural(previewCount(), "match_one", "matches");
   }
 
   async function saveEditor() {
@@ -526,12 +561,12 @@
         ? await call("collections_update", { id: state.editingId, name: d.name, rules: d.rules, pinned: d.pinned })
         : await call("collections_create", { name: d.name, rules: d.rules, pinned: d.pinned });
       applySnapshot(snap);
-      toast(state.editingId ? "Collection updated" : "Collection created");
+      toast(state.editingId ? tr("updated") : tr("created"));
       state.draft = null;
       renderList();
       render();
     } catch (e) {
-      state.error = String(e && e.message ? e.message : e);
+      state.error = errorText(e);
       renderEditor();
     }
   }
@@ -542,12 +577,12 @@
     state.view = "confirm";
     state.confirmId = id;
     show(
-      `<h2>Delete collection?</h2>
-      <p class="collections-sub">“${esc(c.name)}” will be removed. Your games are not affected.</p>
+      `<h2>${tx("delete_title")}</h2>
+      <p class="collections-sub">${tx("delete_msg", { name: c.name })}</p>
       ${errorHtml()}
       <div class="collections-footer">
-        <button type="button" class="btn-danger" data-act="confirm-delete" data-id="${esc(id)}">Delete</button>
-        <button type="button" class="btn-ghost" data-act="cancel">Cancel</button>
+        <button type="button" class="btn-danger" data-act="confirm-delete" data-id="${esc(id)}">${tx("delete")}</button>
+        <button type="button" class="btn-ghost" data-act="cancel">${tx("cancel")}</button>
       </div>`,
       '[data-act="cancel"]'
     );
@@ -558,7 +593,7 @@
       applySnapshot(await call(cmd, args));
       state.error = "";
     } catch (e) {
-      state.error = String(e && e.message ? e.message : e);
+      state.error = errorText(e);
     }
     renderList(focusSelector);
     render();
@@ -691,6 +726,7 @@
   // ---- On-screen keyboard for text fields ----------------------------
 
   let oskField = null;
+  let oskPreviousLabel = "";
 
   function openNameOsk(field) {
     readEditor();
@@ -707,7 +743,7 @@
     oskCol = 0;
     modal.hidden = false;
     const done = document.getElementById("osk-done");
-    if (done) done.textContent = "Done";
+    if (done) { oskPreviousLabel = done.textContent; done.textContent = tr("done"); }
     renderOsk();
   }
 
@@ -719,7 +755,7 @@
     const modal = document.getElementById("osk-modal");
     if (modal) modal.hidden = true;
     const done = document.getElementById("osk-done");
-    if (done) done.textContent = "Search";
+    if (done) done.textContent = oskPreviousLabel;
     if (apply) {
       if (field === "tag") {
         addTag(oskValue);
@@ -747,6 +783,22 @@
   };
 
   OVERLAY_IDS.unshift("collections-overlay");
+
+  const baseApplyI18n = applyI18n;
+  applyI18n = function (...args) {
+    const result = baseApplyI18n.apply(this, args);
+    if (overlayOpen()) {
+      if (state.view === "editor" && state.draft) {
+        if (!oskField) readEditor();
+        renderEditor();
+      } else if (state.view === "confirm") renderConfirm(state.confirmId);
+      else renderList();
+      const done = document.getElementById("osk-done");
+      if (oskField && done) done.textContent = tr("done");
+    }
+    render();
+    return result;
+  };
 
   window.OmniPlayCollections = { open: openCollections, refresh: refreshCollections };
 

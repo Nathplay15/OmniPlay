@@ -221,3 +221,8 @@ pub fn collections_move(
         played.unwrap_or_default(),
     ))
 }
+
+/// Remove the collections of a profile that no longer exists.
+pub fn cleanup_profile_collections(profile_id: &str) -> std::io::Result<bool> {
+    UserCollectionStore::remove_profile_from(&UserCollectionStore::path(), profile_id)
+}

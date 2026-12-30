@@ -474,6 +474,24 @@ impl UserCollectionStore {
         std::fs::rename(&tmp, path)
     }
 
+    /// Remove only the collections belonging to a deleted profile.
+    ///
+    /// Missing files are left missing, and an unreadable or invalid file
+    /// is never overwritten.
+    pub fn remove_profile_from(path: &Path, profile_id: &str) -> std::io::Result<bool> {
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(e),
+        };
+        let mut store: Self = serde_json::from_str(&text).map_err(std::io::Error::other)?;
+        if store.profiles.remove(profile_id).is_none() {
+            return Ok(false);
+        }
+        store.save_to(path)?;
+        Ok(true)
+    }
+
     pub fn list(&self, profile_id: &str) -> Vec<UserCollection> {
         self.profiles.get(profile_id).cloned().unwrap_or_default()
     }
@@ -915,6 +933,33 @@ mod tests {
         let loaded = UserCollectionStore::load_from(&path);
         assert!(loaded.profiles.is_empty());
         assert!(path.with_extension("json.corrupt").exists());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn deleting_profile_removes_only_its_collections() {
+        let path = temp_path("delete-profile");
+        assert!(!UserCollectionStore::remove_profile_from(&path, "kid").unwrap());
+        assert!(!path.exists());
+
+        let mut store = UserCollectionStore::default();
+        store
+            .create("default", "Admin games", CollectionRules::default(), true)
+            .unwrap();
+        store
+            .create("kid", "Kids games", CollectionRules::default(), true)
+            .unwrap();
+        store.save_to(&path).unwrap();
+
+        assert!(UserCollectionStore::remove_profile_from(&path, "kid").unwrap());
+        let loaded = UserCollectionStore::load_from(&path);
+        assert!(!loaded.profiles.contains_key("kid"));
+        assert_eq!(loaded.list("default"), store.list("default"));
+        assert!(!UserCollectionStore::remove_profile_from(&path, "kid").unwrap());
+
+        std::fs::write(&path, "{not json").unwrap();
+        assert!(UserCollectionStore::remove_profile_from(&path, "default").is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{not json");
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }
