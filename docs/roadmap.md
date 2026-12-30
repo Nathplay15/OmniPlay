@@ -107,3 +107,4 @@ or platform wiring remains.
 - Download sources for pirated games, ROMs, BIOS, or decryption keys. Manual entries cover every legitimate local executable; that is where the line is.
 - Circumventing DRM or anti-cheat.
 - Account scraping for stores without APIs.
+- [x] Controller quick search (R3, Ctrl+K) across games, collections, stores and settings, with recent searches and letter jump, and smoother compositor-friendly Big Picture focus and view transitions (`docs/big-picture-search.md`)
