@@ -44,6 +44,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 mod cloud_saves_cmd;
 mod collections_cmd;
+mod handheld_hw_sys;
 mod handheld_sys;
 mod profiles_cmd;
 mod streaming_cmd;
@@ -120,7 +121,11 @@ impl Default for AppState {
                 steam_client::detect_steam_client().is_some(),
             )),
             boot_args: omniplay_core::handheld::parse_boot_args(std::env::args()),
-            handheld_profile: omniplay_core::handheld::detect_current_handheld(),
+            handheld_profile: {
+                let hp = omniplay_core::handheld::detect_current_handheld();
+                handheld_hw_sys::recover_on_startup(&hp);
+                hp
+            },
         }
     }
 }
@@ -1972,6 +1977,7 @@ fn watch_game_child(
         };
 
         let st = app.state::<AppState>();
+        handheld_hw_sys::restore_game_tdp_on_exit(&st.handheld_profile, &game_id);
         let stopped_by_user = st
             .stop_requested
             .lock()
@@ -2176,6 +2182,12 @@ async fn launch_game(
     let options = GameOptionsStore::load()
         .get(&id)
         .with_default_controller(cfg.default_controller_profile.as_ref());
+    handheld_hw_sys::apply_game_tdp_on_launch(
+        &state.handheld_profile,
+        &game.id,
+        options.tdp_watts,
+        options.perf_profile.as_deref(),
+    );
     let roots = steam::SteamConnector::detect_roots();
     let all_runners = runners::detect_runners(&roots);
     let builds = proton_builds_with_runners(&roots, &all_runners);
@@ -4631,6 +4643,10 @@ fn main() {
             handheld_set_brightness,
             handheld_set_volume,
             handheld_set_power_mode,
+            handheld_hw_sys::handheld_hw_status,
+            handheld_hw_sys::handheld_set_hw_config,
+            handheld_hw_sys::handheld_set_tdp,
+            handheld_hw_sys::handheld_restore_tdp,
             handheld_take_screenshot,
             handheld_bring_to_front,
             handheld_resume_game,
@@ -4647,6 +4663,12 @@ fn main() {
             read_launch_log,
             clear_launch_logs
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running OmniPlay");
+        .build(tauri::generate_context!())
+        .expect("error while building OmniPlay")
+        .run(|app_handle, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                let st = app_handle.state::<AppState>();
+                handheld_hw_sys::restore_on_app_exit(&st.handheld_profile);
+            }
+        });
 }
