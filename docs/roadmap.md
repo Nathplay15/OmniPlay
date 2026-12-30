@@ -85,6 +85,7 @@ or platform wiring remains.
 
 ## Unreleased
 
+- [x] **First-launch Setup Wizard**: welcome and language, store detection and sign-in, GE-Proton on Linux, console mode with handheld detection and start at sign-in, optional profiles and parental controls, import summary. Skippable, remembered, reopenable from Settings.
 - [x] **Readability and accessibility**: high-contrast theme, larger text and touch targets, stronger focus indicator, and improved screen reader labels (see [accessibility.md](accessibility.md)).
 
 ## Upcoming (v1.0.0)
