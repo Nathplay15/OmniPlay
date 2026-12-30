@@ -6,6 +6,8 @@
 //! schema icons and global unlock percentages. Stores without a public
 //! achievement API degrade cleanly without scraping or errors.
 
+pub mod providers;
+
 use crate::config::AppConfig;
 use crate::model::{Game, Store};
 use crate::stats::{Achievement, StoreStats};
@@ -37,7 +39,7 @@ pub struct GameAchievementsSummary {
     pub total: usize,
     pub percent: u8,
     pub achievements: Vec<GameAchievement>,
-    /// `"steam_api"`, `"cache"`, or `"unavailable"`.
+    /// `"steam_api"`, `"gog_api"`, `"epic_api"`, `"retroachievements_api"`, `"cache"`, or `"unavailable"`.
     pub source: String,
     pub message: Option<String>,
     pub fetched_at: u64,
@@ -324,15 +326,34 @@ pub fn fetch_achievements_with_cache(
     force_refresh: bool,
     cache_path: &Path,
 ) -> GameAchievementsSummary {
-    if game.store != Store::Steam {
-        return GameAchievementsSummary::unavailable(
-            &game.id,
-            game.store,
-            format!(
-                "Live achievements are currently available for Steam games (no public API for {}).",
-                game.store.label()
-            ),
-        );
+    match game.store {
+        Store::Steam => {}
+        Store::Gog => {
+            return providers::fetch_gog_achievements(game, force_refresh, cache_path);
+        }
+        Store::Epic => {
+            return providers::fetch_epic_achievements(game, force_refresh, cache_path);
+        }
+        Store::Emulation => {
+            let fetcher = providers::UreqFetcher::new();
+            return providers::fetch_retroachievements_with_fetcher(
+                game,
+                cfg,
+                force_refresh,
+                cache_path,
+                &fetcher,
+            );
+        }
+        _ => {
+            return GameAchievementsSummary::unavailable(
+                &game.id,
+                game.store,
+                format!(
+                    "Live achievements are available for Steam, GOG, Epic Games, and Emulation via RetroAchievements (no public API for {}).",
+                    game.store.label()
+                ),
+            );
+        }
     }
 
     let appid = game.store_id.as_deref().unwrap_or("").trim();
@@ -527,8 +548,8 @@ mod tests {
     }
 
     #[test]
-    fn non_steam_store_degrades_gracefully() {
-        let game = Game::new(Store::Epic, "hades", "Hades");
+    fn unsupported_store_degrades_gracefully() {
+        let game = Game::new(Store::Amazon, "hades", "Hades");
         let cfg = AppConfig::default();
         let path = std::env::temp_dir().join("omniplay-ach-nonsteam.json");
         let summary = fetch_achievements_with_cache(&game, &cfg, false, &path);

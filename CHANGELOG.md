@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- **Non-Steam achievements (GOG, Epic Games & RetroAchievements)**:
+  - Extended Game Detail achievements beyond Steam to support **GOG** (via existing `gogdl` OAuth + Galaxy `gameplay.gog.com` API and local `goggame-*.info` client ID detection), **Epic Games** (via Legendary metadata `sandboxId` + Epic GraphQL with honest catalog-only/blocked fallback), and **RetroAchievements** for emulated ROMs.
+  - Added pure-Rust RetroAchievements ROM MD5 hashing (NES iNES header strip, SNES copier header strip, N64 `.v64`/`.n64` endian normalization, GB/GBC/GBA/Genesis) with normalized title fallback for disc/arcade systems and 7-day local caching of console game lists.
+  - Added RetroAchievements username & Web API key settings in **Settings → Library** (controller/touch/on-screen keyboard friendly, stored in `config.json` with `0600` permissions on Unix, never echoed back to the UI or logged), translated across all 14 UI languages.
+  - Reused the existing Game Detail achievements card with provider/cache badges, localized labels, and offline fallback to cached summaries. Documented API coverage and gaps in `docs/achievements.md`.
+
 ## 0.12.0 - 2026-12-30
 
 OmniPlay 0.12.0 adds custom pinned smart collections for each profile and makes in-game screenshots and the Quick Menu controls work on KDE Plasma and in the Flatpak build.

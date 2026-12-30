@@ -21,6 +21,10 @@ pub struct AppConfig {
     pub itch_api_key: Option<String>,
     /// Optional SteamGridDB API key for custom cover art search.
     pub steamgriddb_api_key: Option<String>,
+    /// RetroAchievements username for emulated game achievements.
+    pub retroachievements_username: Option<String>,
+    /// RetroAchievements Web API key (stored with 0o600 permissions on Unix, never logged).
+    pub retroachievements_api_key: Option<String>,
     /// Where Epic/GOG/Amazon games are installed.
     pub install_dir: Option<PathBuf>,
     /// Default Proton build name (Linux), `None` = automatic.
@@ -106,6 +110,16 @@ impl AppConfig {
     pub fn itch_api_key(&self) -> Option<String> {
         non_empty(self.itch_api_key.clone())
             .or_else(|| std::env::var(crate::itch::API_KEY_ENV).ok())
+    }
+
+    pub fn retroachievements_username(&self) -> Option<String> {
+        non_empty(self.retroachievements_username.clone())
+            .or_else(|| non_empty(std::env::var("OMNIPLAY_RA_USERNAME").ok()))
+    }
+
+    pub fn retroachievements_api_key(&self) -> Option<String> {
+        non_empty(self.retroachievements_api_key.clone())
+            .or_else(|| non_empty(std::env::var("OMNIPLAY_RA_API_KEY").ok()))
     }
 
     pub fn steam_id(&self) -> Option<String> {
