@@ -4,12 +4,15 @@
 
 ### Added
 
-- **Controller quick search**: press the right stick (R3), Ctrl+K / Ctrl+F, or the magnifier button in the header to search games, smart collections, stores and settings at once. Type with the built-in controller on-screen keyboard, a physical keyboard or touch; results update on every key press. Recent searches, an A-Z letter jump (LT/RT) and full controller, keyboard and touch navigation are included. Translated into all 14 languages. See `docs/big-picture-search.md`.
+- **Controller quick search**: press the right stick (R3), Ctrl+K / Ctrl+F, or the keyboard button next to the search field in the header to search games, smart collections, stores and settings at once. Type with the built-in controller on-screen keyboard, a physical keyboard or touch; results update on every key press. Recent searches, an A-Z letter jump (LT/RT) and full controller, keyboard and touch navigation are included. Translated into all 14 languages. See `docs/big-picture-search.md`.
 - **Smoother Big Picture motion**: moving focus in the library now updates the existing tiles instead of rebuilding the grid, so focus transitions are not restarted and the grid is not laid out again on every move. Focused tiles scale up and scroll into view smoothly. Library view changes, panels, dialogs, the on-screen keyboard and the Quick Menu animate with transform and opacity only. Animations stay disabled when the system requests reduced motion or when Settings > Appearance > Animations is off; that setting now explains this.
+- **Readability and accessibility**: Settings → Appearance now groups text size (Default, Large, Extra large), a high-contrast theme targeting WCAG AAA, and a stronger focus indicator. Preferences are saved per profile and the new labels are translated into all 14 languages. Larger text also enlarges touch targets and reflows Big Picture and desktop layouts.
+- **Screen reader support**: navigation, game cards, play buttons, form fields, icon-only buttons, and the Quick Menu expose accessible names and states.
 
 ### Fixed
 
-- **Handheld, on-screen keyboard and Quick Menu styles**: a missing closing brace in `ui/style.css` made every rule after the disabled Play button style apply only inside disabled Play buttons, because of CSS nesting. The handheld layout, the on-screen keyboard and Quick Menu styles now apply again.
+- **Default contrast**: improved muted text, placeholders, Play buttons, all accent themes, controller hints, and text over game artwork to meet WCAG AA.
+- **Handheld, Quick Menu and on-screen keyboard styles**: closed an unterminated CSS rule that prevented the stylesheet section for handheld layouts, the Quick Menu, and the on-screen keyboard from applying correctly.
 
 ## 0.12.0 - 2026-12-30
 

@@ -83,6 +83,11 @@ or platform wiring remains.
 - [x] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*). Create, edit, delete, pin and reorder collections from the **Collections** button, with rules by store, platform, tags, installed state, playtime, recently played and favorites; stored per profile and filtered by parental controls.
 - [x] **Quick Menu screenshots and Linux controls**: capture the running game and save screenshots to its gallery, with KDE Plasma, PulseAudio and Flatpak support for Quick Menu controls.
 
+## Unreleased
+
+- [x] **Readability and accessibility**: high-contrast theme, larger text and touch targets, stronger focus indicator, and improved screen reader labels (see [accessibility.md](accessibility.md)).
+- [x] Controller quick search (R3, Ctrl+K) across games, collections, stores and settings, with recent searches and letter jump, and smoother compositor-friendly Big Picture focus and view transitions (`docs/big-picture-search.md`)
+
 ## Upcoming (v1.0.0)
 
 - [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions (quick-link button added; Amazon's GraphQL endpoint currently returns HTTP 403 without session cookies, so live drops await an official public API).
@@ -107,4 +112,3 @@ or platform wiring remains.
 - Download sources for pirated games, ROMs, BIOS, or decryption keys. Manual entries cover every legitimate local executable; that is where the line is.
 - Circumventing DRM or anti-cheat.
 - Account scraping for stores without APIs.
-- [x] Controller quick search (R3, Ctrl+K) across games, collections, stores and settings, with recent searches and letter jump, and smoother compositor-friendly Big Picture focus and view transitions (`docs/big-picture-search.md`)
