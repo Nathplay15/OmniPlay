@@ -49,7 +49,7 @@ impl Default for UreqFetcher {
 
 impl HttpFetcher for UreqFetcher {
     fn get(&self, url: &str, headers: &[(&str, &str)]) -> Option<String> {
-        let mut req = self.agent.get(url).header("User-Agent", "OmniPlay/0.12");
+        let mut req = self.agent.get(url).header("User-Agent", "OmniPlay/0.13");
         for (k, v) in headers {
             req = req.header(*k, *v);
         }
@@ -61,7 +61,7 @@ impl HttpFetcher for UreqFetcher {
         let mut req = self
             .agent
             .post(url)
-            .header("User-Agent", "OmniPlay/0.12")
+            .header("User-Agent", "OmniPlay/0.13")
             .header("Content-Type", "application/json");
         for (k, v) in headers {
             req = req.header(*k, *v);

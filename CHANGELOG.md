@@ -2,10 +2,15 @@
 
 ## [Unreleased]
 
+## 0.13.0 - 2026-12-30
+
+OmniPlay 0.13.0 adds a first-launch setup wizard, Epic Games and GOG cloud saves, non-Steam achievements, local game streaming with Moonlight and Sunshine, and ROG Ally X hardware controls. It also improves readability and accessibility, adds controller quick search and smoother Big Picture transitions, and hardens security and credential protection.
+
 ### Security
 
 - **Credential protection**: settings sent to the interface no longer include Steam, itch.io, SteamGridDB or RetroAchievements API keys, and saving general settings preserves the stored keys. Debug output redacts these keys and GOG/Epic access tokens. All Moonlight host commands now use the same host validation, and the yanked `field-offset` dependency was updated to 0.3.8.
 - **Security hardening**: a new `Dependency audit` CI job runs `cargo audit` on the workspace and Tauri shell lockfiles. The Content Security Policy now blocks objects, frames, `<base>` changes and form submissions, and no longer allows outbound HTTPS connections from the interface. The main window capability only grants event listening, since dialogs, updates and autostart are driven from Rust. The parental-controls admin PIN lockout now survives restarts and backs off from 30 seconds up to 15 minutes, and legacy fingerprint PIN hashes are accepted and upgraded to Argon2id. Save backup labels can no longer be `.` or `..`, backups skip symbolic links, custom artwork import only accepts image files, and the Moonlight host is validated. See `docs/security.md`.
+
 ### Added
 
 - **Controller quick search**: press the right stick (R3), Ctrl+K / Ctrl+F, or the keyboard button next to the search field in the header to search games, smart collections, stores and settings at once. Type with the built-in controller on-screen keyboard, a physical keyboard or touch; results update on every key press. Recent searches, an A-Z letter jump (LT/RT) and full controller, keyboard and touch navigation are included. Translated into all 14 languages. See `docs/big-picture-search.md`.
@@ -32,7 +37,6 @@
 
 - **Default contrast**: improved muted text, placeholders, Play buttons, all accent themes, controller hints, and text over game artwork to meet WCAG AA.
 - **Handheld, Quick Menu and on-screen keyboard styles**: closed an unterminated CSS rule that prevented the stylesheet section for handheld layouts, the Quick Menu, and the on-screen keyboard from applying correctly.
-
 
 ## 0.12.0 - 2026-12-30
 
