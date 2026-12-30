@@ -159,7 +159,7 @@
       wiz_device_desktop: "Ordinateur de bureau ou portable détecté : {name}",
       wiz_device_demo: "Aperçu navigateur : la détection de l'appareil fonctionne dans l'application installée.",
       wiz_bp_label: "Utiliser Big Picture par défaut",
-      wiz_bp_hint: "Ouvre OmniPlay en plein écran avec de grandes tuiles et la navigation à la manette.",
+      wiz_bp_hint: "Ouvrez OmniPlay en plein écran avec de grandes tuiles et la navigation à la manette.",
       wiz_autostart_label: "Démarrer OmniPlay en Big Picture à l'ouverture de session",
       wiz_autostart_hint: "Ajoute une entrée de démarrage standard pour votre utilisateur. Désactivez-la quand vous voulez dans les Paramètres.",
       wiz_autostart_demo: "Mode démo : l'inscription au démarrage fonctionne dans l'application installée.",

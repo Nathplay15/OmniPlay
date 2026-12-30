@@ -145,9 +145,21 @@ pub fn pick_proton<'a>(builds: &'a [ProtonBuild], wanted: Option<&str>) -> Optio
             .unwrap_or(&b.name);
         name.starts_with("GE-Proton").then_some(name)
     }
+    // Prefer GE-Proton builds managed by OmniPlay (Steam's
+    // compatibilitytools.d or the OmniPlay folder) over copies kept by
+    // Heroic or Lutris, which may be older or a moving "latest" link.
+    let managed_ge = builds.iter().any(|b| {
+        ge_name(b).is_some()
+            && !b.name.starts_with("proton:heroic:")
+            && !b.name.starts_with("proton:lutris:")
+    });
     builds
         .iter()
         .filter(|b| ge_name(b).is_some())
+        .filter(|b| {
+            !managed_ge
+                || !(b.name.starts_with("proton:heroic:") || b.name.starts_with("proton:lutris:"))
+        })
         .max_by(|a, b| {
             natural_cmp(ge_name(a).unwrap_or(""), ge_name(b).unwrap_or(""))
                 .then_with(|| b.name.cmp(&a.name))
@@ -218,15 +230,18 @@ mod tests {
             build("proton:heroic:GE-Proton11-20"),
             build("proton:lutris:GE-Proton10-1"),
         ];
-        assert_eq!(
-            pick_proton(&builds, None).unwrap().name,
-            "proton:heroic:GE-Proton11-20"
-        );
+        assert_eq!(pick_proton(&builds, None).unwrap().name, "GE-Proton9-27");
         // An explicit choice always wins.
         assert_eq!(
             pick_proton(&builds, Some("Proton 9.0")).unwrap().name,
             "Proton 9.0"
         );
+        // A managed GE-Proton wins over a newer Heroic copy.
+        let builds = vec![
+            build("GE-Proton10-4"),
+            build("proton:heroic:GE-Proton-latest"),
+        ];
+        assert_eq!(pick_proton(&builds, None).unwrap().name, "GE-Proton10-4");
     }
 
     #[test]

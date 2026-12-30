@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Epic games failing with exit code 53 on Linux (e.g. Hob)**: on Linux, OmniPlay now reads the prerequisite installer declared by each Epic game (`prereq_info` in Legendary's `installed.json`) and runs it once per Wine/Proton prefix with the same runner as the game, using silent arguments when the manifest gives none. Completion is recorded per prefix, progress and failures are shown in the interface and written to the launch diagnostics, and Ubisoft Connect prerequisites are skipped. When umu-launcher is used, the Epic app name is mapped to its umu id through an installed umu database so protonfixes can apply game fixes. When Proton is chosen automatically, GE-Proton builds managed by OmniPlay are preferred over copies kept by Heroic or Lutris; an explicit choice is still respected.
+- **Prefixes prepared by another runner**: OmniPlay records which runner last prepared each prefix and detects prefixes whose layout belongs to the other runner type (plain Wine vs Proton). Game settings shows a warning and offers **Reset Wine prefix**, which moves the whole prefix, including saves stored in it, to `prefix-backups` before the next launch recreates it. The same action is offered from the launch failure message when exit code 53 occurs.
+- **Missing DLL diagnostics**: after exit code 53, OmniPlay looks for missing module names in the Wine/Proton output and in Proton logs (`PROTON_LOG=1`) and names them in the error. **Launch with diagnostics** (game settings or the failure message) relaunches the game with `WINEDEBUG=warn+module,err+module,+loaddll` and `PROTON_LOG=1` and records the missing DLL in the launch log. Game settings also offers **Install Visual C++ runtime**, which runs `winetricks -q vcrun2022` in the game prefix when winetricks is installed.
+- **French labels**: the "Surprise Me!" button is now "Jeu au hasard" in French, and its result and empty-library messages are in French. A few Gaming Mode and setup wizard strings that used informal "tu" forms or anglicisms ("Booste", "applis") now use natural French with "vous".
+
 ## 0.13.0 - 2026-12-30
 
 OmniPlay 0.13.0 adds a first-launch setup wizard, Epic Games and GOG cloud saves, non-Steam achievements, local game streaming with Moonlight and Sunshine, and ROG Ally X hardware controls. It also improves readability and accessibility, adds controller quick search and smoother Big Picture transitions, and hardens security and credential protection.

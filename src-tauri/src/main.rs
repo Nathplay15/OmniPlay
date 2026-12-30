@@ -29,6 +29,7 @@ use omniplay_core::shuffle;
 use omniplay_core::stores::StoreStatus;
 use omniplay_core::streaming;
 use omniplay_core::updates::{Channel, Decision};
+use omniplay_core::wine_compat;
 use omniplay_core::{
     backend_install, epic_launch, geproton, launch, launch_status, metadata, proton, runners,
     scan_all_with_refresh, steam, steam_client, stores, updates,
@@ -1862,6 +1863,10 @@ struct GameTrack {
     system_wine: bool,
     /// A Proton build was installed at launch time.
     proton_installed: bool,
+    /// Diagnostic launch (WINEDEBUG module logging, PROTON_LOG).
+    diagnostics: bool,
+    /// When the launch started, to find Proton logs written by it.
+    started_at: Option<SystemTime>,
 }
 
 impl GameTrack {
@@ -2028,6 +2033,40 @@ fn watch_game_child(
                 }
             }
         }
+        if cfg!(target_os = "linux")
+            && (track.diagnostics
+                || matches!(&verdict, launch_status::ExitVerdict::Failed(_)) && code == Some(53))
+        {
+            let mut text = output.clone();
+            if let Some(since) = track.started_at {
+                text.push('\n');
+                text.push_str(&wine_compat::recent_proton_logs(since));
+            }
+            let dlls = wine_compat::missing_dlls(&text);
+            let invalid = wine_compat::reports_invalid_prefix(&output);
+            if let launch_status::ExitVerdict::Failed(detail) = &mut verdict {
+                if !dlls.is_empty() {
+                    detail.push_str(&format!(" Missing DLL: {}.", dlls.join(", ")));
+                }
+                if code == Some(53) || invalid {
+                    detail.push_str(
+                        " Try 'Launch with diagnostics' to identify the missing DLL, install the game's prerequisites or Visual C++ runtime into the prefix, or reset the Wine prefix in Game settings.",
+                    );
+                }
+            }
+            if let Some(sink) = &log {
+                if dlls.is_empty() {
+                    if track.diagnostics {
+                        sink.note("Diagnostics: no missing DLL was reported by Wine/Proton");
+                    }
+                } else {
+                    sink.note(&format!("Missing DLL: {}", dlls.join(", ")));
+                }
+                if invalid {
+                    sink.note("Proton reported an invalid prefix version: the prefix was prepared by a different Wine/Proton build. Resetting the Wine prefix (Game settings) recreates it.");
+                }
+            }
+        }
         if let launch_status::ExitVerdict::Failed(detail) = &mut verdict {
             launch_status::add_system_wine_hint(
                 detail,
@@ -2136,7 +2175,9 @@ async fn launch_game(
     state: State<'_, AppState>,
     id: String,
     skip_cloud_sync: Option<bool>,
+    diagnostics: Option<bool>,
 ) -> Result<String, String> {
+    let diagnostics = diagnostics.unwrap_or(false) && cfg!(target_os = "linux");
     profiles_cmd::check_launch_allowed(&id)?;
     let mut game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
     if let Err(msg) = omniplay_core::platform::ensure_local_action(&game, std::env::consts::OS) {
@@ -2454,7 +2495,26 @@ async fn launch_game(
                         record_launch_error(&game.id, &game.title, &msg);
                         return Err(msg);
                     }
-                    let (compat_wrapper, compat_env) = compat.wrapper_and_env(&game.id);
+                    let (mut compat_wrapper, mut compat_env) = compat.wrapper_and_env(&game.id);
+                    let runner_stamp = compat_runner_stamp(&compat, &wine_program);
+                    if cfg!(target_os = "linux") && !matches!(compat, Compat::None) {
+                        prepare_epic_prefix(
+                            &app,
+                            &game.id,
+                            &game.title,
+                            store_id,
+                            &compat_dir,
+                            &compat,
+                            &compat_wrapper,
+                            &compat_env,
+                            &wine_program,
+                            runner_stamp.as_ref(),
+                        );
+                        if let Some(store_id) = game.store_id.as_deref() {
+                            apply_umu_game_id(&compat, store_id, &mut compat_env);
+                        }
+                        let _ = &mut compat_wrapper;
+                    }
                     let mut prefix_cmd: Vec<String> = options.wrappers();
                     if let Compat::Wine { prefix } = &compat {
                         prefix_cmd.push(wine_program.clone());
@@ -2499,6 +2559,9 @@ async fn launch_game(
                     }
                     for (k, v) in options.env_pairs() {
                         proc.env(k, v);
+                    }
+                    if diagnostics {
+                        apply_diagnostics_env(&mut proc);
                     }
                     proc.stdout(Stdio::piped()).stderr(Stdio::piped());
                     let session = launch_status::new_session_token(&game.id);
@@ -2562,6 +2625,8 @@ async fn launch_game(
                             handoff: false,
                             system_wine: backend_system_wine,
                             proton_installed,
+                            diagnostics,
+                            started_at: Some(SystemTime::now()),
                         },
                         log,
                     );
@@ -2711,6 +2776,9 @@ async fn launch_game(
     if !is_uri {
         cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     }
+    if diagnostics && !is_uri {
+        apply_diagnostics_env(&mut cmd);
+    }
     let session = launch_status::new_session_token(&game.id);
     cmd.env(launch_status::SESSION_ENV, &session);
     let child = cmd.spawn().map_err(|e| {
@@ -2750,7 +2818,11 @@ async fn launch_game(
             game.title.clone(),
             auto_gm,
             session,
-            GameTrack::default().with_system_wine(system_wine, proton_installed),
+            GameTrack {
+                diagnostics,
+                started_at: Some(SystemTime::now()),
+                ..GameTrack::default().with_system_wine(system_wine, proton_installed)
+            },
             log,
         );
     }
@@ -4657,6 +4729,9 @@ fn main() {
             scan_recomp_folder,
             storage_report,
             clean_orphan_prefixes,
+            wine_prefix_status,
+            reset_wine_prefix,
+            install_prefix_runtimes,
             backup_saves,
             wol_wake,
             launch_moonlight,
@@ -4719,4 +4794,478 @@ fn main() {
                 handheld_hw_sys::restore_on_app_exit(&st.handheld_profile);
             }
         });
+}
+
+// ---- Wine/Proton prefix health and Epic prerequisites --------------
+
+/// Describe the runner behind a compatibility layer, for prefix stamps.
+fn compat_runner_stamp(compat: &Compat, wine_program: &str) -> Option<wine_compat::RunnerStamp> {
+    match compat {
+        Compat::None => None,
+        Compat::Wine { .. } => Some(wine_compat::RunnerStamp {
+            kind: "wine".into(),
+            runner: wine_program.to_string(),
+        }),
+        Compat::Proton { proton, .. } => Some(wine_compat::RunnerStamp {
+            kind: "proton".into(),
+            runner: proton
+                .parent()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| proton.display().to_string()),
+        }),
+        Compat::Umu { proton_dir, .. } => Some(wine_compat::RunnerStamp {
+            kind: "proton".into(),
+            runner: proton_dir
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "GE-Proton".to_string()),
+        }),
+    }
+}
+
+/// Environment that makes Wine/Proton report missing modules.
+fn apply_diagnostics_env(cmd: &mut std::process::Command) {
+    cmd.env("WINEDEBUG", "warn+module,err+module,+loaddll");
+    cmd.env("PROTON_LOG", "1");
+}
+
+/// Pass the umu id of an Epic game so protonfixes can apply game fixes.
+fn apply_umu_game_id(compat: &Compat, store_id: &str, env: &mut [(String, String)]) {
+    if !matches!(compat, Compat::Umu { .. }) {
+        return;
+    }
+    if let Some(id) = wine_compat::umu_id_for_epic(store_id) {
+        for (k, v) in env.iter_mut() {
+            if k == "GAMEID" {
+                *v = id.clone();
+            }
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+struct PrefixNotice {
+    id: String,
+    title: String,
+    kind: String,
+    message: String,
+}
+
+fn emit_prefix_notice(app: &tauri::AppHandle, id: &str, title: &str, kind: &str, message: &str) {
+    let _ = app.emit(
+        "prefix-notice",
+        PrefixNotice {
+            id: id.to_string(),
+            title: title.to_string(),
+            kind: kind.to_string(),
+            message: message.to_string(),
+        },
+    );
+}
+
+/// Run a Windows program inside the game's prefix with the same
+/// compatibility layer as the game, and wait for it.
+#[allow(clippy::too_many_arguments)]
+fn run_in_prefix(
+    compat: &Compat,
+    wrapper: &[String],
+    env: &[(String, String)],
+    wine_program: &str,
+    exe: &Path,
+    args: &[String],
+    timeout: Duration,
+) -> Result<(Option<i32>, String), String> {
+    let mut cmd = if let Compat::Wine { prefix } = compat {
+        let mut c = std::process::Command::new(wine_program);
+        c.arg(exe);
+        c.env("WINEPREFIX", prefix);
+        c
+    } else {
+        let mut words = wrapper.to_vec();
+        if words.is_empty() {
+            return Err("No Proton or Wine runner available".into());
+        }
+        let program = words.remove(0);
+        let mut c = std::process::Command::new(program);
+        c.args(&words);
+        c.arg(exe);
+        c
+    };
+    cmd.args(args);
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    if let Some(dir) = exe.parent() {
+        cmd.current_dir(dir);
+    }
+    backends::hide_console(&mut cmd);
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let out = Arc::new(Mutex::new(String::new()));
+    let mut readers = Vec::new();
+    for stream in [
+        child
+            .stdout
+            .take()
+            .map(|s| Box::new(s) as Box<dyn std::io::Read + Send>),
+        child
+            .stderr
+            .take()
+            .map(|s| Box::new(s) as Box<dyn std::io::Read + Send>),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let out = out.clone();
+        readers.push(std::thread::spawn(move || {
+            use std::io::Read;
+            let mut s = stream;
+            let mut buf = Vec::new();
+            let _ = s.read_to_end(&mut buf);
+            if let Ok(mut o) = out.lock() {
+                o.push_str(&String::from_utf8_lossy(&buf));
+            }
+        }));
+    }
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break Ok(st.code()),
+            Ok(None) if Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break Err("timed out".to_string());
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(500)),
+            Err(e) => break Err(e.to_string()),
+        }
+    };
+    for r in readers {
+        let _ = r.join();
+    }
+    let text = out.lock().map(|o| o.clone()).unwrap_or_default();
+    status.map(|code| (code, text))
+}
+
+/// Before an Epic game starts on Linux: warn about a prefix prepared
+/// by another runner, install the game's prerequisites once per
+/// prefix, and stamp the prefix with the runner used.
+#[allow(clippy::too_many_arguments)]
+fn prepare_epic_prefix(
+    app: &tauri::AppHandle,
+    game_id: &str,
+    title: &str,
+    store_id: &str,
+    prefix: &Path,
+    compat: &Compat,
+    wrapper: &[String],
+    env: &[(String, String)],
+    wine_program: &str,
+    stamp: Option<&wine_compat::RunnerStamp>,
+) {
+    if let Some(stamp) = stamp {
+        let status = wine_compat::inspect_prefix(
+            prefix,
+            &stamp.kind,
+            &stamp.runner,
+            &wine_compat::backups_root(),
+            game_id,
+        );
+        if status.mismatch {
+            let reason = status.reason.unwrap_or_default();
+            epic_launch::append_diagnostic(game_id, &[format!("prefix warning: {reason}")]);
+            emit_prefix_notice(app, game_id, title, "mismatch", &reason);
+        }
+    }
+
+    if let Some((prereq, install_dir)) = wine_compat::find_prerequisite(store_id) {
+        if wine_compat::is_supported_prerequisite(&prereq)
+            && !wine_compat::prerequisite_done(prefix, store_id, &prereq)
+        {
+            let installer = wine_compat::prerequisite_installer(&install_dir, &prereq);
+            if !installer.is_file() {
+                let msg = format!("Prerequisite installer not found: {}", installer.display());
+                epic_launch::append_diagnostic(game_id, std::slice::from_ref(&msg));
+                emit_prefix_notice(app, game_id, title, "prereq-failed", &msg);
+            } else {
+                emit_prefix_notice(
+                    app,
+                    game_id,
+                    title,
+                    "prereq-start",
+                    &format!("Installing prerequisites: {}", prereq.name),
+                );
+                let args = wine_compat::installer_args(&prereq);
+                epic_launch::append_diagnostic(
+                    game_id,
+                    &[format!(
+                        "prerequisites: running {} {}",
+                        installer.display(),
+                        args.join(" ")
+                    )],
+                );
+                let result = run_in_prefix(
+                    compat,
+                    wrapper,
+                    env,
+                    wine_program,
+                    &installer,
+                    &args,
+                    Duration::from_secs(15 * 60),
+                );
+                match result {
+                    Ok((code, output)) if wine_compat::installer_succeeded(code) => {
+                        let _ = wine_compat::mark_prerequisite_done(prefix, store_id, &prereq);
+                        epic_launch::append_diagnostic(
+                            game_id,
+                            &[format!("prerequisites: {} installed", prereq.name)],
+                        );
+                        emit_prefix_notice(
+                            app,
+                            game_id,
+                            title,
+                            "prereq-done",
+                            &format!("Prerequisites installed: {}", prereq.name),
+                        );
+                        let _ = output;
+                    }
+                    Ok((code, output)) => {
+                        let tail: Vec<&str> = output.lines().rev().take(8).collect();
+                        let msg = format!(
+                            "Prerequisite installer {} failed (exit code {})",
+                            prereq.name,
+                            code.map(|c| c.to_string())
+                                .unwrap_or_else(|| "signal".into())
+                        );
+                        let mut lines = vec![format!("prerequisites: {msg}")];
+                        lines.extend(tail.into_iter().rev().map(str::to_string));
+                        epic_launch::append_diagnostic(game_id, &lines);
+                        emit_prefix_notice(app, game_id, title, "prereq-failed", &msg);
+                    }
+                    Err(e) => {
+                        let msg =
+                            format!("Prerequisite installer {} could not run: {e}", prereq.name);
+                        epic_launch::append_diagnostic(game_id, &[format!("prerequisites: {msg}")]);
+                        emit_prefix_notice(app, game_id, title, "prereq-failed", &msg);
+                    }
+                }
+            }
+        }
+    }
+
+    if let Some(stamp) = stamp {
+        wine_compat::write_runner_stamp(prefix, stamp);
+    }
+}
+
+/// Prefix of a library game, with the runner that would launch it.
+type PrefixRunner = (
+    Game,
+    PathBuf,
+    Option<wine_compat::RunnerStamp>,
+    Compat,
+    Vec<String>,
+    Vec<(String, String)>,
+    String,
+);
+
+fn game_prefix_and_runner(state: &AppState, id: &str) -> Result<PrefixRunner, String> {
+    let game = find_game_in_state(state, id).ok_or_else(|| format!("Unknown game: {id}"))?;
+    let cfg = AppConfig::load();
+    let options = GameOptionsStore::load()
+        .get(id)
+        .with_default_controller(cfg.default_controller_profile.as_ref());
+    let roots = steam::SteamConnector::detect_roots();
+    let all_runners = runners::detect_runners(&roots);
+    let builds = proton_builds_with_runners(&roots, &all_runners);
+    let chosen_runner = runners::effective_runner(
+        &all_runners,
+        options.proton.as_deref(),
+        cfg.default_proton.as_deref(),
+    );
+    let wine_runner = chosen_runner
+        .as_ref()
+        .filter(|r| r.kind == runners::RunnerKind::Wine)
+        .map(|r| r.path.display().to_string());
+    let chosen_proton = chosen_runner
+        .as_ref()
+        .filter(|r| r.kind == runners::RunnerKind::Proton)
+        .map(|r| r.id.clone());
+    let wanted = chosen_proton.or_else(|| {
+        options
+            .proton
+            .clone()
+            .filter(|s| !s.is_empty() && !s.starts_with(runners::WINE_ID_PREFIX))
+            .or_else(|| {
+                cfg.default_proton
+                    .clone()
+                    .filter(|s| !s.starts_with(runners::WINE_ID_PREFIX))
+            })
+    });
+    let prefix = game_prefix(&game, &options);
+    let mut compat = build_linux_compat(
+        game.store,
+        wanted.as_deref(),
+        prefix.clone(),
+        &roots,
+        &builds,
+    );
+    if cfg!(target_os = "linux") && wine_runner.is_some() {
+        compat = Compat::Wine {
+            prefix: prefix.clone(),
+        };
+    }
+    let wine_program = wine_runner.unwrap_or_else(|| "wine".to_string());
+    let (wrapper, env) = compat.wrapper_and_env(&game.id);
+    let stamp = compat_runner_stamp(&compat, &wine_program);
+    Ok((game, prefix, stamp, compat, wrapper, env, wine_program))
+}
+
+#[derive(Serialize)]
+struct PrefixInfo {
+    #[serde(flatten)]
+    status: wine_compat::PrefixStatus,
+    supported: bool,
+    prerequisite: Option<String>,
+    prerequisite_done: bool,
+    winetricks: bool,
+}
+
+#[tauri::command]
+fn wine_prefix_status(state: State<'_, AppState>, id: String) -> Result<PrefixInfo, String> {
+    let (game, prefix, stamp, ..) = game_prefix_and_runner(&state, &id)?;
+    let supported = cfg!(target_os = "linux") && stamp.is_some();
+    let status = match &stamp {
+        Some(s) if supported => wine_compat::inspect_prefix(
+            &prefix,
+            &s.kind,
+            &s.runner,
+            &wine_compat::backups_root(),
+            &game.id,
+        ),
+        _ => wine_compat::PrefixStatus {
+            prefix: prefix.display().to_string(),
+            ..Default::default()
+        },
+    };
+    let prereq = game
+        .store_id
+        .as_deref()
+        .filter(|_| game.store == Store::Epic)
+        .and_then(wine_compat::find_prerequisite);
+    let done = prereq
+        .as_ref()
+        .map(|(p, _)| {
+            wine_compat::prerequisite_done(&prefix, game.store_id.as_deref().unwrap_or(""), p)
+        })
+        .unwrap_or(false);
+    Ok(PrefixInfo {
+        status,
+        supported,
+        prerequisite: prereq.map(|(p, _)| p.name),
+        prerequisite_done: done,
+        winetricks: backends::find_on_path("winetricks").is_some()
+            || backends::find_on_path("protontricks").is_some(),
+    })
+}
+
+#[tauri::command]
+async fn reset_wine_prefix(state: State<'_, AppState>, id: String) -> Result<String, String> {
+    if !cfg!(target_os = "linux") {
+        return Err("Wine prefixes are only used on Linux.".into());
+    }
+    let (game, prefix, ..) = game_prefix_and_runner(&state, &id)?;
+    if state
+        .running_game
+        .lock()
+        .map(|r| r.as_ref().is_some_and(|g| g.id == game.id))
+        .unwrap_or(false)
+    {
+        return Err("Close the game before resetting its prefix.".into());
+    }
+    let backup = wine_compat::reset_prefix(&prefix, &wine_compat::backups_root(), &game.id)
+        .map_err(|e| format!("Could not reset the prefix: {e}"))?;
+    epic_launch::append_diagnostic(
+        &game.id,
+        &[format!("prefix reset; backup: {}", backup.display())],
+    );
+    Ok(backup.display().to_string())
+}
+
+/// Install common runtimes (Visual C++ 2015-2022, both architectures)
+/// into the game prefix with winetricks, or protontricks-style through
+/// the prefix's Wine.
+#[tauri::command]
+async fn install_prefix_runtimes(state: State<'_, AppState>, id: String) -> Result<String, String> {
+    if !cfg!(target_os = "linux") {
+        return Err("This action is only available on Linux.".into());
+    }
+    let (game, prefix, _, compat, _, _, wine_program) = game_prefix_and_runner(&state, &id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::create_dir_all(&prefix).ok();
+        let wine_prefix = match &compat {
+            Compat::Wine { .. } => prefix.clone(),
+            _ => prefix.join("pfx"),
+        };
+        let mut cmd;
+        if let Some(wt) = backends::find_on_path("winetricks") {
+            cmd = std::process::Command::new(wt);
+            cmd.env("WINEPREFIX", &wine_prefix);
+            // Use the Wine bundled with the Proton build when possible.
+            if let Compat::Proton { proton, .. } = &compat {
+                if let Some(dir) = proton.parent() {
+                    for sub in ["files/bin/wine", "dist/bin/wine"] {
+                        let w = dir.join(sub);
+                        if w.is_file() {
+                            cmd.env("WINE", &w);
+                            if let Some(ws) = w.parent().map(|b| b.join("wineserver")) {
+                                if ws.is_file() {
+                                    cmd.env("WINESERVER", ws);
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+            } else if wine_program != "wine" {
+                cmd.env("WINE", &wine_program);
+            }
+        } else {
+            return Err(
+                "winetricks is not installed. Install it (Debian: sudo apt install winetricks) and try again."
+                    .to_string(),
+            );
+        }
+        cmd.args(["-q", "vcrun2022"]);
+        cmd.stdin(Stdio::null());
+        backends::hide_console(&mut cmd);
+        let out = cmd.output().map_err(|e| e.to_string())?;
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let tail: Vec<&str> = text.lines().rev().take(6).collect();
+        epic_launch::append_diagnostic(
+            &game.id,
+            &std::iter::once(format!(
+                "winetricks vcrun2022 exit: {}",
+                out.status.code().map(|c| c.to_string()).unwrap_or_default()
+            ))
+            .chain(tail.into_iter().rev().map(str::to_string))
+            .collect::<Vec<_>>(),
+        );
+        if out.status.success() {
+            Ok("Visual C++ 2015-2022 runtime installed in the prefix.".to_string())
+        } else {
+            Err(format!(
+                "winetricks failed (exit code {}). See the launch log.",
+                out.status.code().map(|c| c.to_string()).unwrap_or_else(|| "signal".into())
+            ))
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }

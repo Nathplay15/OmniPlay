@@ -202,12 +202,12 @@ const I18N = {
     empty_title: "Votre bibliothèque est prête", empty_sub: "Connectez Steam, Epic Games, GOG, Amazon Prime Gaming ou itch.io — ou ajoutez un jeu sur votre disque.",
     empty_cta: "Connecter un store ou ajouter un jeu",
     foot_play: "Jouer", foot_back: "Retour", foot_fav: "Favori", foot_opts: "Options du jeu", foot_nav: "Naviguez au D-pad, stick gauche ou flèches",
-    gm_title: "⚡ Mode Gaming", gm_sub: "Booste les performances et met en pause les applis lourdes en arrière-plan.", gm_status_label: "État",
+    gm_title: "⚡ Mode Gaming", gm_sub: "Améliore les performances et met en pause les applications lourdes en arrière-plan.", gm_status_label: "État",
     gm_enable: "Activer", gm_disable: "Désactiver", gm_ram: "RAM", gm_battery: "Batterie", gm_disk: "Disque",
-    gm_detected_apps: "Applis actives en arrière-plan", gm_detected_hint: "Coche les applis à mettre en pause automatiquement quand le Mode Gaming s'active.",
-    gm_no_apps: "Aucune appli lourde détectée en arrière-plan.", gm_rules: "Règles de performance",
+    gm_detected_apps: "Applications actives en arrière-plan", gm_detected_hint: "Cochez les applications à mettre en pause automatiquement quand le Mode Gaming s'active.",
+    gm_no_apps: "Aucune application lourde détectée en arrière-plan.", gm_rules: "Règles de performance",
     gm_auto: "Activer automatiquement au lancement d'un jeu", gm_power: "Profil d'alimentation Haute Performance", gm_sleep: "Empêcher la mise en veille et le verrouillage",
-    gm_surprise: "Surprise-moi !", gm_no_game: "Aucun jeu en cours", gm_playing: "En jeu :",
+    gm_surprise: "Jeu au hasard", gm_no_game: "Aucun jeu en cours", gm_playing: "En jeu :",
     launch_failed: "Échec du lancement de", game_closed: "fermé.", played_suffix: "de jeu", stores_word: "stores",
     set_general: "Général", set_appearance: "Apparence", set_library: "Bibliothèque", set_controller: "Manette", set_about: "À propos",
     set_language: "Langue", set_language_hint: "Langue de l'interface. Les titres des jeux restent ceux des stores.",
@@ -1111,6 +1111,7 @@ const ADVANCED_FEATURES = [
     ["Play / launch profiles", "launch", "working", "Native, store URI hand-off, Proton/umu, Wine and macOS wrapper profiles."],
     ["Launch diagnostics", "launch_status", "working", "Tells real launch failures apart from normal Wine/Proton startup output and keeps tracking games started by forking launchers."],
     ["Epic launch routing", "epic_launch", "working", "Starts Epic games through the Epic Games Launcher on Windows when it is installed, resolves Legendary paths case-insensitively, follows the game process after a launcher hands off, and records redacted launch diagnostics."],
+    ["Wine prefix maintenance", "wine_compat", "working", "Installs Epic prerequisites into each prefix once, detects prefixes prepared by another Wine/Proton build, resets prefixes after backing them up, and names missing DLLs from diagnostic launches."],
     ["Launch log viewer", "launch_log", "working", "Captures stdout/stderr of each launch into per-game logs, viewable from Game Detail or the View log action on launch failures."],
     ["Per-game settings & upscaling", "upscale", "working", "GameMode, MangoHud, gamescope FSR, OptiScaler with anti-cheat warning.", "game-settings"],
     ["Proton builds", "proton", "working", "Steam and custom builds detected, GE-Proton preferred, umu-launcher when present.", "settings"],
@@ -5103,7 +5104,7 @@ document.getElementById("quick-surprise").addEventListener("click", async () => 
   if (!pick) {
     const pool = games.filter((g) => g.installed).length ? games.filter((g) => g.installed) : games;
     if (!pool.length) {
-      toast("Connect a store or add a game first!");
+      toast(settings.language === "fr" ? "Connectez d'abord un store ou ajoutez un jeu." : "Connect a store or add a game first!");
       return;
     }
     pick = pool[Math.floor(Math.random() * pool.length)];
@@ -5116,7 +5117,7 @@ document.getElementById("quick-surprise").addEventListener("click", async () => 
   const idx = list.findIndex((g) => g.id === pick.id);
   focusIndex = idx >= 0 ? idx : 0;
   render();
-  toast(`🎲 Surprise pick: ${pick.title}!`);
+  toast(settings.language === "fr" ? `🎲 Jeu au hasard : ${pick.title} !` : `🎲 Surprise pick: ${pick.title}!`);
 });
 
 // ---- Console Hub (Emulators, Storage, Save Sync, Streaming) ---------

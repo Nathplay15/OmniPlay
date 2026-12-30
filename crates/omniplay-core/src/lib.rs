@@ -70,6 +70,7 @@ pub mod updates;
 pub mod upscale;
 pub mod users;
 pub mod vdf;
+pub mod wine_compat;
 pub mod wishlist;
 pub mod wrapped;
 
