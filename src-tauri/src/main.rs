@@ -46,6 +46,7 @@ mod cloud_saves_cmd;
 mod collections_cmd;
 mod handheld_sys;
 mod profiles_cmd;
+mod streaming_cmd;
 
 use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
@@ -3694,20 +3695,21 @@ fn wol_wake(mac: String) -> Result<String, String> {
 
 #[tauri::command]
 fn launch_moonlight(host: String) -> Result<String, String> {
-    let host = host.trim();
-    if host.is_empty() {
-        return Err("Enter your Sunshine/Moonlight host IP or name first.".into());
-    }
-    for bin in ["moonlight-qt", "moonlight"] {
-        if let Some(path) = backends::find_on_path(bin) {
-            std::process::Command::new(path)
-                .args(["stream", host, "Desktop"])
-                .spawn()
-                .map_err(|e| e.to_string())?;
-            return Ok(format!("Starting Moonlight stream to {host}…"));
-        }
-    }
-    Err("Moonlight is not installed on PATH. Install Moonlight Qt to stream from your PC.".into())
+    let host = streaming::validate_host_address(&host)?;
+    let det = streaming::detect_moonlight();
+    let Some(program) = det.command else {
+        return Err(format!(
+            "Moonlight is not installed. Download Moonlight Qt from {}",
+            det.download_url
+        ));
+    };
+    let mut args = det.prefix_args;
+    args.extend(["stream".to_string(), host.clone(), "Desktop".to_string()]);
+    std::process::Command::new(program)
+        .args(&args)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(format!("Starting Moonlight stream to {host}…"))
 }
 
 #[tauri::command]
@@ -4531,6 +4533,17 @@ fn main() {
             backup_saves,
             wol_wake,
             launch_moonlight,
+            streaming_cmd::streaming_overview,
+            streaming_cmd::streaming_generate_pin,
+            streaming_cmd::streaming_save_host,
+            streaming_cmd::streaming_delete_host,
+            streaming_cmd::streaming_pair_host,
+            streaming_cmd::streaming_list_apps,
+            streaming_cmd::streaming_launch,
+            streaming_cmd::streaming_wake_host,
+            streaming_cmd::streaming_sunshine_preview,
+            streaming_cmd::streaming_sunshine_export,
+            streaming_cmd::streaming_sunshine_clean,
             import_os_shortcuts,
             detect_xbox_ecosystem,
             launch_xbox_cloud,
