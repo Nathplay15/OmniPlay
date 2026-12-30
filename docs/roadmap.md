@@ -99,7 +99,7 @@ or platform wiring remains.
 
 - [ ] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG cloud sync, like Steam Cloud.
 - [ ] **Achievements Beyond Steam**: support GOG and Epic achievements, plus RetroAchievements for emulated games.
-- [ ] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld.
+- [x] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld (see `docs/streaming.md`).
 - [ ] **Handheld Extras**: gyroscope, back paddle mapping, and per-game TDP profiles on ROG Ally and Steam Deck.
 
 ## Non-goals

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Local game streaming (Moonlight & Sunshine)**:
+  - **Moonlight client integration**: auto-detects Moonlight Qt across Windows, Linux (native and Flatpak `com.moonlight_stream.Moonlight`), and macOS, with direct links to official downloads when missing. Supports managing multiple saved gaming PCs with per-host quality presets (Saver 720p30, Balanced 1080p60, Max 1440p60, or custom resolution/FPS/bitrate/fullscreen/host-audio), Wake-on-LAN, 4-digit PIN pairing (`moonlight pair --pin`), host app discovery (`moonlight list`), and direct stream launching (`moonlight stream`).
+  - **Stream from PC in Big Picture**: discovered host apps appear in a dedicated **Stream from PC** shelf on Home and can be launched with a controller, touch, or keyboard; all host form fields support the built-in On-Screen Keyboard and all 14 UI languages.
+  - **Opt-in Sunshine host export**: detects Sunshine and its `apps.json` across Windows, Linux (native and Flatpak), and macOS, previews exports, optionally adds an "OmniPlay Big Picture" Sunshine app, and safely merges installed OmniPlay games into `apps.json` with a timestamped backup, atomic replacement, preservation of existing user apps, and one-click cleanup.
+
 ## 0.12.0 - 2026-12-30
 
 OmniPlay 0.12.0 adds custom pinned smart collections for each profile and makes in-game screenshots and the Quick Menu controls work on KDE Plasma and in the Flatpak build.

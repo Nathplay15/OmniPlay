@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="profiles.css">
 <link rel="stylesheet" href="collections.css">
+<link rel="stylesheet" href="streaming.css">
 </head>
 <body>
 <div id="ambient" aria-hidden="true"></div>
@@ -686,7 +687,8 @@
   </div>
 
   <div class="hub-page" data-hub-page="streaming" hidden>
-    <div class="panel-card">
+    <div id="streaming-root"></div>
+    <div class="panel-card" hidden>
       <h3>PC → Handheld Streaming (Sunshine / Moonlight + Wake-on-LAN)</h3>
       <div class="inline-two">
         <div class="setting-row">
@@ -1252,6 +1254,8 @@
 <script src="stats.js"></script>
 <script src="collections-i18n.js"></script>
 <script src="collections.js"></script>
+<script src="streaming-i18n.js"></script>
+<script src="streaming.js"></script>
 <!-- Controller-navigable On-Screen Keyboard -->
 <div id="osk-modal" class="osk-modal" hidden role="dialog" aria-modal="true" aria-label="On-screen keyboard">
   <div class="osk-shell">
