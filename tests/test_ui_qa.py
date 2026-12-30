@@ -231,6 +231,26 @@ for phrase in ["Install GE-Proton in Settings → Proton",
     check(phrase in js and phrase in status_rs,
           f"Proton settings shortcut does not match launcher message: {phrase}")
 
+# Accessibility integration and valid CSS block structure.
+for element in ["set-text-size", "set-high-contrast", "set-strong-focus"]:
+    check(f'id="{element}"' in html, f"accessibility setting {element} missing")
+for asset in ["accessibility.css", "accessibility-i18n.js", "accessibility.js"]:
+    check(asset in html and (ROOT / "ui" / asset).is_file(), f"accessibility asset {asset} missing")
+check('"omniplay-accessibility"' in (ROOT / "ui/profiles.js").read_text(encoding="utf-8"),
+      "accessibility preferences are not stored per profile")
+for sheet in sorted((ROOT / "ui").glob("*.css")):
+    text = re.sub(r"/\*.*?\*/", "", sheet.read_text(encoding="utf-8"), flags=re.S)
+    text = re.sub(r"""(['"])(?:\\.|(?!\1).)*?\1""", "", text)
+    depth = 0
+    for ch in text:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+        if depth < 0:
+            break
+    check(depth == 0, f"unbalanced CSS braces in {sheet.name}")
+
 if failures:
     print("UI QA failures:")
     for failure in failures:
