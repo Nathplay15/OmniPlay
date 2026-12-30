@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- **ROG Ally X & handheld hardware control (opt-in)**:
+  - **Per-watt APU TDP control**: opt-in 7–30 W slider, `-`/`+` steppers, quick presets, and "Restore default" button in the Quick Menu, plus optional per-game **Custom TDP (watts)** in Game Settings. Uses ASUS ATKACPI (`\\.\ATKACPI`) with optional `ryzenadj` and Windows Power Overlay fallback on Windows, and `asus-armoury` / `asus-nb-wmi` sysfs with `platform_profile` / `power-profiles-daemon` fallback on Linux. Clamps to conservative per-device safe ranges (including battery ceilings), explains elevation requirements honestly, yields to Handheld Companion / Armoury Crate SE / `hhd` when active, and restores defaults automatically on game exit, app exit, or after a crash.
+  - **Back paddles (M1/M2) & Gyro Aim**: detects ROG Ally / Ally X back paddles (`hid-asus`, InputPlumber, Handheld Companion) and IMU sensors (e.g. Bosch `bmi323-imu`), adds M1/M2 labels and ROG Ally / Ally X SDL templates, introduces an opt-in Gyro Aim editor (mouse / right stick / left stick, LT/RT/M1/M2/always-on activation, sensitivity, deadzone, X/Y inversion) in both Global and Per-Game Controller Remapping, and adds the **ROG Ally X FPS (M1/M2 + Gyro Aim)** preset across all 14 UI languages.
+
 ## 0.12.0 - 2026-12-30
 
 OmniPlay 0.12.0 adds custom pinned smart collections for each profile and makes in-game screenshots and the Quick Menu controls work on KDE Plasma and in the Flatpak build.

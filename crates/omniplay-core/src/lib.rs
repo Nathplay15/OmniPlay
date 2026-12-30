@@ -27,6 +27,7 @@ pub mod geproton;
 pub mod graphics;
 pub mod guides;
 pub mod handheld;
+pub mod handheld_hw;
 pub mod hltb;
 pub mod itch;
 pub mod journal;
