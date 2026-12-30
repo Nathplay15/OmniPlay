@@ -86,6 +86,7 @@ or platform wiring remains.
 ## Unreleased
 
 - [x] **First-launch Setup Wizard**: welcome and language, store detection and sign-in, GE-Proton on Linux, console mode with handheld detection and start at sign-in, optional profiles and parental controls, import summary. Skippable, remembered, reopenable from Settings.
+- [x] **Readability and accessibility**: high-contrast theme, larger text and touch targets, stronger focus indicator, and improved screen reader labels (see [accessibility.md](accessibility.md)).
 
 ## Upcoming (v1.0.0)
 
@@ -103,7 +104,7 @@ or platform wiring remains.
 
 - [ ] **Epic & GOG Cloud Saves**: sync cloud saves through Legendary and GOG cloud sync, like Steam Cloud.
 - [ ] **Achievements Beyond Steam**: support GOG and Epic achievements, plus RetroAchievements for emulated games.
-- [ ] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld.
+- [x] **Local Game Streaming**: Moonlight / Sunshine integration to stream games from the PC to a TV or handheld (see `docs/streaming.md`).
 - [ ] **Handheld Extras**: gyroscope, back paddle mapping, and per-game TDP profiles on ROG Ally and Steam Deck.
 
 ## Non-goals

@@ -15,6 +15,7 @@
     "omniplay-settings",
     "omniplay-advanced",
     "omniplay-text-scale",
+    "omniplay-accessibility",
     "omniplay-favorites",
     "omniplay-recent",
     "omniplay-game-settings",
@@ -774,6 +775,7 @@
   else startup();
 
   window.OmniPlayProfiles = {
+    savePreferences: () => persistActivePrefs(),
     openPicker: () => renderPicker(false),
     back: () => {
       if (state.pinRequest) state.pinRequest.cancel();

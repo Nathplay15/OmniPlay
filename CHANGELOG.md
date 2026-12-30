@@ -5,6 +5,17 @@
 ### Added
 
 - **First-launch setup wizard**: on first run, a skippable step-by-step setup replaces the old welcome dialog. It covers a welcome screen with language choice (all 14 languages), detection of installed stores and launchers with one-click connect or sign-in through the existing store flows, GE-Proton installation on Linux through the Proton manager, console mode with handheld detection, Big Picture by default and "Start OmniPlay in Big Picture at sign-in" (plus the Xbox mode startup instructions on Windows), optional profiles and parental controls, and an import summary. Every step can be skipped, Back/B/Esc goes to the previous step, and completion is remembered. The wizard works with controller, touch and keyboard in Big Picture and desktop mode, and can be reopened from Settings → General → Setup wizard. Users who already completed the old welcome screen are not shown it again.
+- **Local game streaming (Moonlight & Sunshine)**:
+  - **Moonlight client integration**: auto-detects Moonlight Qt across Windows, Linux (native and Flatpak `com.moonlight_stream.Moonlight`), and macOS, with direct links to official downloads when missing. Supports managing multiple saved gaming PCs with per-host quality presets (Saver 720p30, Balanced 1080p60, Max 1440p60, or custom resolution/FPS/bitrate/fullscreen/host-audio), Wake-on-LAN, 4-digit PIN pairing (`moonlight pair --pin`), host app discovery (`moonlight list`), and direct stream launching (`moonlight stream`).
+  - **Stream from PC in Big Picture**: discovered host apps appear in a dedicated **Stream from PC** shelf on Home and can be launched with a controller, touch, or keyboard; all host form fields support the built-in On-Screen Keyboard and all 14 UI languages.
+  - **Opt-in Sunshine host export**: detects Sunshine and its `apps.json` across Windows, Linux (native and Flatpak), and macOS, previews exports, optionally adds an "OmniPlay Big Picture" Sunshine app, and safely merges installed OmniPlay games into `apps.json` with a timestamped backup, atomic replacement, preservation of existing user apps, and one-click cleanup.
+- **Readability and accessibility**: Settings → Appearance now groups text size (Default, Large, Extra large), a high-contrast theme targeting WCAG AAA, and a stronger focus indicator. Preferences are saved per profile and the new labels are translated into all 14 languages. Larger text also enlarges touch targets and reflows Big Picture and desktop layouts.
+- **Screen reader support**: navigation, game cards, play buttons, form fields, icon-only buttons, and the Quick Menu expose accessible names and states.
+
+### Fixed
+
+- **Default contrast**: improved muted text, placeholders, Play buttons, all accent themes, controller hints, and text over game artwork to meet WCAG AA.
+- **Handheld, Quick Menu and on-screen keyboard styles**: closed an unterminated CSS rule that prevented the stylesheet section for handheld layouts, the Quick Menu, and the on-screen keyboard from applying correctly.
 
 ## 0.12.0 - 2026-12-30
 
