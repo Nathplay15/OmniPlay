@@ -977,6 +977,16 @@
         <label for="settings-prefix">Wine/Proton prefix</label>
         <input id="settings-prefix" type="text" placeholder="Default prefix">
       </div>
+      <div class="setting-row" id="settings-prefix-tools" hidden>
+        <label id="prefix-tools-title">Wine prefix maintenance (Linux)</label>
+        <p class="setting-hint" id="prefix-tools-status" role="status"></p>
+        <p class="setting-hint" id="prefix-tools-prereq"></p>
+        <div class="inline-actions">
+          <button id="prefix-reset" type="button" class="btn-danger">Reset Wine prefix</button>
+          <button id="prefix-runtimes" type="button">Install Visual C++ runtime</button>
+          <button id="prefix-diagnostics" type="button">Launch with diagnostics</button>
+        </div>
+      </div>
       <div class="setting-row" id="settings-shader-row" data-linux-only hidden>
         <label>Shader cache (Linux)</label>
         <p class="setting-hint" id="settings-shader-status">Checking shader caches…</p>
@@ -1316,6 +1326,8 @@
 <script src="streaming.js"></script>
 <script src="cloud-saves-i18n.js"></script>
 <script src="cloud-saves.js"></script>
+<script src="prefix-tools-i18n.js"></script>
+<script src="prefix-tools.js"></script>
 
 <div id="cloud-conflict-modal" class="cs-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="cs-conflict-title">
   <div class="cs-modal-card">
