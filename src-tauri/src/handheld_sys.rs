@@ -447,6 +447,72 @@ mod platform {
         Uint(u32),
     }
 
+    /// True when OmniPlay runs inside its Flatpak sandbox.
+    fn in_flatpak() -> bool {
+        std::env::var_os("FLATPAK_ID").is_some() || std::path::Path::new("/.flatpak-info").exists()
+    }
+
+    /// Builds a desktop command. With `sandboxed` the host copy is used
+    /// through `flatpak-spawn --host`, which the manifest already allows with
+    /// `--talk-name=org.freedesktop.Flatpak` to launch host Steam/Proton.
+    /// Native installs run the command directly and never touch flatpak-spawn.
+    fn tool_command(sandboxed: bool, program: &str, args: &[&str]) -> Command {
+        let mut cmd = if sandboxed {
+            let mut host = Command::new("flatpak-spawn");
+            host.args(["--host", "--"]).arg(program);
+            host
+        } else {
+            Command::new(program)
+        };
+        cmd.args(args);
+        cmd
+    }
+
+    fn succeeded(out: &std::io::Result<std::process::Output>) -> bool {
+        matches!(out, Ok(o) if o.status.success())
+    }
+
+    /// Runs a desktop command and returns its output.
+    ///
+    /// Inside the Flatpak sandbox the command runs in the sandbox first: the
+    /// GNOME runtime ships `pactl`, which reaches the host audio server
+    /// through `--socket=pulseaudio`. The runtime lacks wpctl,
+    /// brightnessctl, powerprofilesctl and screenshot tools, so when the
+    /// sandbox attempt cannot start or fails, the host copy is tried through
+    /// `flatpak-spawn --host`. Native installs only run the command directly.
+    fn tool_output(program: &str, args: &[&str]) -> std::io::Result<std::process::Output> {
+        let local = Command::new(program).args(args).output();
+        if in_flatpak() && !succeeded(&local) {
+            let host = tool_command(true, program, args).output();
+            if succeeded(&host) || local.is_err() {
+                return host;
+            }
+        }
+        local
+    }
+
+    fn tool_succeeds(program: &str, args: &[&str]) -> bool {
+        succeeded(&tool_output(program, args))
+    }
+
+    /// Parses `pactl get-sink-volume` output, e.g.
+    /// "Volume: front-left: 45875 /  70% / -9.29 dB,   front-right: ...".
+    /// The first channel percentage is used; values above 100% are clamped.
+    fn parse_pactl_volume(text: &str) -> Option<u8> {
+        text.split_whitespace().find_map(|tok| {
+            let pct = tok.strip_suffix('%')?.trim_start_matches('/');
+            pct.parse::<u32>().ok().map(|v| v.min(100) as u8)
+        })
+    }
+
+    /// Parses `pactl get-sink-mute` output ("Mute: yes" / "Mute: no").
+    fn parse_pactl_mute(text: &str) -> bool {
+        text.lines()
+            .find_map(|l| l.trim().strip_prefix("Mute:"))
+            .map(|v| v.trim().eq_ignore_ascii_case("yes"))
+            .unwrap_or(false)
+    }
+
     fn kde_session() -> bool {
         [
             "XDG_CURRENT_DESKTOP",
@@ -781,10 +847,7 @@ mod platform {
     }
 
     fn read_volume() -> (Option<u8>, bool) {
-        if let Ok(out) = Command::new("wpctl")
-            .args(["get-volume", "@DEFAULT_AUDIO_SINK@"])
-            .output()
-        {
+        if let Ok(out) = tool_output("wpctl", &["get-volume", "@DEFAULT_AUDIO_SINK@"]) {
             if out.status.success() {
                 let txt = String::from_utf8_lossy(&out.stdout);
                 let muted = txt.contains("MUTED");
@@ -795,24 +858,88 @@ mod platform {
                 }
             }
         }
+        // PulseAudio or pipewire-pulse without WirePlumber's wpctl.
+        if let Ok(out) = tool_output("pactl", &["get-sink-volume", "@DEFAULT_SINK@"]) {
+            if out.status.success() {
+                if let Some(pct) = parse_pactl_volume(&String::from_utf8_lossy(&out.stdout)) {
+                    let muted = tool_output("pactl", &["get-sink-mute", "@DEFAULT_SINK@"])
+                        .ok()
+                        .filter(|o| o.status.success())
+                        .map(|o| parse_pactl_mute(&String::from_utf8_lossy(&o.stdout)))
+                        .unwrap_or(false);
+                    return (Some(pct), muted);
+                }
+            }
+        }
         (None, false)
     }
 
-    fn read_power_mode() -> String {
-        if let Ok(out) = Command::new("powerprofilesctl").arg("get").output() {
+    const POWER_PROFILES: [(&str, &str); 2] = [
+        (
+            "org.freedesktop.UPower.PowerProfiles",
+            "/org/freedesktop/UPower/PowerProfiles",
+        ),
+        ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles"),
+    ];
+
+    fn profile_from_text(text: &str) -> Option<String> {
+        ["power-saver", "performance", "balanced"]
+            .iter()
+            .find(|p| text.contains(*p))
+            .map(|p| p.to_string())
+    }
+
+    /// Reads power-profiles-daemon's ActiveProfile directly over the system
+    /// bus, for when powerprofilesctl is missing (Flatpak runtime, minimal
+    /// installs). Returns None when the daemon is unreachable.
+    fn read_power_profile_dbus() -> Option<String> {
+        for (name, path) in POWER_PROFILES {
+            let Some(value) = dbus_call(
+                false,
+                name,
+                path,
+                "org.freedesktop.DBus.Properties",
+                "Get",
+                &[DbusArg::Str(name), DbusArg::Str("ActiveProfile")],
+            ) else {
+                continue;
+            };
+            let text = match value {
+                DbusOutput::Json(v) => unwrap_dbus(&v).as_str().unwrap_or_default().to_string(),
+                DbusOutput::Text(t) => t,
+            };
+            if let Some(profile) = profile_from_text(&text) {
+                return Some(profile);
+            }
+        }
+        None
+    }
+
+    fn power_mode_name(profile: &str) -> String {
+        match profile {
+            "power-saver" => "eco",
+            "performance" => "turbo",
+            _ => "balanced",
+        }
+        .to_string()
+    }
+
+    fn read_power_mode() -> (String, bool) {
+        if let Ok(out) = tool_output("powerprofilesctl", &["get"]) {
             if out.status.success() {
                 let s = String::from_utf8_lossy(&out.stdout)
                     .trim()
                     .to_ascii_lowercase();
-                if s.contains("power-saver") {
-                    return "eco".to_string();
-                }
-                if s.contains("performance") {
-                    return "turbo".to_string();
-                }
+                return (
+                    power_mode_name(profile_from_text(&s).as_deref().unwrap_or("")),
+                    true,
+                );
             }
         }
-        "balanced".to_string()
+        if let Some(profile) = read_power_profile_dbus() {
+            return (power_mode_name(&profile), true);
+        }
+        ("balanced".to_string(), false)
     }
 
     pub fn quick_status() -> QuickSystemStatus {
@@ -820,6 +947,7 @@ mod platform {
         let (wifi_connected, wifi_ssid) = read_wifi();
         let (volume_percent, volume_muted) = read_volume();
         let brightness_percent = read_brightness();
+        let (power_mode, power_mode_supported) = read_power_mode();
         QuickSystemStatus {
             battery_percent,
             charging,
@@ -828,19 +956,16 @@ mod platform {
             volume_percent,
             volume_muted,
             brightness_percent,
-            power_mode: read_power_mode(),
+            power_mode,
             brightness_supported: brightness_percent.is_some(),
             volume_supported: volume_percent.is_some(),
-            power_mode_supported: Command::new("powerprofilesctl").arg("get").output().is_ok(),
+            power_mode_supported,
         }
     }
 
     pub fn set_brightness(percent: u8) -> Result<u8, String> {
         let v = clamp_brightness(percent);
-        if let Ok(out) = Command::new("brightnessctl")
-            .args(["set", &format!("{v}%")])
-            .output()
-        {
+        if let Ok(out) = tool_output("brightnessctl", &["set", &format!("{v}%")]) {
             if out.status.success() {
                 return Ok(v);
             }
@@ -859,30 +984,28 @@ mod platform {
 
     pub fn set_volume(percent: u8, muted: Option<bool>) -> Result<u8, String> {
         let v = clamp_volume(percent);
-        if let Some(m) = muted {
-            let _ = Command::new("wpctl")
-                .args([
-                    "set-mute",
-                    "@DEFAULT_AUDIO_SINK@",
-                    if m { "1" } else { "0" },
-                ])
-                .output();
-        }
-        if let Ok(out) = Command::new("wpctl")
-            .args(["set-volume", "@DEFAULT_AUDIO_SINK@", &format!("{v}%")])
-            .output()
-        {
-            if out.status.success() {
-                return Ok(v);
+        let level = format!("{v}%");
+        if tool_succeeds("wpctl", &["set-volume", "@DEFAULT_AUDIO_SINK@", &level]) {
+            if let Some(m) = muted {
+                let _ = tool_output(
+                    "wpctl",
+                    &[
+                        "set-mute",
+                        "@DEFAULT_AUDIO_SINK@",
+                        if m { "1" } else { "0" },
+                    ],
+                );
             }
+            return Ok(v);
         }
-        if let Ok(out) = Command::new("pactl")
-            .args(["set-sink-volume", "@DEFAULT_SINK@", &format!("{v}%")])
-            .output()
-        {
-            if out.status.success() {
-                return Ok(v);
+        if tool_succeeds("pactl", &["set-sink-volume", "@DEFAULT_SINK@", &level]) {
+            if let Some(m) = muted {
+                let _ = tool_output(
+                    "pactl",
+                    &["set-sink-mute", "@DEFAULT_SINK@", if m { "1" } else { "0" }],
+                );
             }
+            return Ok(v);
         }
         Err("Could not adjust volume (wpctl/pactl not available).".to_string())
     }
@@ -893,15 +1016,72 @@ mod platform {
             PowerMode::Balanced => "balanced",
             PowerMode::Turbo => "performance",
         };
-        let out = Command::new("powerprofilesctl")
-            .args(["set", arg])
-            .output()
-            .map_err(|e| format!("powerprofilesctl unavailable: {e}"))?;
-        if out.status.success() {
-            Ok(power_mode_label(mode).to_string())
-        } else {
-            Err("Could not switch power profile.".to_string())
+        if tool_succeeds("powerprofilesctl", &["set", arg]) {
+            return Ok(power_mode_label(mode).to_string());
         }
+        if set_power_profile_dbus(arg) {
+            return Ok(power_mode_label(mode).to_string());
+        }
+        Err("Could not switch power profile (powerprofilesctl or power-profiles-daemon unavailable).".to_string())
+    }
+
+    /// Sets ActiveProfile on power-profiles-daemon over the system bus.
+    fn set_power_profile_dbus(profile: &str) -> bool {
+        for (name, path) in POWER_PROFILES {
+            if dbus_set_string_property(name, path, name, "ActiveProfile", profile) {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn dbus_set_string_property(
+        service: &str,
+        path: &str,
+        interface: &str,
+        property: &str,
+        value: &str,
+    ) -> bool {
+        if !value.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return false;
+        }
+        match Command::new("busctl")
+            .args([
+                "--system",
+                "--timeout=3",
+                "set-property",
+                service,
+                path,
+                interface,
+                property,
+                "s",
+                value,
+            ])
+            .output()
+        {
+            Ok(out) => return out.status.success(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return false,
+        }
+        Command::new("gdbus")
+            .args([
+                "call",
+                "--system",
+                "--timeout",
+                "3",
+                "--dest",
+                service,
+                "--object-path",
+                path,
+                "--method",
+                "org.freedesktop.DBus.Properties.Set",
+                interface,
+                property,
+                &format!("<'{value}'>"),
+            ])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
     }
 
     fn capture_file_exists(path: &std::path::Path) -> bool {
@@ -933,7 +1113,7 @@ mod platform {
             vec![grim, gnome, scrot, spectacle]
         };
         for (prog, args) in commands {
-            if let Ok(out) = Command::new(prog).args(&args).output() {
+            if let Ok(out) = tool_output(prog, &args) {
                 if out.status.success() && capture_file_exists(dest) {
                     return Ok(dest_str.clone());
                 }
@@ -946,7 +1126,287 @@ mod platform {
         let dir = screenshots_dir();
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let dest = unique_screenshot_path(&dir);
-        capture_linux(&dest, kde_session())
+        let mut portal_error = None;
+        if in_flatpak() {
+            // Prefer the desktop portal: it needs no extra permission and no
+            // host screenshot tool. The caller has already minimized the
+            // launcher, so the portal captures the game underneath.
+            match portal_screenshot(&dest) {
+                Ok(()) => return Ok(dest.to_string_lossy().to_string()),
+                Err(e) => portal_error = Some(e),
+            }
+        }
+        capture_linux(&dest, kde_session()).map_err(|e| match portal_error {
+            Some(portal) => format!("{e} Screenshot portal: {portal}"),
+            None => e,
+        })
+    }
+
+    const PORTAL: &str = "org.freedesktop.portal.Desktop";
+    const PORTAL_PATH: &str = "/org/freedesktop/portal/desktop";
+
+    /// Extracts the request handle from a gdbus reply such as
+    /// "(objectpath '/org/freedesktop/portal/desktop/request/1_42/tok',)".
+    fn parse_request_handle(reply: &str) -> Option<String> {
+        let start = reply.find("/org/freedesktop/portal/desktop/request/")?;
+        let rest = &reply[start..];
+        let end = rest
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '/' || c == '_'))
+            .unwrap_or(rest.len());
+        Some(rest[..end].to_string())
+    }
+
+    /// Parses an `org.freedesktop.portal.Request.Response` line from
+    /// `gdbus monitor`. Returns None for unrelated lines, otherwise the
+    /// response code and the `uri` result when present.
+    fn parse_portal_response(line: &str, handle: &str) -> Option<(u32, Option<String>)> {
+        let rest = line.strip_prefix(handle)?;
+        let rest = rest.strip_prefix(':')?.trim_start();
+        let rest = rest.strip_prefix("org.freedesktop.portal.Request.Response")?;
+        let rest = rest.trim_start().strip_prefix('(')?;
+        // The reply starts with the type, e.g. "(uint32 0, {...})".
+        let code = rest
+            .trim_start()
+            .strip_prefix("uint32")?
+            .trim_start()
+            .split(|c: char| !c.is_ascii_digit())
+            .next()?
+            .parse::<u32>()
+            .ok()?;
+        let uri = rest.split("'uri':").nth(1).and_then(|u| {
+            let u = u.trim_start().strip_prefix('<')?.trim_start();
+            let u = u.strip_prefix('\'')?;
+            u.split('\'').next().map(str::to_string)
+        });
+        Some((code, uri))
+    }
+
+    /// Converts a `file://` URI to a local path, decoding percent escapes.
+    fn file_uri_to_path(uri: &str) -> Option<PathBuf> {
+        let rest = uri.strip_prefix("file://")?;
+        let path = match rest.strip_prefix("localhost/") {
+            Some(p) => format!("/{p}"),
+            None if rest.starts_with('/') => rest.to_string(),
+            None => return None,
+        };
+        let bytes = path.as_bytes();
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i] == b'%' && i + 2 < bytes.len() {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
+                if let Some(v) = hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                    out.push(v);
+                    i += 3;
+                    continue;
+                }
+            }
+            out.push(bytes[i]);
+            i += 1;
+        }
+        String::from_utf8(out).ok().map(PathBuf::from)
+    }
+
+    fn unique_token() -> String {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        format!("omniplay_{nanos}")
+    }
+
+    /// Takes a non-interactive screenshot through the XDG desktop portal and
+    /// copies it to `dest`. Works inside the Flatpak sandbox without extra
+    /// permissions. Fails when the portal or its Screenshot backend (for
+    /// example xdg-desktop-portal-kde) is unavailable or the request is denied.
+    fn portal_screenshot(dest: &std::path::Path) -> Result<(), String> {
+        use std::io::{BufRead, BufReader};
+        use std::process::Stdio;
+        use std::sync::mpsc;
+        use std::time::{Duration, Instant};
+
+        let token = unique_token();
+        // Subscribe before calling so an immediate response is not missed.
+        let mut monitor = Command::new("gdbus")
+            .args(["monitor", "--session", "--dest", PORTAL])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("gdbus unavailable: {e}"))?;
+        let stdout = monitor.stdout.take().expect("piped stdout");
+        let (tx, rx) = mpsc::channel();
+        let reader = std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if tx.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        let result = (|| {
+            // Wait until the monitor owns a bus connection.
+            let ready_deadline = Instant::now() + Duration::from_secs(3);
+            loop {
+                match rx.recv_timeout(ready_deadline.saturating_duration_since(Instant::now())) {
+                    Ok(line) if line.contains("Monitoring") => break,
+                    Ok(_) => continue,
+                    Err(_) => return Err("could not monitor the desktop portal".to_string()),
+                }
+            }
+            let options = format!("{{'interactive': <false>, 'handle_token': <'{token}'>}}");
+            let call = Command::new("gdbus")
+                .args([
+                    "call",
+                    "--session",
+                    "--timeout",
+                    "10",
+                    "--dest",
+                    PORTAL,
+                    "--object-path",
+                    PORTAL_PATH,
+                    "--method",
+                    "org.freedesktop.portal.Screenshot.Screenshot",
+                    "",
+                    &options,
+                ])
+                .output()
+                .map_err(|e| format!("gdbus unavailable: {e}"))?;
+            if !call.status.success() {
+                let err = String::from_utf8_lossy(&call.stderr);
+                return Err(err
+                    .lines()
+                    .next()
+                    .unwrap_or("request failed")
+                    .trim()
+                    .to_string());
+            }
+            let handle = parse_request_handle(&String::from_utf8_lossy(&call.stdout))
+                .ok_or_else(|| "portal returned no request handle".to_string())?;
+            // The desktop may ask the user to allow screenshots once.
+            let deadline = Instant::now() + Duration::from_secs(60);
+            loop {
+                let left = deadline.saturating_duration_since(Instant::now());
+                let Ok(line) = rx.recv_timeout(left) else {
+                    return Err("timed out waiting for the screenshot portal".to_string());
+                };
+                let Some((code, uri)) = parse_portal_response(line.trim(), &handle) else {
+                    continue;
+                };
+                if code != 0 {
+                    return Err("screenshot request was cancelled or denied".to_string());
+                }
+                let src = uri
+                    .as_deref()
+                    .and_then(file_uri_to_path)
+                    .ok_or_else(|| "portal returned no screenshot file".to_string())?;
+                if src != dest {
+                    std::fs::copy(&src, dest)
+                        .map_err(|e| format!("could not copy portal screenshot: {e}"))?;
+                }
+                if capture_file_exists(dest) {
+                    return Ok(());
+                }
+                return Err("portal screenshot file is empty".to_string());
+            }
+        })();
+        let _ = monitor.kill();
+        let _ = monitor.wait();
+        let _ = reader.join();
+        result
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn host_tools_go_through_flatpak_spawn_only_in_sandbox() {
+            let native = tool_command(false, "wpctl", &["get-volume", "@DEFAULT_AUDIO_SINK@"]);
+            assert_eq!(native.get_program(), "wpctl");
+            assert_eq!(native.get_args().count(), 2);
+            let sandbox = tool_command(true, "wpctl", &["get-volume", "@DEFAULT_AUDIO_SINK@"]);
+            assert_eq!(sandbox.get_program(), "flatpak-spawn");
+            let args: Vec<_> = sandbox
+                .get_args()
+                .map(|a| a.to_string_lossy().to_string())
+                .collect();
+            assert_eq!(
+                args,
+                [
+                    "--host",
+                    "--",
+                    "wpctl",
+                    "get-volume",
+                    "@DEFAULT_AUDIO_SINK@"
+                ]
+            );
+        }
+
+        #[test]
+        fn pactl_volume_and_mute_are_parsed() {
+            let stereo = "Volume: front-left: 45875 /  70% / -9.29 dB,   front-right: 45875 /  70% / -9.29 dB\n        balance 0.00\n";
+            assert_eq!(parse_pactl_volume(stereo), Some(70));
+            assert_eq!(
+                parse_pactl_volume("Volume: mono: 72090 / 110% / 2.49 dB"),
+                Some(100)
+            );
+            assert_eq!(
+                parse_pactl_volume("Volume: mono: 0 /   0% / -inf dB"),
+                Some(0)
+            );
+            assert_eq!(parse_pactl_volume("nonsense"), None);
+            assert!(parse_pactl_mute("Mute: yes\n"));
+            assert!(!parse_pactl_mute("Mute: no\n"));
+        }
+
+        #[test]
+        fn portal_request_handle_and_response_are_parsed() {
+            let reply = "(objectpath '/org/freedesktop/portal/desktop/request/1_42/omniplay_7',)\n";
+            let handle = parse_request_handle(reply).unwrap();
+            assert_eq!(
+                handle,
+                "/org/freedesktop/portal/desktop/request/1_42/omniplay_7"
+            );
+            let line = format!(
+                "{handle}: org.freedesktop.portal.Request.Response (uint32 0, {{'uri': <'file:///home/deck/Pictures/Screenshot%20from%202026.png'>}})"
+            );
+            let (code, uri) = parse_portal_response(&line, &handle).unwrap();
+            assert_eq!(code, 0);
+            assert_eq!(
+                file_uri_to_path(&uri.unwrap()).unwrap(),
+                PathBuf::from("/home/deck/Pictures/Screenshot from 2026.png")
+            );
+            let other = "/org/freedesktop/portal/desktop/request/1_42/other: org.freedesktop.portal.Request.Response (uint32 0, {})";
+            assert!(parse_portal_response(other, &handle).is_none());
+            let cancelled =
+                format!("{handle}: org.freedesktop.portal.Request.Response (uint32 1, {{}})");
+            assert_eq!(parse_portal_response(&cancelled, &handle), Some((1, None)));
+            assert!(parse_portal_response("Monitoring signals", &handle).is_none());
+        }
+
+        #[test]
+        fn file_uris_are_decoded() {
+            assert_eq!(
+                file_uri_to_path("file://localhost/tmp/a.png"),
+                Some(PathBuf::from("/tmp/a.png"))
+            );
+            assert_eq!(file_uri_to_path("https://example.com/a.png"), None);
+            assert_eq!(
+                file_uri_to_path("file:///tmp/100%.png"),
+                Some(PathBuf::from("/tmp/100%.png"))
+            );
+        }
+
+        #[test]
+        fn power_profiles_map_to_quick_menu_modes() {
+            assert_eq!(power_mode_name("power-saver"), "eco");
+            assert_eq!(power_mode_name("performance"), "turbo");
+            assert_eq!(power_mode_name("balanced"), "balanced");
+            assert_eq!(
+                profile_from_text("(<'power-saver'>,)").as_deref(),
+                Some("power-saver")
+            );
+        }
     }
 }
 
