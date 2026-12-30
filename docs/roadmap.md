@@ -33,7 +33,7 @@ screen, community translations, annual Wrapped recap.
 See docs/features.md for what each module does and what transport
 or platform wiring remains.
 
-## Shipped (v0.3.0 – v0.11.0)
+## Shipped (v0.3.0 – v0.12.0)
 
 - [x] Epic connector wiring through Legendary (in-app WebView OAuth, library, install/uninstall, direct launch via `--json` + Proton on Linux)
 - [x] GOG connector wiring through gogdl (in-app OAuth, owned + installed library, download, native Linux & Proton launch)
@@ -78,9 +78,12 @@ or platform wiring remains.
 - [x] **Accurate Store Logos**: official brand marks for Epic Games, GOG, Amazon, Xbox, Ubisoft Connect, Battle.net and other stores
 - [x] **Epic Games Launch Reliability**: case-insensitive path resolution, better tracking of launcher hand-offs, clearer exit code diagnostics, and guidance to install GE-Proton when system Wine fails
 
-## Upcoming (v1.0.0)
+## Shipped in v0.12.0
 
 - [x] **Custom Pinned Smart Collections**: user-editable dynamic shelves (*"Finish this weekend"*, *"Couch Co-op"*, *"Switch 1"*) beyond the built-in Home shelves (*Quick installs < 10 GB*, *Favorites*, *Unplayed*). Create, edit, delete, pin and reorder collections from the **Collections** button, with rules by store, platform, tags, installed state, playtime, recently played and favorites; stored per profile and filtered by parental controls.
+- [x] **Quick Menu screenshots and Linux controls**: capture the running game and save screenshots to its gallery, with KDE Plasma, PulseAudio and Flatpak support for Quick Menu controls.
+
+## Upcoming (v1.0.0)
 
 - [ ] **Amazon Prime Gaming drops** in the Weekly Free Games panel alongside Epic Games Store promotions (quick-link button added; Amazon's GraphQL endpoint currently returns HTTP 403 without session cookies, so live drops await an official public API).
 - [ ] **Real-hardware & live-account validation**: end-to-end testing on ROG Xbox Ally X, Apple Silicon macOS, Linux handhelds, and live Steam / Epic / GOG / Amazon / itch.io accounts.

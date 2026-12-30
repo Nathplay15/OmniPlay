@@ -310,7 +310,7 @@ pub fn parse_steam_player_achievements(
 fn http_get_string(agent: &ureq::Agent, url: &str) -> Option<String> {
     let mut resp = agent
         .get(url)
-        .header("User-Agent", "OmniPlay/0.11")
+        .header("User-Agent", "OmniPlay/0.12")
         .call()
         .ok()?;
     resp.body_mut().read_to_string().ok()

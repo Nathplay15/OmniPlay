@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## 0.12.0 - 2026-12-30
+
+OmniPlay 0.12.0 adds custom pinned smart collections for each profile and makes in-game screenshots and the Quick Menu controls work on KDE Plasma and in the Flatpak build.
+
 ### Added
 
 - **Custom pinned smart collections**: create, edit, delete, pin and reorder rule-based collections from the new **Collections** button in the library tabs. Rules can combine stores, platforms (PC or emulated systems), tags (genres and categories), installed state, favorites, unplayed games, playtime ranges and recently played games, matching all or any condition, and sort by title, recently played or playtime. Pinned collections appear as shelves on the Home screen in the chosen order, and every collection has its own tab. Collections are stored per profile in `user_collections.json`; child profiles only see games allowed by parental controls, and editing follows the parental "block settings" rule. The manager and editor work with controller, touch, keyboard and the built-in on-screen keyboard in Big Picture and desktop mode.
