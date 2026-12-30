@@ -42,6 +42,7 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+mod cloud_saves_cmd;
 mod collections_cmd;
 mod handheld_sys;
 mod profiles_cmd;
@@ -2107,6 +2108,7 @@ fn watch_game_child(
             }
             let _ = app.emit("gaming-mode", false);
         }
+        let post_exit_id = game_id.clone();
         let _ = app.emit(
             "game-exited",
             GameExitedEvent {
@@ -2116,6 +2118,7 @@ fn watch_game_child(
                 error,
             },
         );
+        cloud_saves_cmd::spawn_post_exit_sync(app, post_exit_id, failed);
     });
 }
 
@@ -2124,6 +2127,7 @@ async fn launch_game(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     id: String,
+    skip_cloud_sync: Option<bool>,
 ) -> Result<String, String> {
     profiles_cmd::check_launch_allowed(&id)?;
     let mut game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
@@ -2294,6 +2298,10 @@ async fn launch_game(
         } else {
             format!("Launching {}…", game.title)
         });
+    }
+
+    if !skip_cloud_sync.unwrap_or(false) && matches!(game.store, Store::Epic | Store::Gog) {
+        cloud_saves_cmd::sync_before_launch_async(&app, &game, options.offline).await?;
     }
 
     if let Some(connector) = BackendConnector::for_store(game.store) {
@@ -4431,6 +4439,11 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            cloud_saves_cmd::cloud_saves_status,
+            cloud_saves_cmd::cloud_saves_set_enabled,
+            cloud_saves_cmd::cloud_saves_set_path,
+            cloud_saves_cmd::cloud_saves_sync,
+            cloud_saves_cmd::cloud_saves_restore_backup,
             collections_cmd::collections_list,
             collections_cmd::collections_create,
             collections_cmd::collections_update,

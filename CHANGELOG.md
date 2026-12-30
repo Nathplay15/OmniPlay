@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Epic & GOG Cloud Saves**: automatic pre-launch and post-exit cloud save synchronization for Epic Games (via Legendary) and GOG (via `gogdl`), with conservative 3-way conflict detection, automatic local save backups before every download (with one-click restore), per-game enable/disable toggle, optional custom save folder override, Game Details status card (plus a read-only Steam Cloud badge for Steam games), and a controller/touch-friendly conflict resolution dialog translated into all 14 UI languages. See `docs/cloud-saves.md`.
+
 ## 0.12.0 - 2026-12-30
 
 OmniPlay 0.12.0 adds custom pinned smart collections for each profile and makes in-game screenshots and the Quick Menu controls work on KDE Plasma and in the Flatpak build.
