@@ -226,7 +226,7 @@ mod import_tests {
 
     #[test]
     fn import_rejects_non_images_and_sanitizes_names() {
-        let dir = std::env::temp_dir().join(format!("omniplay-art-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("omniplay-art-import-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let script = dir.join("payload.sh");
         std::fs::write(&script, b"#!/bin/sh").unwrap();
@@ -257,7 +257,7 @@ mod tests {
 
     #[test]
     fn artwork_store_roundtrips_and_applies() {
-        let dir = std::env::temp_dir().join(format!("omniplay-art-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("omniplay-art-import-{}", std::process::id()));
         let mut store = ArtworkStore::load_from(dir.join("artwork.json"));
         store
             .set(
