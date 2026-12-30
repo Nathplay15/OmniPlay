@@ -5,7 +5,9 @@
 //! child profiles never get games hidden by parental controls. Editing
 //! follows the parental "block settings" rule.
 
-use omniplay_core::collections::{CollectionRules, PlayContext, UserCollection, UserCollectionStore};
+use omniplay_core::collections::{
+    CollectionRules, PlayContext, UserCollection, UserCollectionStore,
+};
 use omniplay_core::users::ProfileStore;
 use serde::Serialize;
 use tauri::Manager;
@@ -207,7 +209,8 @@ pub fn collections_move(
         .iter()
         .position(|c| c.id == id)
         .ok_or("Unknown collection.")?;
-    let to = (from as i64 + i64::from(delta)).clamp(0, list.len().saturating_sub(1) as i64) as usize;
+    let to =
+        (from as i64 + i64::from(delta)).clamp(0, list.len().saturating_sub(1) as i64) as usize;
     store.move_to(&profile_id, &id, to)?;
     save(&store)?;
     let state = app.state::<crate::AppState>();

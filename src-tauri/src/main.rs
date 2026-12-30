@@ -42,8 +42,8 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-mod handheld_sys;
 mod collections_cmd;
+mod handheld_sys;
 mod profiles_cmd;
 
 use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
