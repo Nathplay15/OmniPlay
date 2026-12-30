@@ -5952,6 +5952,8 @@ function tickClock() {
 }
 
 function dismissFirstRun() {
+  // The setup wizard (wizard.js) handles Back itself: previous step, or close.
+  if (window.OmniPlayWizard?.isOpen() && window.OmniPlayWizard.handleBack()) return;
   document.getElementById("firstrun").hidden = true;
   localStorage.setItem("omniplay-welcomed", "1");
   window.scrollTo({ top: 0, behavior: "instant" });
