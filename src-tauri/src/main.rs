@@ -43,6 +43,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 mod handheld_sys;
+mod collections_cmd;
 mod profiles_cmd;
 
 use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
@@ -4430,6 +4431,11 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            collections_cmd::collections_list,
+            collections_cmd::collections_create,
+            collections_cmd::collections_update,
+            collections_cmd::collections_delete,
+            collections_cmd::collections_move,
             profiles_cmd::profiles_snapshot,
             profiles_cmd::profiles_switch,
             profiles_cmd::profiles_create,
