@@ -94,8 +94,8 @@ impl Button {
             Button::Rb => "RB",
             Button::Lt => "LT",
             Button::Rt => "RT",
-            Button::Back1 => "Back 1 (L4)",
-            Button::Back2 => "Back 2 (R4)",
+            Button::Back1 => "Back 1 (M1 / L4)",
+            Button::Back2 => "Back 2 (M2 / R4)",
             Button::DpadUp => "D-Pad Up",
             Button::DpadDown => "D-Pad Down",
             Button::DpadLeft => "D-Pad Left",
@@ -153,6 +153,8 @@ pub struct ControllerProfile {
     pub deadzone: f32,
     /// Buttons that auto-repeat while held.
     pub turbo: Vec<Button>,
+    /// Optional gyro-to-mouse / gyro-to-stick configuration (opt-in).
+    pub gyro: crate::handheld_hw::GyroConfig,
 }
 
 impl Default for ControllerProfile {
@@ -173,6 +175,7 @@ impl ControllerProfile {
             invert_right_y: false,
             deadzone: Self::DEFAULT_DEADZONE,
             turbo: Vec::new(),
+            gyro: crate::handheld_hw::GyroConfig::default(),
         }
     }
 
@@ -204,6 +207,12 @@ impl ControllerProfile {
                 id: "back-paddles".into(),
                 name: "Handheld Back Paddles".into(),
                 description: "Maps Back 1 to A and Back 2 to B for ROG Ally / Steam Deck paddles."
+                    .into(),
+            },
+            ControllerPreset {
+                id: "ally-x-fps".into(),
+                name: "ROG Ally X FPS (M1/M2 + Gyro Aim)".into(),
+                description: "Maps M1 to A, M2 to B, and enables gyro-to-mouse while holding LT."
                     .into(),
             },
             ControllerPreset {
@@ -243,6 +252,18 @@ impl ControllerProfile {
                 p.remap.insert(Button::Back1, Button::A);
                 p.remap.insert(Button::Back2, Button::B);
             }
+            "ally-x-fps" => {
+                p.name = "ROG Ally X FPS (M1/M2 + Gyro Aim)".into();
+                p.remap.insert(Button::Back1, Button::A);
+                p.remap.insert(Button::Back2, Button::B);
+                p.gyro = crate::handheld_hw::GyroConfig {
+                    enabled: true,
+                    mode: crate::handheld_hw::GyroMode::Mouse,
+                    activation: crate::handheld_hw::GyroActivation::LeftTrigger,
+                    sensitivity: 1.25,
+                    ..Default::default()
+                };
+            }
             "inverted-camera" => {
                 p.name = "Inverted Camera (Right Y)".into();
                 p.invert_right_y = true;
@@ -271,10 +292,12 @@ impl ControllerProfile {
         } else {
             Self::DEFAULT_DEADZONE
         };
+        let gyro = self.gyro.sanitized();
         let is_default_state = remap.is_empty()
             && !self.invert_left_y
             && !self.invert_right_y
             && turbo.is_empty()
+            && gyro.is_default()
             && (deadzone - Self::DEFAULT_DEADZONE).abs() < 0.001;
         let trimmed_name = self.name.trim();
         let name = if trimmed_name.is_empty() {
@@ -294,16 +317,18 @@ impl ControllerProfile {
             invert_right_y: self.invert_right_y,
             deadzone,
             turbo,
+            gyro,
         }
     }
 
-    /// Returns true if this profile performs no remapping, inversion, turbo, or deadzone override.
+    /// Returns true if this profile performs no remapping, inversion, turbo, gyro, or deadzone override.
     pub fn is_identity(&self) -> bool {
         let clean = self.sanitized();
         clean.remap.is_empty()
             && !clean.invert_left_y
             && !clean.invert_right_y
             && clean.turbo.is_empty()
+            && clean.gyro.is_default()
             && (clean.deadzone - Self::DEFAULT_DEADZONE).abs() < 0.001
     }
 
@@ -439,6 +464,13 @@ impl ControllerProfile {
                 .join(",");
             pairs.push(("OMNIPLAY_CONTROLLER_TURBO".to_string(), turbo_list));
         }
+        if let Some(m1) = clean.remap.get(&Button::Back1) {
+            pairs.push(("OMNIPLAY_PADDLE_M1".to_string(), m1.id().to_string()));
+        }
+        if let Some(m2) = clean.remap.get(&Button::Back2) {
+            pairs.push(("OMNIPLAY_PADDLE_M2".to_string(), m2.id().to_string()));
+        }
+        pairs.extend(clean.gyro.env_pairs());
         pairs
     }
 }
@@ -523,6 +555,28 @@ const LINUX_SDL_TEMPLATES: &[SdlTemplate] = &[
     SdlTemplate {
         guid: "03000000de280000ff11000001000000",
         name: "Steam Virtual Gamepad",
+        guide: Some("b8"),
+        left_x: "a0",
+        left_y: "a1",
+        right_x: "a3",
+        right_y: "a4",
+        buttons: XPAD_LINUX_BUTTONS,
+    },
+    // ASUS ROG Ally X embedded controller (hid-asus / xpad, VID 0x0b05 PID 0x1b4c)
+    SdlTemplate {
+        guid: "03000000050b00004c1b000011010000",
+        name: "ASUS ROG Ally X Controller",
+        guide: Some("b8"),
+        left_x: "a0",
+        left_y: "a1",
+        right_x: "a3",
+        right_y: "a4",
+        buttons: XPAD_LINUX_BUTTONS,
+    },
+    // ASUS ROG Ally embedded controller (hid-asus / xpad, VID 0x0b05 PID 0x1abe)
+    SdlTemplate {
+        guid: "03000000050b0000be1a000011010000",
+        name: "ASUS ROG Ally Controller",
         guide: Some("b8"),
         left_x: "a0",
         left_y: "a1",

@@ -42,7 +42,9 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+mod cloud_saves_cmd;
 mod collections_cmd;
+mod handheld_hw_sys;
 mod handheld_sys;
 mod profiles_cmd;
 mod streaming_cmd;
@@ -119,7 +121,11 @@ impl Default for AppState {
                 steam_client::detect_steam_client().is_some(),
             )),
             boot_args: omniplay_core::handheld::parse_boot_args(std::env::args()),
-            handheld_profile: omniplay_core::handheld::detect_current_handheld(),
+            handheld_profile: {
+                let hp = omniplay_core::handheld::detect_current_handheld();
+                handheld_hw_sys::recover_on_startup(&hp);
+                hp
+            },
         }
     }
 }
@@ -1971,6 +1977,7 @@ fn watch_game_child(
         };
 
         let st = app.state::<AppState>();
+        handheld_hw_sys::restore_game_tdp_on_exit(&st.handheld_profile, &game_id);
         let stopped_by_user = st
             .stop_requested
             .lock()
@@ -2108,6 +2115,7 @@ fn watch_game_child(
             }
             let _ = app.emit("gaming-mode", false);
         }
+        let post_exit_id = game_id.clone();
         let _ = app.emit(
             "game-exited",
             GameExitedEvent {
@@ -2117,6 +2125,7 @@ fn watch_game_child(
                 error,
             },
         );
+        cloud_saves_cmd::spawn_post_exit_sync(app, post_exit_id, failed);
     });
 }
 
@@ -2125,6 +2134,7 @@ async fn launch_game(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     id: String,
+    skip_cloud_sync: Option<bool>,
 ) -> Result<String, String> {
     profiles_cmd::check_launch_allowed(&id)?;
     let mut game = find_game_in_state(&state, &id).ok_or_else(|| format!("Unknown game: {id}"))?;
@@ -2172,6 +2182,12 @@ async fn launch_game(
     let options = GameOptionsStore::load()
         .get(&id)
         .with_default_controller(cfg.default_controller_profile.as_ref());
+    handheld_hw_sys::apply_game_tdp_on_launch(
+        &state.handheld_profile,
+        &game.id,
+        options.tdp_watts,
+        options.perf_profile.as_deref(),
+    );
     let roots = steam::SteamConnector::detect_roots();
     let all_runners = runners::detect_runners(&roots);
     let builds = proton_builds_with_runners(&roots, &all_runners);
@@ -2295,6 +2311,10 @@ async fn launch_game(
         } else {
             format!("Launching {}…", game.title)
         });
+    }
+
+    if !skip_cloud_sync.unwrap_or(false) && matches!(game.store, Store::Epic | Store::Gog) {
+        cloud_saves_cmd::sync_before_launch_async(&app, &game, options.offline).await?;
     }
 
     if let Some(connector) = BackendConnector::for_store(game.store) {
@@ -4478,6 +4498,11 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            cloud_saves_cmd::cloud_saves_status,
+            cloud_saves_cmd::cloud_saves_set_enabled,
+            cloud_saves_cmd::cloud_saves_set_path,
+            cloud_saves_cmd::cloud_saves_sync,
+            cloud_saves_cmd::cloud_saves_restore_backup,
             collections_cmd::collections_list,
             collections_cmd::collections_create,
             collections_cmd::collections_update,
@@ -4596,6 +4621,10 @@ fn main() {
             handheld_set_brightness,
             handheld_set_volume,
             handheld_set_power_mode,
+            handheld_hw_sys::handheld_hw_status,
+            handheld_hw_sys::handheld_set_hw_config,
+            handheld_hw_sys::handheld_set_tdp,
+            handheld_hw_sys::handheld_restore_tdp,
             handheld_take_screenshot,
             handheld_bring_to_front,
             handheld_resume_game,
@@ -4612,6 +4641,12 @@ fn main() {
             read_launch_log,
             clear_launch_logs
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running OmniPlay");
+        .build(tauri::generate_context!())
+        .expect("error while building OmniPlay")
+        .run(|app_handle, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                let st = app_handle.state::<AppState>();
+                handheld_hw_sys::restore_on_app_exit(&st.handheld_profile);
+            }
+        });
 }

@@ -1131,6 +1131,7 @@ const ADVANCED_FEATURES = [
     ["Graphics recommendations", "graphics", "logic", "Recommended settings per game and machine."],
   ]],
   ["Saves, sync and streaming", [
+    ["Epic & GOG Cloud Saves", "cloud_saves", "working", "Automatic pre-launch and post-exit cloud save sync for Epic (Legendary) and GOG (gogdl) with conflict prompts and local backups."],
     ["Universal Save Sync", "savesync", "working", "Snapshot game save folders to your NAS / Nextcloud / USB folder in Console Hub → Save Sync.", "tools"],
     ["Transfer between Ally and PC", "transfer", "logic", "Resume-aware LAN transfer planning; files move, licenses never do."],
     ["Stream & Wake-on-LAN", "streaming", "working", "Wake your host PC (WoL) and launch Moonlight stream in Console Hub → Streaming.", "tools"],
@@ -1157,6 +1158,7 @@ const ADVANCED_FEATURES = [
   ]],
   ["System", [
     ["Handheld battery & performance", "handheld", "working", "Live battery, power profile and free storage telemetry in Quick Console.", "quick"],
+    ["Handheld TDP, paddles & gyro", "handheld_hw", "working", "Opt-in per-watt APU TDP (7–30 W on ROG Ally X), M1/M2 back paddles and gyro aim.", "quick"],
     ["Storage & Disk cleanup", "cleanup", "working", "Storage breakdown by game + 1-click orphan Proton prefix cleanup in Console Hub.", "tools"],
     ["Themes", "themes", "working", "Accent themes and accessibility text scaling in Settings → Appearance.", "settings"],
     ["Automatic updates", "updates", "working", "Signed OTA updates from GitHub Releases, stable/prerelease channels.", "updates"],
@@ -2106,6 +2108,7 @@ async function playFocused() {
       const message = await invoke(cmd, { id: item.id });
       toast(message);
     } catch (e) {
+      if (String(e).includes("CLOUD_SAVE_CONFLICT:")) return;
       if (item.installed) toastLaunchFailure(`Could not launch ${item.title}: ${e}`, item.id);
       else toast(`Could not launch ${item.title}: ${e}`);
       return;
@@ -2136,7 +2139,7 @@ function toggleFavorite() {
 
 const PANEL_IDS = ["stores", "downloads-panel", "tools-panel", "cloud-panel", "free-panel", "settings", "updates", "advanced", "game-settings", "game-detail"];
 
-const OVERLAY_IDS = ["profiles-overlay", "launch-log-modal", "shot-lightbox", "quit-dialog", "switcher-overlay", "firstrun", "quick-panel", "feature-panel"];
+const OVERLAY_IDS = ["profiles-overlay", "launch-log-modal", "shot-lightbox", "quit-dialog", "switcher-overlay", "firstrun", "quick-panel", "feature-panel", "cloud-conflict-modal"];
 
 function openPanel() {
   for (const id of PANEL_IDS) {
@@ -2585,6 +2588,9 @@ async function openGameSettings() {
   document.getElementById("settings-env").value = rustOpts.env || "";
   document.getElementById("settings-prefix").value = rustOpts.custom_prefix || local.prefix || "";
   document.getElementById("settings-perf-profile").value = rustOpts.perf_profile || local.perfProfile || "";
+  if (window.OmniPlayHandheldHw) {
+    window.OmniPlayHandheldHw.syncGameTdpInput(rustOpts.tdp_watts ?? local.tdpWatts ?? null);
+  }
   document.getElementById("settings-fps-cap").value = rustOpts.fps_cap ? String(rustOpts.fps_cap) : (local.fpsCap ? String(local.fpsCap) : "");
   document.getElementById("settings-gamemode").checked = !!rustOpts.gamemode;
   document.getElementById("settings-mangohud").checked = !!rustOpts.mangohud;
@@ -3187,6 +3193,7 @@ async function openGameDetail(item = focusedItem()) {
   loadGameHltb(item, false);
   loadGameAchievements(item, false);
   loadGameScreenshots(item);
+  window.OmniCloudSaves?.refreshDetail(item);
 
   const pdbEl = document.getElementById("gd-protondb");
   if (item.store === "steam" && item.store_id && invoke) {
@@ -3718,6 +3725,7 @@ document.getElementById("settings-save").addEventListener("click", async () => {
     gamescope_resolution: document.getElementById("settings-output").value.trim(),
     offline: document.getElementById("settings-offline").checked,
     perf_profile: perfProfile,
+    tdp_watts: window.OmniPlayHandheldHw ? window.OmniPlayHandheldHw.readGameTdpInput() : null,
     fps_cap: Number.isFinite(fpsRaw) && fpsRaw > 0 ? fpsRaw : null,
     upscaler: upscaler === "none" ? null : upscaler,
     render_resolution: renderRes,
@@ -3733,6 +3741,7 @@ document.getElementById("settings-save").addEventListener("click", async () => {
     options: options.args,
     prefix: customPrefix,
     perfProfile: perfProfile || "",
+    tdpWatts: options.tdp_watts || "",
     fpsCap: options.fps_cap || "",
     upscaler,
     quality: qualityNum,
@@ -4320,8 +4329,8 @@ const CONTROLLER_BUTTONS = [
   ["rb", "RB"],
   ["lt", "LT"],
   ["rt", "RT"],
-  ["back1", "Back 1 (L4)"],
-  ["back2", "Back 2 (R4)"],
+  ["back1", "Back 1 (M1 / L4)"],
+  ["back2", "Back 2 (M2 / R4)"],
   ["dpad-up", "D-Pad Up"],
   ["dpad-down", "D-Pad Down"],
   ["dpad-left", "D-Pad Left"],
@@ -4338,6 +4347,7 @@ let controllerPresets = [
   { id: "bumper-jumper", name: "Bumper Jumper", description: "Swaps A and LB; maps Back 1 to A and Back 2 to B." },
   { id: "tactical", name: "Tactical (Crouch on R3)", description: "Swaps Right Stick Click (R3) with B." },
   { id: "back-paddles", name: "Handheld Back Paddles", description: "Maps Back 1 to A and Back 2 to B." },
+  { id: "ally-x-fps", name: "ROG Ally X FPS (M1/M2 + Gyro Aim)", description: "Maps M1 to A, M2 to B, and enables gyro-to-mouse while holding LT." },
   { id: "inverted-camera", name: "Inverted Camera (Right Y)", description: "Inverts Right Stick vertical axis." },
 ];
 
@@ -4350,6 +4360,9 @@ function createDefaultControllerProfile(gameId = "") {
     invert_right_y: false,
     deadzone: 0.1,
     turbo: [],
+    gyro: window.OmniPlayHandheldHw
+      ? window.OmniPlayHandheldHw.defaultGyro()
+      : { enabled: false, mode: "off", activation: "left-trigger", sensitivity: 1.0, deadzone: 0.05, invert_x: false, invert_y: false, smoothing: 0.2 },
   };
 }
 
@@ -4369,11 +4382,16 @@ function normalizeControllerProfile(raw, gameId = "") {
     : [];
   const invert_left_y = !!raw.invert_left_y;
   const invert_right_y = !!raw.invert_right_y;
+  const gyro = window.OmniPlayHandheldHw
+    ? window.OmniPlayHandheldHw.normalizeGyro(raw.gyro)
+    : (raw.gyro && typeof raw.gyro === "object" ? raw.gyro : base.gyro);
+  const gyroDefault = !gyro.enabled;
   const isDefault =
     Object.keys(remap).length === 0 &&
     !invert_left_y &&
     !invert_right_y &&
     turbo.length === 0 &&
+    gyroDefault &&
     Math.abs(deadzone - 0.1) < 0.001;
   const trimmedName = typeof raw.name === "string" ? raw.name.trim() : "";
   return {
@@ -4384,6 +4402,7 @@ function normalizeControllerProfile(raw, gameId = "") {
     invert_right_y,
     deadzone,
     turbo,
+    gyro,
   };
 }
 
@@ -4395,6 +4414,7 @@ function isIdentityControllerProfile(profile) {
     !p.invert_left_y &&
     !p.invert_right_y &&
     p.turbo.length === 0 &&
+    !(p.gyro && p.gyro.enabled) &&
     Math.abs(p.deadzone - 0.1) < 0.001
   );
 }
@@ -4409,6 +4429,7 @@ function summarizeControllerProfile(profile) {
   if (p.invert_right_y) parts.push("Inv R-Y");
   if (Math.abs(p.deadzone - 0.1) >= 0.001) parts.push(`DZ ${p.deadzone.toFixed(2)}`);
   if (p.turbo.length) parts.push(`${p.turbo.length} turbo`);
+  if (p.gyro && p.gyro.enabled) parts.push(`Gyro (${p.gyro.mode})`);
   const label = p.name && p.name !== "Default" && p.name !== "Custom" ? `${p.name} · ` : "";
   return label + (parts.length ? parts.join(", ") : "Custom");
 }
@@ -4452,6 +4473,10 @@ function buildLocalPresetProfile(gameId, presetId) {
   } else if (presetId === "back-paddles") {
     p.name = "Handheld Back Paddles";
     p.remap = { back1: "a", back2: "b" };
+  } else if (presetId === "ally-x-fps") {
+    p.name = "ROG Ally X FPS (M1/M2 + Gyro Aim)";
+    p.remap = { back1: "a", back2: "b" };
+    p.gyro = { ...p.gyro, enabled: true, mode: "mouse", activation: "left-trigger", sensitivity: 1.25 };
   } else if (presetId === "inverted-camera") {
     p.name = "Inverted Camera (Right Y)";
     p.invert_right_y = true;
@@ -4520,6 +4545,14 @@ function renderControllerEditor(container, stateObj, { onChange, gameId }) {
       </div>`;
   }).join("");
 
+  if (window.OmniPlayHandheldHw) {
+    const hwScope = gameId ? "game" : "global";
+    window.OmniPlayHandheldHw.syncGyroEditor(hwScope, profile.gyro);
+    window.OmniPlayHandheldHw.onGyroChange(hwScope, (gyro) => {
+      stateObj.profile.gyro = gyro;
+      onChange();
+    });
+  }
   container.innerHTML = `
     <div class="ctrl-toolbar">
       <select class="ctrl-preset-select" aria-label="Controller preset">${presetOptions}</select>
@@ -6461,6 +6494,7 @@ async function refreshHandheldQuickControls() {
       document.querySelectorAll("#quick-power-modes .quick-seg-btn").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.mode === st.power_mode);
       });
+      if (window.OmniPlayHandheldHw) window.OmniPlayHandheldHw.refresh();
     } catch { /* ignore on resume */ }
   } else {
     let pct = 86;

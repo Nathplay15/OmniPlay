@@ -47,6 +47,8 @@ pub struct AppConfig {
     pub default_controller_profile: Option<crate::controllers::ControllerProfile>,
     /// Handheld UI, quick-overlay combo, haptics and fast cold start settings.
     pub handheld: crate::handheld::HandheldConfig,
+    /// Opt-in handheld hardware control (per-watt TDP, external manager yield, exit restore).
+    pub handheld_hw: crate::handheld_hw::HandheldHwConfig,
 }
 
 impl AppConfig {
@@ -169,6 +171,8 @@ pub struct GameOptions {
     pub offline: bool,
     /// Per-game performance profile ("eco", "balanced", "turbo").
     pub perf_profile: Option<String>,
+    /// Optional per-game sustained TDP ceiling in watts (clamped to detected handheld safe range).
+    pub tdp_watts: Option<u32>,
     /// Optional FPS cap (applied via gamescope -r or MangoHud fps_limit on Linux).
     pub fps_cap: Option<u32>,
     /// Per-game upscaler ("none", "gamescope-fsr", "vkbasalt", "optiscaler", "lossless-scaling").
